@@ -7,8 +7,9 @@ PR borrador #26, no fusionar.
 |---|---|
 | W0 | PASS: checkpoint 2673314 y baseline 1885506, CI #578 verde |
 | W1 | PASS: checkpoint 7aaf7e7271c1b4f67ab1cd27656c20611496bc7d, CI #589 verde (56 pasos) |
-| W2 | EN CURSO: candidato A d69181d CI #591 PASS 57/57; candidato B implementado/pendiente CI |
-| W3–W8 | Pendientes; no implementadas como F15 |
+| W2 | PASS: checkpoint 7bee93b41daa5efac1ee2e89552b9913c25bb241, CI #592 verde 58/58 |
+| W3 | EN CURSO: auditoría de identidad, procedencia y prioridades |
+| W4–W8 | Pendientes; no implementadas como F15 |
 
 | ID | Estado W1 |
 |---|---|
@@ -25,10 +26,12 @@ PR borrador #26, no fusionar.
 
 Vaciado total y reemplazo: tres rutas de vaciado confirmadas con checkpoint + CAS, rechazo sin confirmación y obsoleto, undo, empty_confirmed y límite de 400 tombstones verificados. No se ha operado sobre la colección real.
 
-W1 cerrado. Siguiente gate W2: medir por separado inicio, búsqueda, render, CPU/memoria y operaciones de escritura bajo condiciones equivalentes; priorizar índices, evitar recomputaciones y reducir solicitudes. No adoptar Worker/virtualización adicional sin mediciones. Restantes IDs 01–30 y 41–60 pendientes de desarrollo/auditoría F15; no marcar como completados aunque existan parcialmente en F14.
+W1 y W2 cerrados. Metodología W2: medir por separado inicio, búsqueda, render, CPU/memoria y operaciones de escritura bajo condiciones equivalentes; priorizar índices, evitar recomputaciones y reducir solicitudes. No adoptar Worker/virtualización adicional sin mediciones. Restantes IDs 01–20 y 41–60 pendientes de desarrollo/auditoría F15; no marcar como completados aunque existan parcialmente en F14.
 
 Producción sin modificar. No hay commit de producción F15. No se han usado credenciales reales ni escrito datos.json.
 
 Producción avanzada independientemente por sincronización de usuario: main b1a7636dcfb95691c643d20d610639ac05fd020c (solo datos.json, SHA-256 ba2a11054a739bfa0d956169be51404af89b3da9eef0a88263e0b2764f1439a3 al comprobar). La rama F15 mantiene intacta la copia W0; para publicación, preservar la versión más reciente de main y verificar que el PR no cambia datos.json respecto al ancestro común. CI #586 no aceptado (fallo de montaje del test nuevo); corregido y CI #589 pasa.
 
-W2 candidato A: 21, 22 y 30 probados, medición pareada 29. Candidato B: 23, 24, 25, 27, 28, panel 29; 26 evaluado sin Worker (no justificado). Pendiente CI completa B; limitaciones: imágenes públicas CORS anónimo en memoria, API GitHub JSON completo, no cambios en esquema. El estado de producción ha avanzado independientemente a 036a48058de225e6e1ce8f675f3ecaf66205b85f; no alterar datos reales.
+W2 candidato A: 21, 22 y 30 probados, medición pareada 29. Candidato B: 23, 24, 25, 27, 28, panel 29; 26 evaluado sin Worker (no justificado). CI #592 completa PASS; limitaciones: imágenes públicas CORS anónimo en memoria, API GitHub JSON completo, no cambios en esquema. El estado de producción ha avanzado independientemente a 036a48058de225e6e1ce8f675f3ecaf66205b85f; no alterar datos reales.
+
+W3 candidato A en validación: 41–45 y 48 parcialmente cubiertos; procedencia, conflictos, autoridad Release exacto, normalización conservadora e idempotencia. W3 no cerrado.

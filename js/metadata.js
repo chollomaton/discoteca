@@ -190,6 +190,7 @@ function cargarDiscogs(d, sinGuardar){
   if(!hayDiscogs()) return Promise.reject(new Error('sin token'));
   var busca = resolverDiscogs(d);
   return busca.then(function(r){
+    var antes=JSON.stringify(d), prev=d.tecnica;
     var comp = {}, cred = {};
     (r.companies || []).forEach(function(c){
       var k = COMPANIAS[c.entity_type_name] || null;
@@ -225,34 +226,18 @@ function cargarDiscogs(d, sinGuardar){
       quieren: (r.community && r.community.want) || 0,
       companias: comp, creditos: cred, ids: ids, cargado: nowISO()
     };
-    /* posiciones de corte (A1, B2…), muy útiles en vinilo */
-    var pistas = (r.tracklist || []).filter(function(t){ return !t.type_ || t.type_ === 'track'; });
-    if(pistas.length && d.tracklist.length && !protegido(d, 'tracklist')){
-      var cambio = false;
-      d.tracklist.forEach(function(t, i){
-        var p = pistas[i];
-        if(p && p.position && plain(p.title).slice(0, 8) === plain(t.titulo).slice(0, 8) && !t.pos){
-          t.pos = p.position;
-          var mm = String(p.position).match(/^(\d+)-/);
-          if(mm) t.disco = +mm[1];
-          cambio = true;
-        }
-      });
-      if(cambio) d.tracklist = d.tracklist.slice();
+    // La misma aplicación autoritativa que Completar, sin cambiar campos manuales.
+    aplicarDiscogsExacto(d,r);
+    tec.releaseId=String(r.id);
+    // El precio consultado expresamente no se pierde al actualizar los créditos.
+    if(prev && (!prev.releaseId || prev.releaseId===tec.releaseId)){
+      if(prev.precio){tec.precio=prev.precio;tec.precioFecha=prev.precioFecha;tec.valor=prev.valor;}
+      var antesTec=Object.assign({},prev), despuesTec=Object.assign({},tec);
+      delete antesTec.cargado;delete despuesTec.cargado;
+      if(JSON.stringify(antesTec)===JSON.stringify(despuesTec))tec.cargado=prev.cargado || tec.cargado;
     }
-    if(!d.discogs && tec.url) d.discogs = tec.url;
-    /* Si no tenías país guardado, se rellena con el de Discogs. Si ya tenías
-       uno y no coincide, NO se sustituye en silencio -eso perdería el aviso
-       de discrepancia sin que nadie lo revisara-: se deja tal cual y es
-       consistenciaIdentificadores() quien avisa de la diferencia en la ficha. */
-    if(tec.pais && !d.pais && !protegido(d, 'pais')){
-      var codigo = codigoDePaisDiscogs(tec.pais);
-      if(codigo) d.pais = codigo;
-    }
-    d.discogsReleaseId = String(r.id); d.discogsMasterId = String(r.master_id || '');
-    d.editionStatus = 'verified'; d.metadataSource = 'discogs';
-    d.tecnica = tec;
-    if(!sinGuardar) persist(true);
+    d.tecnica=tec;
+    if(!sinGuardar && JSON.stringify(d)!==antes)persist(true);
     return tec;
   });
 }
@@ -303,13 +288,21 @@ function pintaConsistencia(caja, d){
   if(!caja) return;
   var aviso = consistenciaIdentificadores(d);
   var fotoVieja = fotoDiscoDesactualizada(d);
-  if(!aviso.length && !fotoVieja){ caja.innerHTML = ''; return; }
+  var campos={sello:'Sello',numeroCatalogo:'Catálogo',pais:'País',formatoDetalle:'Formato',codigoBarras:'Código de barras',anioEdicion:'Año de edición',portada:'Portada',tracklist:'Tracklist',titulo:'Título',artista:'Artista',año:'Año',genero:'Género'};
+  var fuentes=Object.keys(campos).filter(function(k){return protegido(d,k) || d.fuentesCampos && d.fuentesCampos[k];}).map(function(k){
+    var f=d.fuentesCampos && d.fuentesCampos[k];
+    var fuente=protegido(d,k)?'Manual':f.fuente==='discogs'?'Discogs · Release '+String(f.release||''):String(f.fuente||'');
+    if(f && k==='portada' && f.ancho && f.alto && !protegido(d,k))fuente+=' · '+f.ancho+' × '+f.alto;
+    return '<div class="fila"><span>'+esc(campos[k])+'</span><b>'+esc(fuente)+'</b></div>';
+  }).join('');
+  var conflictos=(d.conflictosEdicion||[]).map(function(k){return campos[k]||k;});
   var partes = [];
+  if(conflictos.length)partes.push('Edición por revisar: '+esc(conflictos.join(', '))+'. Los campos manuales permanecen intactos.');
   if(aviso.length) partes.push(aviso.map(function(x){ return x.campo + ': tú tienes ' + esc(x.tuyo) + ', Discogs dice ' + esc(x.discogs); }).join('. ')
     + '. Puede que esta no sea exactamente tu edición, o que uno de los dos esté equivocado. Tú, con el disco en la mano, lo sabes mejor.');
   if(fotoVieja) partes.push('La fotografía del soporte pertenece a otro MusicBrainz Release: se guardó antes de elegir esta edición. '
     + 'Puede que ya no corresponda exactamente a este disco.');
-  caja.innerHTML = '<div class="warnb" style="margin-bottom:14px">' + I.warn + '<span>' + partes.join('<br><br>') + '</span></div>';
+  caja.innerHTML = (partes.length?'<div class="warnb" style="margin-bottom:14px">'+I.warn+'<span>'+partes.join('<br><br>')+'</span></div>':'')+(fuentes?'<details class="plega"><summary>Procedencia de los campos</summary>'+fuentes+'</details>':'');
 }
 function pintaTecnica(caja, d){
   if(!caja) return;
@@ -380,7 +373,7 @@ function marcarRevisado(d, faltan){
    Lo demás se intenta, pero si no existe no deja el disco pendiente para siempre. */
 function faltaEsencial(d){
   var f = [];
-  if(!d.mbid) f.push('identificador');
+  if(!d.mbid && !(typeof Edition!=='undefined' && Edition.release(d) && d.editionStatus==='verified')) f.push('identificador');
   if(!d.portada) f.push('portada');
   if(!d.tracklist.length) f.push('tracklist');
   if(!d['año']) f.push('año');

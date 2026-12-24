@@ -3,9 +3,11 @@ var Edition = (function(){
   function text(v){ return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
   function code(v){ return text(v).replace(/[^a-z0-9]/g,''); }
   function id(v){ return /^[1-9]\d*$/.test(String(v || '')) ? String(v) : ''; }
-  function release(d){ var m=String(d.discogs || d.uri || '').match(/discogs\.com\/(?:[a-z]{2}\/)?release\/(\d+)/i); return id(d.discogsReleaseId) || (m ? id(m[1]) : ''); }
+  function releaseUrl(v){var m=String(v||'').trim().match(/^(?:https?:\/\/)?(?:www\.)?discogs\.com\/(?:[a-z]{2}\/)?release\/([1-9]\d*)(?:[-/?#]|$)/i);return m?id(m[1]):'';}
+  function release(d){ return id(d.discogsReleaseId) || releaseUrl(d.discogs || d.uri); }
+  function contradiccionRelease(d){var a=id(d.discogsReleaseId), b=releaseUrl(d.discogs || d.uri);return !!(a&&b&&a!==b);}
   function master(d){ return id(d.discogsMasterId || d.master_id); }
-  function country(v){ var t=text(v); return ({japan:'jp',japon:'jp',europe:'eu',europa:'eu',usa:'us','united states':'us',spain:'es',espana:'es','united kingdom':'uk',gb:'uk'})[t] || t; }
+  function country(v){ var t=text(v); return ({japan:'jp',japon:'jp',europe:'eu',europa:'eu',xe:'eu',worldwide:'xw',usa:'us','united states':'us',spain:'es',espana:'es','united kingdom':'uk',gb:'uk',germany:'de',alemania:'de',france:'fr',francia:'fr',italy:'it',italia:'it',netherlands:'nl','paises bajos':'nl',canada:'ca',australia:'au',brazil:'br',brasil:'br',sweden:'se',suecia:'se',portugal:'pt',mexico:'mx'})[t] || t; }
   function format(v){ var t=text(v); return /\bcd\b/.test(t) ? 'cd' : /vinyl|vinilo|\blp\b/.test(t) ? 'vinyl' : t; }
   function normalize(d){ return {release:release(d),master:master(d),artist:text(d.artista),artistId:String(d.discogsArtistId || ''),title:text(d.titulo),catalog:code(d.numeroCatalogo),barcode:code(d.codigoBarras),country:country(d.pais),format:format(d.formato),year:String(d.anioEdicion || '')}; }
   function compare(a,b){
@@ -34,18 +36,18 @@ var Edition = (function(){
   }
   function indexes(discs){
     var out={release:new Map(),master:new Map(),barcode:new Map(),work:new Map()};
-    (discs || []).forEach(function(d){var n=normalize(d);Object.keys(out).forEach(function(k){var v=k==='work'?n.artist+'\u0000'+n.title:n[k];if(!v || v==='\u0000')return;var list=out[k].get(v)||[];list.push(d);out[k].set(v,list);});});return out;
+    (discs || []).forEach(function(d){var n=normalize(d);if(contradiccionRelease(d))n.release='';Object.keys(out).forEach(function(k){var v=k==='work'?n.artist+'\u0000'+n.title:n[k];if(!v || v==='\u0000')return;var list=out[k].get(v)||[];list.push(d);out[k].set(v,list);});});return out;
   }
   function fromDiscogs(r){
-    var split=String(r.title||'').split(' - '),fmt=(r.formats||[])[0]||{},lab=(r.labels||[])[0]||{};
+    var split=String(r.title||'').split(' - '),fmt=(r.formats||[])[0]||{},lab=(r.labels||[])[0]||{},barcode=Array.isArray(r.barcode)?r.barcode[0]:r.barcode;
     return {discogsArtistId:r.artists && r.artists[0] ? id(r.artists[0].id) : '',discogsReleaseId:id(r.id),discogsMasterId:id(r.master_id),discogs:r.uri||'https://www.discogs.com/release/'+r.id,
       artista:r.artists ? r.artists.map(function(a){return a.name.replace(/ \(\d+\)$/,'');}).join(', ') : split.length>1?split.shift():'',
       titulo:r.artists?r.title:split.join(' - '),numeroCatalogo:r.catno||lab.catno||'',pais:r.country||'',
-      formato:fmt.name || (r.format||[]).join(' '),codigoBarras:(r.barcode||[])[0]||((r.identifiers||[]).filter(function(i){return i.type==='Barcode';})[0]||{}).value||'',anioEdicion:r.year||''};
+      formato:fmt.name || (Array.isArray(r.format)?r.format.join(' '):r.format||''),codigoBarras:barcode||((r.identifiers||[]).filter(function(i){return i.type==='Barcode';})[0]||{}).value||'',anioEdicion:r.year||''};
   }
   function status(d){
     return {incomplete:!d.portada || !Array.isArray(d.tracklist) || !d.tracklist.length || !d.genero || !d['año'] || !d.sello,
-      identity:d.editionStatus === 'review' || d.confianza === 'baja' ? 'review' : release(d) ? (d.editionStatus === 'verified' ? 'verified' : 'review') : 'unidentified'};
+      identity:contradiccionRelease(d) || d.editionStatus === 'review' || d.confianza === 'baja' ? 'review' : release(d) ? (d.editionStatus === 'verified' ? 'verified' : 'review') : 'unidentified'};
   }
   function duplicates(discs){
     var ix=indexes(discs),out={};
@@ -65,5 +67,5 @@ var Edition = (function(){
     if(wish.length)return {state:'wishlist',discs:wish.map(function(x){return x.disc;})};
     return {state:complete && release(candidate)?'different':'uncertain',discs:[]};
   }
-  return {shop:shop,status:status,duplicates:duplicates,text:text,code:code,release:release,master:master,normalize:normalize,compare:compare,resolve:resolve,indexes:indexes,fromDiscogs:fromDiscogs};
+  return {shop:shop,status:status,duplicates:duplicates,text:text,code:code,release:release,releaseUrl:releaseUrl,contradiccionRelease:contradiccionRelease,master:master,normalize:normalize,compare:compare,resolve:resolve,indexes:indexes,fromDiscogs:fromDiscogs};
 })();

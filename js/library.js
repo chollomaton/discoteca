@@ -2764,6 +2764,7 @@ function openForm(item, listaDestino, preset){
       discogs: (ref && ref.tipo === 'discogs') ? ref.url : d.discogs,
       fechaAlta: d.fechaAlta || nowISO(), editado: Object.assign({}, d.editado)
     }));
+    identidadFormularioDiscogs(n,d,ref);
     if(!n.titulo && !n.artista){ toast('Falta el título o el artista', true); return; }
     /* «faltan» es la foto de lo que le faltaba la última vez que pasó por
        "Revisar todo"; si el usuario acaba de rellenar aquí a mano uno de esos
@@ -2776,7 +2777,7 @@ function openForm(item, listaDestino, preset){
     CAMPOS_AUTO.forEach(function(f){
       var antes = d[f], ahora = n[f];
       var cambiado = Array.isArray(ahora) ? JSON.stringify(ahora) !== JSON.stringify(antes) : ahora !== antes;
-      if(cambiado && ahora){ n.editado[f] = true; }
+      if(cambiado && (ed || ahora)){ n.editado[f] = true; }
     });
     if(n.lista === 'deseos'){
       var yaTengo = equivalenteEn(n, 'coleccion');

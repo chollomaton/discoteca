@@ -145,6 +145,9 @@ jobs:
       - name: F15 · atomicidad real IndexedDB y fallback
         if: ${{ !cancelled() }}
         run: node scripts/f15-atomic-browser.mjs
+      - name: F15 · autoridad de edición y procedencia
+        if: ${{ !cancelled() }}
+        run: node scripts/f15-edition-browser.mjs
       - name: Fase 13 · producto en escritorio, móvil y escala
         if: ${{ !cancelled() }}
         run: node scripts/phase13-browser.mjs
