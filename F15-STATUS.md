@@ -30,3 +30,5 @@ W1 cerrado. Siguiente gate W2: medir por separado inicio, búsqueda, render, CPU
 Producción sin modificar. No hay commit de producción F15. No se han usado credenciales reales ni escrito datos.json.
 
 Producción avanzada independientemente por sincronización de usuario: main b1a7636dcfb95691c643d20d610639ac05fd020c (solo datos.json, SHA-256 ba2a11054a739bfa0d956169be51404af89b3da9eef0a88263e0b2764f1439a3 al comprobar). La rama F15 mantiene intacta la copia W0; para publicación, preservar la versión más reciente de main y verificar que el PR no cambia datos.json respecto al ancestro común. CI #586 no aceptado (fallo de montaje del test nuevo); corregido y CI #589 pasa.
+
+W2 candidato A: implementadas optimizaciones de búsqueda/orden (21), render acotado y diferido (22), inicio de instrumentación local en pruebas (29), vista inicial inmediata desde caché (30); pendientes validación Chromium pareada y examen de 23–28. Sin cambio de sincronización ni formato. El estado de producción ha avanzado independientemente a 036a48058de225e6e1ce8f675f3ecaf66205b85f; no alterar datos reales.

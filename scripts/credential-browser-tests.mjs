@@ -9,7 +9,9 @@ const root=process.cwd(), profile=fs.mkdtempSync(path.join(os.tmpdir(),'discotec
 let version=0, corruptShell=false, rollbackShell=false;
 const previousShell=new Map();
 const previousCommit='28209e3524475c54de40d2f7df5d87bf50fa2955';
-for(const file of ['sw.js','js/core.js','js/settings.js']){
+const priorWorker=execFileSync('git',['show',previousCommit+':sw.js'],{encoding:'utf8'});
+const priorAssets=JSON.parse(priorWorker.match(/var SHELL = (\[[^;]+\])/)[1].replace(/'/g,'"')).map(x=>x.replace(/^\.\//,''));
+for(const file of ['sw.js',...priorAssets]){
  previousShell.set(file,execFileSync('git',['show',previousCommit+':'+file],{maxBuffer:4*1024*1024}));
 }
 const fixtureCollection={version:4,discos:[{id:'pwa-fixture',artista:'Fixture',titulo:'Disco de prueba',notas:'Conservar'}],borrados:[]};

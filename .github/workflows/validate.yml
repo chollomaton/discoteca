@@ -128,6 +128,9 @@ jobs:
       - name: Probar escala con 250, 1000 y 5000 discos
         if: ${{ !cancelled() }}
         run: node scripts/scale-browser.mjs
+      - name: F15 · rendimiento pareado e invalidación de búsqueda
+        if: ${{ !cancelled() }}
+        run: node scripts/f15-performance-browser.mjs
       - name: Fase 13 · contratos y datos intactos
         if: ${{ !cancelled() }}
         run: node scripts/phase13-contract-tests.mjs
