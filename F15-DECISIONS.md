@@ -6,3 +6,4 @@
 - Código consultado en musiccollection main 5e155eef636f4d4b90a0935b938d19576170c517: src/backup/restore.ts y src/backup/concurrency.test.ts. Reutilizar patrón de journal COMMITTED en misma transacción, detección de snapshot obsoleto y barreras deterministas de dos conexiones. Adaptar al modelo key-value existente, no importar dependencias Dexie/TypeScript ni código comercial/licencias.
 - Las pruebas con datos sintéticos deben simular credenciales, no consultar ni modificar GitHub/Discogs del usuario. Mantener el fichero datos.json byte a byte; los cambios legítimos del propietario durante el desarrollo son independientes.
 - Rendimiento: comparar antes de optimizar. No introducir virtualización ni worker por apariencia de avance.
+- Fijar ubuntu-24.04 en CI para evitar deriva de ubuntu-latest hacia 26.04 incompatible con Playwright fijado. No rebajar controles ni deshabilitar pruebas.

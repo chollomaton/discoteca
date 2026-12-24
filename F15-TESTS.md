@@ -7,3 +7,4 @@ Baseline 4f3a1948b144596522e7ee3d67e430a909726bf9.
 - visual-compare-tests: BLOQUEO INFRA, Playwright 1.62.1 disponible pero Chromium headless no instalado. /usr/bin/chromium apunta a binario ausente. No es un fallo funcional confirmado.
 - Pendiente CI completa incluyendo Chromium, escala y recarga. No se asignan timings inventados.
 - W1–W8: sin resultados todavía.
+- W0 CI #577 (2673314): todos los pasos estáticos y contratos/shell PASS. Fallo de infraestructura: runner ubuntu-latest = Ubuntu 26.04, Playwright 1.58.2 no admite Chromium en dicho sistema. Pruebas posteriores de navegador no ejecutadas o fallan por ejecutable ausente. Descarga local también bloqueada por HTTP 403. Se fija runner ubuntu-24.04 compatible y se vuelve a ejecutar.
