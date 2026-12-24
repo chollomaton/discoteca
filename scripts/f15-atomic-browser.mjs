@@ -96,5 +96,37 @@ try{
   assert.deepEqual(await tab.evaluate(()=>CFG),oldCfg);
   assert.equal(await tab.evaluate(async()=>((await idbGet(K_CFG))||{}).token),'');
   console.log('F15 history concurrent transactions, corruption filtered, native encrypted review UI without persistence OK');
+  // Recovery is allowed only after a validated connection, and never overwrites another disc.
+  await tab.evaluate(async()=>{
+    CFG={owner:'fixture',repo:'collection',branch:'main',path:'datos.json',token:'fixture-restore'};
+    remotoValidado=destinoConfig(CFG)+'|'+CFG.token;
+    readOnly=false;programarPush=()=>{};window.confirm=()=>true;
+    DB={version:4,actualizado:nowISO(),discos:[normDisc({id:'keep',artista:'Fixture',titulo:'Keep',notas:'personal'})],borrados:[{id:'gone',fecha:'2026-12-01T00:00:00Z'}]};
+    aceptarColeccion(DB,'remote');indexarFirmas();await guardarLocal();
+    window.__restoreFixture={version:4,discos:[{id:'gone',artista:'Fixture',titulo:'Recovered',notas:'old notes'}],borrados:[],motivo:'Fixture',creado:nowISO(),checkpointVersion:1};
+    __restoreFixture.hash=await hashCheckpoint(__restoreFixture);
+  });
+  assert.equal(await tab.evaluate(()=>restaurarDiscoCheckpoint(__restoreFixture,'gone')),true);
+  assert.deepEqual(await tab.evaluate(()=>DB.discos.map(d=>[d.id,d.titulo,d.notas])),[['keep','Keep','personal'],['gone','Recovered','old notes']]);
+  assert.equal(await tab.evaluate(()=>DB.borrados.some(b=>b.id==='gone')),false);
+  assert.equal(await tab.evaluate(async()=>{try{await restaurarDiscoCheckpoint(__restoreFixture,'gone');return false;}catch{return true;}}),true);
+  // A second tab changes persisted state after the first tab captured its CAS baseline.
+  const baseline=await tab.evaluate(()=>huellaEstadoLocal(DB));
+  await page.evaluate(async()=>{const doc=await idbGet(K_DATOS);doc.discos[0].titulo='Other tab';await idbSetMany([[K_DATOS,doc],['lastKnownGood',doc]]);});
+  assert.equal(await tab.evaluate(async h=>{try{await guardarLocalProtegido(h,DB);return false;}catch{return true;}},baseline),true);
+  assert.equal(await tab.evaluate(async()=>(await idbGet(K_DATOS)).discos[0].titulo),'Other tab');
+  // Undo requires the post-operation state in memory and on disk to be unchanged.
+  await tab.evaluate(async()=>{
+    const doc=await idbGet(K_DATOS);DB={version:4,actualizado:doc.actualizado,discos:doc.discos,borrados:doc.borrados};
+    aceptarColeccion(DB,'remote');indexarFirmas();
+    guardarDeshacer([DB.discos[0]],'Fixture undo');DB.discos[0].titulo='Changed';persist(true);await pilaDeshacer.guardado;
+    await deshacer();
+  });
+  assert.equal(await tab.evaluate(()=>DB.discos.find(d=>d.id==='keep').titulo),'Other tab');
+  await tab.evaluate(async()=>{guardarDeshacer([DB.discos.find(d=>d.id==='keep')],'Fixture stale undo');DB.discos.find(d=>d.id==='keep').titulo='Changed again';persist(true);await pilaDeshacer.guardado;});
+  await page.evaluate(async()=>{const doc=await idbGet(K_DATOS);doc.discos.find(d=>d.id==='keep').titulo='Later remote tab';await idbSetMany([[K_DATOS,doc],['lastKnownGood',doc]]);});
+  await tab.evaluate(()=>deshacer());
+  assert.equal(await tab.evaluate(async()=>(await idbGet(K_DATOS)).discos.find(d=>d.id==='keep').titulo),'Later remote tab');
+  console.log('F15 protected individual recovery, duplicate refusal, native CAS and stale undo preserve other-tab writes OK');
   await context.close();
 }finally{await browser.close();server.close();}

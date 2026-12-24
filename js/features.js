@@ -708,20 +708,40 @@ function ocultarDeshacer(){
   var b = document.querySelector('.toast .undo');
   if(b) b.remove();
 }
-function deshacer(){
-  if(!pilaDeshacer) return;
-  var por = {};
-  pilaDeshacer.copia.forEach(function(d){ por[d.id] = d; });
-  DB.discos = DB.discos.filter(function(d){ return !por[d.id]; });
-  pilaDeshacer.copia.forEach(function(d){
-    DB.discos.push(normDisc(d));
-    DB.borrados = (DB.borrados || []).filter(function(b){ return b.id !== d.id; });
-  });
-  var n = pilaDeshacer.copia.length;
-  pilaDeshacer = null;
-  clearTimeout(temporizadorDeshacer);
-  persist();
-  toast('Deshecho · ' + n + (n === 1 ? ' disco restaurado' : ' discos restaurados'));
+async function deshacer(){
+  var op=pilaDeshacer;
+  if(!op || !op.despues || !op.guardado || readOnly || !escrituraSegura(true) || configuracionEnCurso || pullPromiseActual || pushPromiseActual) {toast('No se puede deshacer ahora',true);return;}
+  if(huellaEstadoLocal(DB)!==op.despues){toast('La colección ha cambiado desde la operación; no se ha deshecho nada',true);return;}
+  var conexion=destinoConfig(CFG)+'|'+CFG.token;
+  configuracionEnCurso=true;clearTimeout(saveTimer);saveTimer=null;
+  try{
+    await op.guardado;
+    if(pilaDeshacer!==op || huellaEstadoLocal(DB)!==op.despues || readOnly || destinoConfig(CFG)+'|'+CFG.token!==conexion) throw new Error('La colección o conexión cambió');
+    var siguiente=JSON.parse(JSON.stringify(DB)), ids=new Set(op.ids), fecha=nowISO();
+    siguiente.discos=siguiente.discos.filter(function(d){return !ids.has(d.id);});
+    op.copia.forEach(function(d){
+      var ficha=normDisc(JSON.parse(JSON.stringify(d)));ficha.mod=fecha;ficha.modsBase=fecha;ficha.modsCampos={};
+      siguiente.discos.push(ficha);
+    });
+    siguiente.borrados=(siguiente.borrados || []).filter(function(b){return !ids.has(b.id);});
+    siguiente.actualizado=fecha;validarCopia(siguiente);
+    await crearPuntoRecuperacion('Antes de deshacer');
+    if(huellaEstadoLocal(DB)!==op.despues || readOnly || destinoConfig(CFG)+'|'+CFG.token!==conexion) throw new Error('La colección o conexión cambió');
+    // La comparación y escritura se realizan en la misma transacción IDB.
+    await guardarLocalProtegido(op.despues,siguiente);
+    if(huellaEstadoLocal(DB)!==op.despues){
+      readOnly=true;remotoValidado='';document.body.classList.add('ro');marcar('err','Cambios simultáneos: exporta si hay cambios sin guardar y recarga');
+      throw new Error('Hay cambios posteriores. Recarga antes de continuar.');
+    }
+    DB=siguiente;revisionDatos++;indexarFirmas();aceptarColeccion(DB,origenColeccion);
+    pilaDeshacer=null;clearTimeout(temporizadorDeshacer);
+    configuracionEnCurso=false;if(configurado()){marcar('pend');programarPush();}
+    renderAll();toast('Deshecho · '+op.copia.length+' discos restaurados');
+  }catch(e){toast(e.message || 'No se pudo deshacer',true);}
+  finally{
+    configuracionEnCurso=false;
+    if(configurado() && !readOnly && syncState==='pend') programarPush();
+  }
 }
 
 /* estado de conservación, escala de Discogs */

@@ -303,6 +303,42 @@ function exportarRecuperacion(){
     return descargarCopia(copia, 'discoteca-recuperacion');
   }).catch(function(){ toast('No se pudo leer la copia de recuperación', true); });
 }
+// Una restauración individual no modifica fichas existentes ni borra otras.
+function discosRecuperables(copia){
+  var presentes=new Set(DB.discos.map(function(d){return d.id;}));
+  var borrados=new Set((DB.borrados || []).map(function(b){return b.id;}));
+  return copia.discos.filter(function(d){return !presentes.has(d.id) && borrados.has(d.id);});
+}
+async function restaurarDiscoCheckpoint(copia,id){
+  if(readOnly || !escrituraSegura(true) || configuracionEnCurso || pullPromiseActual || pushPromiseActual) throw new Error('Conecta y espera a que termine la sincronización');
+  await comprobarCheckpoint(copia);
+  var ficha=discosRecuperables(copia).find(function(d){return d.id===id;});
+  if(!ficha) throw new Error('El disco ya existe o no consta como borrado; no se ha modificado nada');
+  if(!confirm('Recuperar «'+ficha.titulo+'» sin modificar otros discos?')) return false;
+  if(configuracionEnCurso || pullPromiseActual || pushPromiseActual || readOnly || !escrituraSegura(true)) throw new Error('Sincronización en curso');
+  var esperado=huellaEstadoLocal(DB), revision=revisionDatos, conexion=destinoConfig(CFG)+'|'+CFG.token;
+  var siguiente=JSON.parse(JSON.stringify(DB)), anterior=siguiente.borrados.find(function(b){return b.id===id;});
+  var nueva=normDisc(JSON.parse(JSON.stringify(ficha)));
+  var fecha=new Date(Math.max(Date.now(),Date.parse(anterior.fecha)+1)).toISOString();
+  nueva.mod=fecha;nueva.modsBase=fecha;nueva.modsCampos={};
+  siguiente.discos.push(nueva);siguiente.borrados=siguiente.borrados.filter(function(b){return b.id!==id;});siguiente.actualizado=fecha;
+  validarCopia(siguiente);
+  configuracionEnCurso=true;clearTimeout(saveTimer);saveTimer=null;
+  try{
+    await crearPuntoRecuperacion('Antes de recuperar un disco');
+    if(revisionDatos!==revision || huellaEstadoLocal(DB)!==esperado || destinoConfig(CFG)+'|'+CFG.token!==conexion || readOnly) throw new Error('El estado cambió; vuelve a abrir el historial');
+    await guardarLocalProtegido(esperado,siguiente);
+    if(huellaEstadoLocal(DB)!==esperado){
+      if(DB.discos.some(function(d){return d.id===id;})){readOnly=true;remotoValidado='';document.body.classList.add('ro');marcar('err','Cambios simultáneos: exporta si hay cambios sin guardar y recarga');throw new Error('El disco cambió. Recarga antes de continuar.');}
+      var actual=(DB.borrados || []).find(function(b){return b.id===id;});
+      if(!actual || actual.fecha!==anterior.fecha){readOnly=true;remotoValidado='';document.body.classList.add('ro');marcar('err','Cambios simultáneos: exporta si hay cambios sin guardar y recarga');throw new Error('El borrado cambió. Recarga antes de continuar.');}
+      DB.discos.push(nueva);DB.borrados=DB.borrados.filter(function(b){return b.id!==id;});
+      DB.actualizado=fecha;revisionDatos++;indexarFirmas();await guardarLocal();
+    }else{DB=siguiente;revisionDatos++;indexarFirmas();aceptarColeccion(DB,origenColeccion);}
+    configuracionEnCurso=false;if(configurado()){marcar('pend');programarPush();}
+    renderAll();toast('Disco recuperado');return true;
+  }finally{configuracionEnCurso=false;if(configurado()&&!readOnly&&syncState==='pend')programarPush();}
+}
 function abrirHistorialRecuperacion(){
   return leerHistorialRecuperacion().then(function(lista){
     var html = '<div class="note">Copias locales de operaciones anteriores. No se envían a ningún servidor.</div>';
@@ -311,11 +347,28 @@ function abrirHistorialRecuperacion(){
       return '<div class="fila"><div><div class="ft">' + esc(c.motivo || 'Copia anterior') + '</div>'
         + '<div class="fs">' + esc(fdate(c.creado)) + ' · ' + c.discos.length + ' discos · '
         + (c.hash ? 'Integridad verificada' : 'Formato anterior') + '</div></div>'
-        + '<button type="button" class="btn sm" data-f15-backup="' + i + '">Descargar</button></div>';
+        + '<div class="rowb"><button type="button" class="btn sm" data-f15-backup="' + i + '">Descargar</button>'
+        + (discosRecuperables(c).length ? '<button type="button" class="btn sm" data-f15-restore="' + i + '">Recuperar disco</button>' : '') + '</div></div>';
     }).join('');
     var s = sheet('Historial de recuperación', html);
     s.querySelectorAll('[data-f15-backup]').forEach(function(b){
       b.onclick = function(){ descargarCopia(lista[Number(b.dataset.f15Backup)], 'discoteca-recuperacion'); };
+    });
+    s.querySelectorAll('[data-f15-restore]').forEach(function(b){
+      b.onclick = function(){
+        var copia=lista[Number(b.dataset.f15Restore)], ds=discosRecuperables(copia);
+        if(!ds.length){toast('Ya no hay discos borrados recuperables');return;}
+        var picker=sheet('Recuperar un disco','<div class="note">Solo se recuperan discos que constan como borrados. Las fichas existentes no se modifican.</div>'
+          + '<label for="f15RestoreId">Disco</label><select id="f15RestoreId">'+ds.map(function(d,i){return '<option value="'+i+'">'+esc(d.artista+' — '+d.titulo)+'</option>';}).join('')+'</select>'
+          + '<button type="button" class="btn pri" id="f15RestoreGo">Recuperar seleccionado</button>');
+        var go=picker.querySelector('#f15RestoreGo');
+        go.onclick = function(){
+          var d=ds[Number(picker.querySelector('#f15RestoreId').value)];if(!d)return;
+          go.disabled=true;restaurarDiscoCheckpoint(copia,d.id).then(function(ok){
+            if(ok){var cerrar=picker.querySelector('[data-close]');if(cerrar)cerrar.click();}else go.disabled=false;
+          }).catch(function(e){toast(e.message || 'No se pudo recuperar el disco',true);go.disabled=false;});
+        };
+      };
     });
   }).catch(function(){ toast('No se pudo leer el historial', true); });
 }

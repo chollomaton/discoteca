@@ -700,6 +700,37 @@ function guardarLocal(){
     }catch(e){ toast('No se pueden guardar los cambios en este dispositivo. Exporta una copia antes de cerrar.', true); throw e; }
   }).then(function(){ aceptarColeccion(payload, origen); });
 }
+// Compare-and-swap local para operaciones de recuperación: no se degrada a
+// una escritura ciega si IndexedDB está inaccesible o cambió otra pestaña.
+function huellaEstadoLocal(doc){
+  return JSON.stringify({discos:doc.discos,borrados:doc.borrados || []});
+}
+function guardarLocalProtegido(esperado, siguiente){
+  var payload = JSON.parse(JSON.stringify(siguiente));
+  ultimoGuardadoLocal = Math.max(Date.now(), ultimoGuardadoLocal + 1);
+  payload.cacheSavedAt = ultimoGuardadoLocal;
+  payload.sha = SHA; payload.lastSync = lastSync;
+  return idbOpen().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction(IDB_STORE,'readwrite'), store=tx.objectStore(IDB_STORE);
+      var conflicto=false;
+      tx.oncomplete=function(){res(payload);};
+      tx.onerror = function(){rej(tx.error);};
+      tx.onabort=function(){rej(new Error(conflicto?'La colección cambió en otra pestaña. Recarga antes de recuperar.':'No se pudo guardar la recuperación'));};
+      var req=store.get(K_DATOS);
+      req.onsuccess=function(){
+        try{
+          var actual=req.result, local=null;
+          try{local=JSON.parse(localStorage.getItem(LS_KEY));}catch(e){}
+          if(!actual || marcaCache(local)>marcaCache(actual) || huellaEstadoLocal(actual)!==esperado || huellaEstadoLocal(DB)!==esperado || !escrituraSegura(true)){
+            conflicto=true;tx.abort();return;
+          }
+          store.put(payload,K_DATOS);store.put(payload,'lastKnownGood');
+        }catch(e){try{tx.abort();}catch(ignored){}rej(e);}
+      };
+    });
+  });
+}
 /* Claves locales redundantes solo con consentimiento; nunca en la colección. */
 var CLAVES_CFG = ['token', 'discogs', 'anthropic', 'lastfm', 'ticketmaster', 'audd'];
 function configSinClaves(cfg){
@@ -959,7 +990,11 @@ function persist(silencioso){
   if(readOnly || !escrituraSegura(false)) return;
   var n = sellarCambios();
   if(n){ DB.actualizado = nowISO(); revisionDatos++; }
-  guardarLocal().catch(function(){ marcar('err', 'Almacenamiento local lleno: exporta una copia'); });
+  var guardado = guardarLocal();
+  if(typeof pilaDeshacer !== 'undefined' && pilaDeshacer && !pilaDeshacer.despues){
+    pilaDeshacer.despues = huellaEstadoLocal(DB); pilaDeshacer.guardado = guardado;
+  }
+  guardado.catch(function(){ marcar('err', 'Almacenamiento local lleno: exporta una copia'); });
   if(n && CFG.token){ syncState = 'pend'; programarPush(); }
   if(!silencioso) renderAll(); else pintarSync();
 }
