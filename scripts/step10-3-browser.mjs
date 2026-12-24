@@ -15,6 +15,12 @@ const server=createServer((req,res)=>{try{let f=path.join(root,new URL(req.url,'
 await new Promise(r=>server.listen(8766,'127.0.0.1',r));
 const browser=await chromium.launch({headless:true,args:['--disable-gpu','--disable-skia-runtime-opts','--disable-partial-raster']});
 const doc=JSON.parse(fs.readFileSync('datos.json','utf8'));
+// Comparación histórica con estado bibliográfico equivalente: W3 reconoce un
+// Release Discogs verificado sin exigir MusicBrainz. Se completa solo la
+// fixture RAM para la escena histórica; una prueba F15 separada verifica la
+// situación real sin MBID, ausencias y sus etiquetas. Nunca se escribe el JSON.
+doc.discos=doc.discos.map((d,i)=>d.editionStatus==='verified'&&!d.mbid&&(d.discogsReleaseId||/discogs\.com\/release\/\d+/.test(d.discogs||''))?{...d,mbid:'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0')}:d);
+
 try{for(const width of [1440,390]){
  const shots={};
  for(const version of ['baseline','discoteca']){

@@ -45,8 +45,24 @@ var Edition = (function(){
       titulo:r.artists?r.title:split.join(' - '),numeroCatalogo:r.catno||lab.catno||'',pais:r.country||'',
       formato:fmt.name || (Array.isArray(r.format)?r.format.join(' '):r.format||''),codigoBarras:barcode||((r.identifiers||[]).filter(function(i){return i.type==='Barcode';})[0]||{}).value||'',anioEdicion:r.year||''};
   }
+  var camposEsenciales=['portada','tracklist','año','sello','genero'];
+  function limpiarAusencias(a){
+    if(!a || !id(a.release) || !Array.isArray(a.campos))return {};
+    var campos=['portada','tracklist','sello'].filter(function(k){return a.campos.indexOf(k)>=0;});
+    return campos.length?{release:id(a.release),campos:campos}:{};
+  }
+  function falta(d,k){return k==='tracklist'?!Array.isArray(d.tracklist)||!d.tracklist.length:!d[k];}
+  function ausencias(d){
+    var a=limpiarAusencias(d.ausenciasDiscogs);
+    if(!a.release || a.release!==release(d) || contradiccionRelease(d) || d.editionStatus!=='verified')return [];
+    return a.campos.filter(function(k){return falta(d,k);});
+  }
+  function esenciales(d){
+    var aus=ausencias(d);
+    return camposEsenciales.filter(function(k){return falta(d,k) && aus.indexOf(k)<0;});
+  }
   function status(d){
-    return {incomplete:!d.portada || !Array.isArray(d.tracklist) || !d.tracklist.length || !d.genero || !d['año'] || !d.sello,
+    return {incomplete:esenciales(d).length>0,unavailable:ausencias(d),
       identity:contradiccionRelease(d) || d.editionStatus === 'review' || d.confianza === 'baja' ? 'review' : release(d) ? (d.editionStatus === 'verified' ? 'verified' : 'review') : 'unidentified'};
   }
   function duplicates(discs){
@@ -67,5 +83,5 @@ var Edition = (function(){
     if(wish.length)return {state:'wishlist',discs:wish.map(function(x){return x.disc;})};
     return {state:complete && release(candidate)?'different':'uncertain',discs:[]};
   }
-  return {shop:shop,status:status,duplicates:duplicates,text:text,code:code,release:release,releaseUrl:releaseUrl,contradiccionRelease:contradiccionRelease,master:master,normalize:normalize,compare:compare,resolve:resolve,indexes:indexes,fromDiscogs:fromDiscogs};
+  return {shop:shop,status:status,ausencias:ausencias,esenciales:esenciales,limpiarAusencias:limpiarAusencias,duplicates:duplicates,text:text,code:code,release:release,releaseUrl:releaseUrl,contradiccionRelease:contradiccionRelease,master:master,normalize:normalize,compare:compare,resolve:resolve,indexes:indexes,fromDiscogs:fromDiscogs};
 })();

@@ -26,7 +26,7 @@ try{
     if(u.hostname==='api.discogs.com'&&u.pathname==='/releases/10'){
       calls.push(u.pathname);
       if(mode==='offline')return r.abort();
-      return r.fulfill({json:mode==='wrong'?{...raw,id:11}:raw,headers:{'Access-Control-Allow-Origin':'*'}});
+      return r.fulfill({json:mode==='wrong'?{...raw,id:11}:mode==='empty'?{...raw,labels:[],images:[],tracklist:[]}:raw,headers:{'Access-Control-Allow-Origin':'*'}});
     }
     return r.abort();
   });
@@ -64,6 +64,39 @@ try{
   await page.evaluate(async()=>{await enrich('fixture',true);await colaGuardadoLocal;});
   assert.equal(await page.evaluate(()=>DB.discos[0].editionStatus),'review');
   assert.equal(await page.evaluate(()=>DB.discos[0].discogsReleaseId),'10');
-  assert.equal(puts,0);assert(calls.length>=4);
+  mode='empty';
+  await page.evaluate(async()=>{
+    const fixture=normDisc({id:'empty',artista:'Fixture',titulo:'Fixture album',formato:'Vinilo',año:'1999',genero:'Rock',appleUrl:'fixture',discogsReleaseId:'10',revisado:'2020-01-01'});
+    DB.discos.push(fixture);persist(true);await colaGuardadoLocal;
+    fetchInfo=async()=>({confianza:'baja'});await enrich('empty',true);await colaGuardadoLocal;
+  });
+  assert.deepEqual(await page.evaluate(()=>Edition.ausencias(DB.discos.find(d=>d.id==='empty'))),['portada','tracklist','sello']);
+  assert.deepEqual(await page.evaluate(()=>faltaEsencial(DB.discos.find(d=>d.id==='empty'))),[]);
+  assert.equal(await page.evaluate(()=>Edition.status(DB.discos.find(d=>d.id==='empty')).incomplete),false);
+  await page.evaluate(()=>{pintaConsistencia(document.getElementById('fixture-provenance'),DB.discos.find(d=>d.id==='empty'));});
+  assert.match(await page.locator('#fixture-provenance').innerText(),/Discogs no publica para este Release/);
+  await page.locator('#fixture-provenance').evaluate(el=>el.remove());
+  await page.evaluate(()=>pantallaRevision());
+  assert.match(await page.locator('.scrim').last().innerText(),/Release verificado/);
+  for(const width of [1440,390]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
+  mode='ok';
+  await page.evaluate(()=>{document.querySelectorAll('.scrim').forEach(x=>x.remove());document.body.classList.remove('ro');openForm(DB.discos[0]);});
+  await page.locator('#fC').fill('CAT-MANUAL');
+  const beforeForm=await page.evaluate(()=>JSON.stringify(DB.discos[0]));
+  await page.locator('#aiBtn').click();
+  await page.waitForFunction(()=>document.querySelector('#ainote')?.textContent.includes('Datos consultados'));
+  assert.equal(await page.locator('#fC').inputValue(),'CAT-MANUAL');
+  assert.equal(await page.locator('#fL').inputValue(),'Manual sello');
+  assert.equal(await page.evaluate(()=>JSON.stringify(DB.discos[0])),beforeForm,'cancelable draft cannot change collection');
+  await page.locator('#save').click();
+  await page.evaluate(()=>colaGuardadoLocal);
+  const formSaved=await page.evaluate(()=>DB.discos[0]);
+  assert.equal(formSaved.discogsReleaseId,'10');
+  assert.equal(formSaved.numeroCatalogo,'CAT-MANUAL');
+  assert.equal(formSaved.editado.numeroCatalogo,true);
+  assert.equal(formSaved.editionStatus,'review');
+  assert(!formSaved.editado.pais,'provider-filled country remains automatic');
+  assert.equal(formSaved.notas,'Conservar');
+  assert.equal(puts,0);assert(calls.length>=6);
   console.log('F15 W3 native: exact Release, manual and personal preservation, provenance, no-op repeat, offline and contradictory response OK');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

@@ -20,3 +20,14 @@ const inconsistent={...repaired,discogs:'https://www.discogs.com/release/11'};aw
 assert.equal(c.Edition.releaseUrl('https://notdiscogs.com/release/10'),'');assert.equal(c.Edition.releaseUrl('https://discogs.com.evil.test/release/10'),'');
 assert.deepEqual(Array.from(c.Edition.compare({pais:'XE'},{pais:'Europe'}).conflicts),[]);
 console.log('F15 W3 exact authority: correction of nonmanual fields, manual preserved, country canonicalization, provenance, track positions, no-op, offline and wrong ID refusal OK');
+
+const empty={id:'empty',titulo:'1984',artista:'Van Halen',formato:'Vinilo',discogs:'https://www.discogs.com/release/10',tracklist:[],genero:'Rock',año:'1984',editado:{},appleUrl:'fixture'};
+c.DB.discos.push(empty);c.dgGet=async()=>({...raw,labels:[],images:[],tracklist:[]});
+await c.enrich('empty',true);assert.deepEqual(Array.from(c.Edition.ausencias(empty)),['portada','tracklist','sello']);assert.equal(c.Edition.status(empty).incomplete,false);
+const unchanged=JSON.stringify(empty);assert.equal(await c.enrich('empty',true),false);assert.equal(JSON.stringify(empty),unchanged);
+assert.equal(c.Edition.status({...empty,discogsReleaseId:'11'}).incomplete,true);
+assert.equal(c.Edition.status({...empty,editionStatus:'review'}).incomplete,true);
+c.dgGet=async()=>{throw Error('offline');};assert.equal(await c.enrich('empty',true),false);
+c.dgGet=async()=>({...raw,labels:[{name:'Recovered',catno:'CAT'}],images:[],tracklist:[{title:'Recovered',position:'A1'}]});
+assert.equal(await c.enrich('empty',true),true);assert.deepEqual(Array.from(c.Edition.ausencias(empty)),['portada']);assert.equal(empty.tracklist[0].titulo,'Recovered');assert.equal(empty.sello,'Recovered');
+console.log('F15 W3 unavailable: exact response only, no-op repeat, stale identity ignored, offline preserved, missing data later recovered OK');

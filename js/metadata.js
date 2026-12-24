@@ -188,8 +188,10 @@ var CREDITOS_DG = {
 };
 function cargarDiscogs(d, sinGuardar){
   if(!hayDiscogs()) return Promise.reject(new Error('sin token'));
+  var real=DB.discos.indexOf(d)>=0, identidad=JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs]);
   var busca = resolverDiscogs(d);
   return busca.then(function(r){
+    if(real && (readOnly || DB.discos.indexOf(d)<0 || identidad!==JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs])))throw Error('La ficha cambió durante la consulta');
     var antes=JSON.stringify(d), prev=d.tecnica;
     var comp = {}, cred = {};
     (r.companies || []).forEach(function(c){
@@ -297,12 +299,63 @@ function pintaConsistencia(caja, d){
   }).join('');
   var conflictos=(d.conflictosEdicion||[]).map(function(k){return campos[k]||k;});
   var partes = [];
+  var sinDatos=Edition.ausencias(d);
+  if(sinDatos.length)partes.push('Discogs no publica para este Release: '+esc(sinDatos.map(function(k){return campos[k]||k;}).join(', '))+'. Puedes completar estos datos a mano; no se consideran errores pendientes.');
   if(conflictos.length)partes.push('Edición por revisar: '+esc(conflictos.join(', '))+'. Los campos manuales permanecen intactos.');
   if(aviso.length) partes.push(aviso.map(function(x){ return x.campo + ': tú tienes ' + esc(x.tuyo) + ', Discogs dice ' + esc(x.discogs); }).join('. ')
     + '. Puede que esta no sea exactamente tu edición, o que uno de los dos esté equivocado. Tú, con el disco en la mano, lo sabes mejor.');
   if(fotoVieja) partes.push('La fotografía del soporte pertenece a otro MusicBrainz Release: se guardó antes de elegir esta edición. '
     + 'Puede que ya no corresponda exactamente a este disco.');
   caja.innerHTML = (partes.length?'<div class="warnb" style="margin-bottom:14px">'+I.warn+'<span>'+partes.join('<br><br>')+'</span></div>':'')+(fuentes?'<details class="plega"><summary>Procedencia de los campos</summary>'+fuentes+'</details>':'');
+}
+/* El formulario trabaja sobre borrador: nunca convierte automáticamente los
+   datos de proveedor en "manuales", ni altera una ficha antes de Guardar. */
+function volcarFormularioEdicion(d,r,$,portada,tracks,auto){
+  if(!r || r.confianza==='baja')throw Error('Coincidencia incierta');
+  var exacto=r.editionStatus==='verified' && Edition.release(r), fuente=r.metadataSource||'complementaria';
+  var salida={portada:portada,tracks:tracks};
+  function aplicarCampo(k,actual,v,escribir){
+    var base=Object.prototype.hasOwnProperty.call(auto.valores,k)?auto.valores[k]:d[k];
+    if(k==='tracklist'){actual=normTracks(actual);v=normTracks(v);base=normTracks(base);}
+    if(!v || Array.isArray(v)&&!v.length || protegido(d,k) || !valoresIguales(actual,base))return;
+    var f=r.fuentesCampos && r.fuentesCampos[k];
+    if(exacto && (!f || f.fuente!=='discogs' || String(f.release)!==String(exacto)))return;
+    if(!exacto && (Array.isArray(actual)?actual.length:!!actual))return;
+    if(k==='portada' && exacto && v!==actual && actual && !(r.fuentesCampos && r.fuentesCampos.portada))return;
+    escribir(v);auto.valores[k]=v;
+    auto.fuentes[k]=f?Object.assign({},f):{fuente:fuente};
+  }
+  var inputs={'año':'#fY',sello:'#fL',numeroCatalogo:'#fC',pais:'#fP',formatoDetalle:'#fF',genero:'#fG'};
+  Object.keys(inputs).forEach(function(k){var el=$(inputs[k]);aplicarCampo(k,el.value,r[k],function(v){el.value=v;});});
+  aplicarCampo('portada',portada,r.portada,function(v){salida.portada=v;$('#fU').value=v;});
+  aplicarCampo('tracklist',tracks,conservarFavoritas(normTracks(r.tracklist),tracks),function(v){salida.tracks=v;});
+  if(exacto)auto.edicion=r;
+  else if(r.mbid && !Edition.release(d)){d.mbid=r.mbid;$('#fU2').value='https://musicbrainz.org/release/'+r.mbid;}
+  if(r.rgid && !d.rgid)d.rgid=r.rgid;
+  return salida;
+}
+function finalizarFormularioEdicion(n,d,ref,auto){
+  var r=auto.edicion;
+  if(r && ref && ref.tipo==='discogs' && ref.id===Edition.release(r)){
+    n.discogsReleaseId=ref.id;n.discogsMasterId=r.discogsMasterId;n.discogsArtistId=r.discogsArtistId;
+    n.editionStatus='verified';n.metadataSource='discogs';n.confianza='';
+    n.anioEdicion=r.anioEdicion || n.anioEdicion;n.ausenciasDiscogs=Edition.limpiarAusencias(r.ausenciasDiscogs);
+    n.conflictosEdicion=(r.conflictosEdicion||[]).slice();
+    if(r.codigoBarras && r.fuentesCampos.codigoBarras && !protegido(d,'codigoBarras')){n.codigoBarras=r.codigoBarras;n.fuentesCampos.codigoBarras=r.fuentesCampos.codigoBarras;}
+    ['numeroCatalogo','pais','sello','formatoDetalle','tracklist','portada'].forEach(function(k){
+      var f=r.fuentesCampos[k];if(!f || f.release!==ref.id || !protegido(n,k) || valoresIguales(n[k],r[k]))return;
+      if(n.conflictosEdicion.indexOf(k)<0)n.conflictosEdicion.push(k);
+      if(k==='numeroCatalogo' || k==='pais')n.editionStatus='review';
+    });
+  }
+  Object.keys(auto.valores).forEach(function(k){
+    if(protegido(d,k) || !valoresIguales(n[k],auto.valores[k]))return;
+    var f=auto.fuentes[k];
+    if(f && f.fuente==='discogs' && (!ref || ref.tipo!=='discogs' || String(f.release)!==ref.id))return;
+    delete n.editado[k];if(f)n.fuentesCampos[k]=f;
+  });
+  Object.keys(n.fuentesCampos).forEach(function(k){if(protegido(n,k))delete n.fuentesCampos[k];});
+  refrescarFaltan(n);
 }
 function pintaTecnica(caja, d){
   if(!caja) return;
@@ -373,7 +426,8 @@ function marcarRevisado(d, faltan){
    Lo demás se intenta, pero si no existe no deja el disco pendiente para siempre. */
 function faltaEsencial(d){
   var f = [];
-  if(!d.mbid && !(typeof Edition!=='undefined' && Edition.release(d) && d.editionStatus==='verified')) f.push('identificador');
+  if(!d.mbid && !(typeof Edition!=='undefined' && Edition.release(d) && !Edition.contradiccionRelease(d) && d.editionStatus==='verified')) f.push('identificador');
+  if(typeof Edition!=='undefined' && Edition.esenciales) return f.concat(Edition.esenciales(d).map(function(k){return k==='genero'?'género':k;}));
   if(!d.portada) f.push('portada');
   if(!d.tracklist.length) f.push('tracklist');
   if(!d['año']) f.push('año');
@@ -440,7 +494,7 @@ function pantallaRevision(){
   var est = estadoRevision();
   var body =
     '<div class="warnb info">' + I.info + '<span>Recorre tus ' + ds.length + ' discos y rellena '
-    + '<b>solo lo que esté vacío</b>: identificadores, tracklist con sus caras, sello, catálogo, país, '
+    + (hayDiscogs() ? '<b>los datos que falten y corrige campos físicos automáticos de un Release verificado</b>' : '<b>solo lo que esté vacío</b>') + ': identificadores, tracklist con sus caras, sello, catálogo, país, '
     + 'créditos, enlace de Apple Music y foto del disco. '
     + '<b>No toca nada de lo que hayas escrito tú</b>, ni tus estrellas, escuchas, etiquetas, notas o precios.</span></div>'
     + '<div class="kpis" style="margin-bottom:16px">'
@@ -536,7 +590,7 @@ async function revisarTodo(s, lista){
 function listaPendientes(lista){
   var s = sheet('Discos con algo pendiente',
     '<p style="font-size:14px;color:var(--txt2);line-height:1.5;margin:0 0 14px">'
-    + 'Los que <b style="color:var(--txt)">no están en ninguna base</b> no tienen arreglo automático. '
+    + 'Una ausencia confirmada por Discogs no se considera un error pendiente. '
     + 'Los que <b style="color:var(--txt)">no se encontraron</b> se resuelven pegando su enlace de MusicBrainz '
     + 'en la ficha, o eligiendo la edición correcta.</p>'
     + '<div class="tl">' + lista.map(function(d){
@@ -563,7 +617,7 @@ function resumenImposibles(){
   });
   var ks = Object.keys(m);
   if(!ks.length) return '';
-  return '<div class="tl-hd" style="margin-top:18px"><h4>Lo que no está en ninguna base</h4></div>'
+  return '<div class="tl-hd" style="margin-top:18px"><h4>Datos todavía no disponibles</h4></div>'
     + '<div class="creds">' + ks.sort(function(a, b){ return m[b] - m[a]; }).map(function(k){
         return '<div class="cred"><span class="k">Sin ' + esc(k) + '</span><span class="v">'
           + m[k] + ' de ' + ds.length + '</span></div>';
@@ -611,14 +665,7 @@ async function revisarDisco(d, res){
       }
     }
   }
-  /* 3. Apple Music y portada (solo si falta alguna de las dos) */
-  if(!d.appleUrl || !d.portada){
-    var hit = await itBuscar(d.titulo, d.artista).catch(function(){ return null; });
-    if(hit){
-      if(!d.appleUrl && !protegido(d, 'appleUrl') && hit.c.collectionViewUrl){ d.appleUrl = hit.c.collectionViewUrl; res.apple++; }
-      if(!d.portada && !protegido(d, 'portada') && hit.c.artworkUrl100) d.portada = artBig(hit.c.artworkUrl100, 600);
-    }
-  }
+  /* 3. Apple Music y portada: enrich ya intentó el complemento con confianza suficiente. */
   /* 4. foto del disco físico */
   if(!d.fotoDisco && !protegido(d, 'fotoDisco') && !d.sinFoto && d.mbid){
     var url = await fotoDelSoporte(d.mbid, d.rgid).catch(function(){ return ''; });

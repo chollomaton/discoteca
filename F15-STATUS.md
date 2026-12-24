@@ -35,3 +35,5 @@ Producción avanzada independientemente por sincronización de usuario: main b1a
 W2 candidato A: 21, 22 y 30 probados, medición pareada 29. Candidato B: 23, 24, 25, 27, 28, panel 29; 26 evaluado sin Worker (no justificado). CI #592 completa PASS; limitaciones: imágenes públicas CORS anónimo en memoria, API GitHub JSON completo, no cambios en esquema. El estado de producción ha avanzado independientemente a 036a48058de225e6e1ce8f675f3ecaf66205b85f; no alterar datos reales.
 
 W3 candidato A en validación: 41–45 y 48 parcialmente cubiertos; procedencia, conflictos, autoridad Release exacto, normalización conservadora e idempotencia. W3 no cerrado.
+
+W3 A: 15769d6, CI #594 no aceptada por dos comparaciones visuales históricas; nueva prueba de autoridad exacta y demás regresiones pasan. Candidato B: ausencias explícitas según Release, diagnóstico diferenciando ejemplares y ediciones, formulario borrador con fuente y manual, complemento separado; nueva CI pendiente. No avanzar a W4 hasta superar W3.

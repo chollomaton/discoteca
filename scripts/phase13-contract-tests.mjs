@@ -7,6 +7,7 @@ function fn(file,name){const src=fs.readFileSync(file,'utf8'),at=src.indexOf('fu
 const mem=new Map();let day='2026-09-26';
 const ctx=vm.createContext({console,Date,Set,Map,Math,JSON,Number,Promise,clearTimeout,plain:s=>s.toLowerCase(),hoyISO:()=>day,nowISO:()=>day+'T12:00:00.000Z',fdate:s=>s,localStorage:{getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)}});
 for(const [file,names] of [['core',['totalEscuchas','rngShuffle','similitud']],['quality',['diagnosticoColeccion']],['stats',['resumenUso']],['insights',['sugerenciasDelDia']],['transfer',['nucleoTitulo','validarCopia','construirRestauracionCompleta','aplicarReemplazoProtegido','restaurarCheckpoint']]])for(const n of names)vm.runInContext(fn('js/'+file+'.js',n),ctx);
+vm.runInContext(fs.readFileSync('js/edition.js','utf8'),ctx);
 const records=Array.from({length:24},(_,i)=>({id:'d'+i,artista:'Artist '+i,titulo:'Album '+i,formato:'CD',genero:'Genre '+i,año:'1980',portada:'',tracklist:[],valoracion:5,escuchas:0,escuchasFechas:[],fechaAlta:'2026-09-01'}));
 ctx.coleccion=()=>records;
 const initial=JSON.stringify(records);
@@ -21,6 +22,15 @@ const snapshot=JSON.stringify(broken),diagnostic=ctx.diagnosticoColeccion(broken
 for(const type of ['Misma obra · comprobar edición','Posible duplicado','Portada ausente','Tracklist vacío','Año inválido','Identificador externo incoherente','Edición enlazada ausente','Pistas sin título'])assert(diagnostic.some(x=>x.tipo===type),type);
 assert.equal(JSON.stringify(broken),snapshot);
 assert(ctx.diagnosticoColeccion([{...records[0],titulo:'Dark Side of the Moon'},{...records[0],id:'similar',titulo:'Dark Side of Moon'}]).some(x=>x.tipo==='Posible duplicado'),'similar titles detected at import threshold');
+const editions=[{...records[0],id:'r10a',discogsReleaseId:'10',editionStatus:'verified',ausenciasDiscogs:{release:'10',campos:['portada','tracklist']}},{...records[0],id:'r10b',discogsReleaseId:'10',editionStatus:'verified'},{...records[0],id:'r11',discogsReleaseId:'11',editionStatus:'verified'},{...records[0],id:'unknown'}];
+const edBefore=JSON.stringify(editions),edQuality=ctx.diagnosticoColeccion(editions);
+assert(edQuality.some(x=>x.id==='r10a'&&x.tipo==='Mismo Release · posibles ejemplares adicionales'));
+assert(edQuality.some(x=>x.id==='r11'&&x.tipo==='Ediciones distintas de la misma obra'));
+assert(!edQuality.some(x=>x.id==='r11'&&x.tipo==='Posible duplicado'));
+assert(edQuality.some(x=>x.id==='unknown'&&x.tipo==='Posible duplicado'));
+assert(edQuality.some(x=>x.id==='r10a'&&x.tipo==='Datos no publicados por Discogs'));
+assert(!edQuality.some(x=>x.id==='r10a'&&['Portada ausente','Tracklist vacío'].includes(x.tipo)));
+assert.equal(JSON.stringify(editions),edBefore);
 const large=Array.from({length:5000},(_,i)=>({...records[i%24],id:'scale'+i}));const started=Date.now();assert(ctx.diagnosticoColeccion(large).length);assert(Date.now()-started<3000,'indexed diagnostic at 5000');
 const metrics=ctx.resumenUso([{...records[0],escuchas:3,escuchasFechas:['2026-09-01','2026-08-01'],valoracion:4},records[1]],'2026-09-26');
 assert.deepEqual(JSON.parse(JSON.stringify(metrics)),{total:2,escuchados:1,pendientes:1,mes:1,anio:2,media:4.5,recientes:2});

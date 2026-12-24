@@ -2542,7 +2542,7 @@ function detectiveEdiciones(d){
 /* ---------- formulario ---------- */
 function openForm(item, listaDestino, preset){
   var ed = !!item;
-  var d = item || normDisc(Object.assign({lista: listaDestino || 'coleccion'}, preset || {}));
+  var d = normDisc(item || Object.assign({lista: listaDestino || 'coleccion'}, preset || {})), auto={valores:{},fuentes:{}};
   var formato = d.formato || 'Vinilo';
   var tracks = normTracks(d.tracklist);
   var portada = d.portada || '';
@@ -2565,7 +2565,7 @@ function openForm(item, listaDestino, preset){
     + '<div class="group">' + fieldRow('Título', '<input id="fT" type="text" value="' + esc(d.titulo) + '" placeholder="Nombre del álbum">')
     + fieldRow('Artista', '<input id="fA" type="text" value="' + esc(d.artista) + '" placeholder="Nombre del artista">') + '</div>'
     + '<button type="button" class="btn pri wide" id="aiBtn" style="margin-bottom:14px">' + I.spark + 'Completar</button>'
-    + '<div class="group">' + fieldRow('URL MusicBrainz', '<input id="fU2" type="text" value="' + esc(d.mbid ? 'https://musicbrainz.org/release/' + d.mbid : d.discogs) + '" placeholder="Pega aquí si no lo encuentra">') + '</div>'
+    + '<div class="group">' + fieldRow('URL de edición', '<input id="fU2" type="text" value="' + esc(d.discogs || (d.mbid ? 'https://musicbrainz.org/release/' + d.mbid : '')) + '" placeholder="Pega aquí si no lo encuentra">') + '</div>'
     + '<div class="gtit">Identificación</div><div class="group">'
       + fieldRow('Género', '<select id="fG">' + genOpts(d.genero) + '</select>' + CHEV)
       + fieldRow('Año', '<input id="fY" type="text" value="' + esc(d['año']) + '" placeholder="1994">')
@@ -2688,41 +2688,28 @@ function openForm(item, listaDestino, preset){
     if(!t && !a && !u){ $('#ainote').innerHTML = '<div class="note err">Escribe al menos el título o el artista.</div>'; return; }
     var b = $('#aiBtn'); b.disabled = true; b.innerHTML = I.spark + 'Buscando…';
     $('#ainote').innerHTML = '<div class="note busy">Consultando Apple Music y MusicBrainz…</div>';
-    var vuelca = function(r){
-      if(!r) throw new Error('vacío');
-      if(r.portada){ portada = r.portada; $('#fU').value = r.portada; paintCover(); }
-      if(r.tracklist && r.tracklist.length){ tracks = normTracks(r.tracklist); paintTL(); }
-      if(r['año']) $('#fY').value = r['año'];
-      if(r.sello) $('#fL').value = r.sello;
-      if(r.numeroCatalogo) $('#fC').value = r.numeroCatalogo;
-      if(r.pais) $('#fP').value = r.pais;
-      if(r.formatoDetalle) $('#fF').value = r.formatoDetalle;
-      if(r.genero) $('#fG').value = r.genero;
-      if(r.mbid){ d.mbid = r.mbid; $('#fU2').value = 'https://musicbrainz.org/release/' + r.mbid; }
-      if(r.rgid) d.rgid = r.rgid;
-      if(r.notas && !$('#fN').value.trim()) $('#fN').value = r.notas;
-      $('#ainote').innerHTML = '<div class="note ok">Ficha completada</div>';
+    var f=formato, vuelca = function(r){
+      if(!s.isConnected || t!==$('#fT').value.trim() || a!==$('#fA').value.trim() || u!==$('#fU2').value.trim() || f!==formato)throw Error('Formulario cambiado');
+      var x=volcarFormularioEdicion(d,r,$,portada,tracks,auto);
+      portada=x.portada;tracks=x.tracks;paintCover();paintTL();
+      $('#ainote').innerHTML = '<div class="note ok">Datos consultados · revisa antes de guardar</div>';
     };
     var fin = function(){ b.disabled = false; b.innerHTML = I.spark + 'Completar'; };
     if(u && idDesdeUrl(u)){
-      var tmp = normDisc({id:d.id, titulo:t, artista:a, formato:formato});
+      var tmp = normDisc(Object.assign({},d,{titulo:t,artista:a,formato:formato}));
       porUrl(tmp, u, formato).then(function(){ vuelca(tmp); }).catch(function(){
         $('#ainote').innerHTML = '<div class="note err">No se pudo leer esa URL.</div>';
       }).then(fin);
       return;
     }
-    fetchInfo(t, a, formato, {sello:true, catalogo:true, pais:true, formato:true, 'año':true})
+    fetchInfo(t, a, formato, {sello:true, catalogo:true, pais:true, formato:true, 'año':true,noAI:true})
       .then(vuelca)
       .catch(function(){
+        if(!s.isConnected || t!==$('#fT').value.trim() || a!==$('#fA').value.trim() || u!==$('#fU2').value.trim() || f!==formato)return;
         $('#ainote').innerHTML = '<div class="note err">Sin coincidencia exacta. Te enseño lo más parecido…</div>';
         var tmp2 = normDisc({id:d.id, titulo:t, artista:a, formato:formato});
         elegirEdicionTemp(tmp2, function(){
-          portada = tmp2.portada; tracks = normTracks(tmp2.tracklist);
-          $('#fY').value = tmp2['año']; $('#fL').value = tmp2.sello; $('#fC').value = tmp2.numeroCatalogo;
-          $('#fP').value = tmp2.pais; $('#fF').value = tmp2.formatoDetalle;
-          if(tmp2.genero) $('#fG').value = tmp2.genero;
-          $('#fU').value = tmp2.portada; d.mbid = tmp2.mbid; d.rgid = tmp2.rgid;
-          paintCover(); paintTL();
+          try{vuelca(tmp2);}catch(e){toast(e.message,true);}
           $('#ainote').innerHTML = '<div class="note ok">Ficha completada</div>';
         });
       })
@@ -2779,6 +2766,7 @@ function openForm(item, listaDestino, preset){
       var cambiado = Array.isArray(ahora) ? JSON.stringify(ahora) !== JSON.stringify(antes) : ahora !== antes;
       if(cambiado && (ed || ahora)){ n.editado[f] = true; }
     });
+    finalizarFormularioEdicion(n,d,ref,auto);
     if(n.lista === 'deseos'){
       var yaTengo = equivalenteEn(n, 'coleccion');
       if(yaTengo.length && !confirm('Ya tienes «' + yaTengo[0].titulo + '» de ' + yaTengo[0].artista
