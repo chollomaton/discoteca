@@ -22,7 +22,7 @@ b.CFG=saved;await assert.rejects(b.guardarCfg(false,true),/otra pestaña/);
 const c=tab();c.CFG=c.restaurarCfg(idb);c.CFG.token='fixture-reconnect';await c.guardarCfg(false,true);assert.equal(c.CFG.token,'fixture-reconnect');
 await b.guardarCfg();assert.equal(idb.token,'fixture-reconnect');
 const previous=structuredClone(idb);
-failLocal=true;await c.guardarCfg(true);failLocal=false;
+failLocal=true;await assert.rejects(c.guardarCfg(true),/borrar todas/);failLocal=false;
 assert.equal(tab().restaurarCfg(idb).token,'','new IDB tombstone wins over old local copy');
 assert.equal(tab().restaurarCfg(previous).token,'fixture-reconnect','unavailable newer IDB cannot be inferred');
 const d=tab();d.CFG=d.restaurarCfg(idb);d.CFG.token='new-connection';failIdb=true;await d.guardarCfg(false,true).catch(e=>{throw e});failIdb=false;

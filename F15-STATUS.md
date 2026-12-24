@@ -41,3 +41,5 @@ W3 A: 15769d6, CI #594 no aceptada por dos comparaciones visuales históricas; n
 Candidato B 849cfaf: CI #595 SUCCESS 59/59; W3 C cierra rutas alternativas Apple/MusicBrainz y guardias de consulta. W3 todavía pendiente CI C.
 
 W3 D: cierre de rutas antiguas de fusión e importación; tras validación integral de este bloque, detener el trabajo según indicación de Carlos. W4–W8 no se iniciarán.
+
+W3 C validado en #596 59/59. D pasó su regresión de identidad/fusión, pero #597 no se acepta por carrera en desconexión. E corrección acotada a confirmación tras escrituras; detener al concluir su CI. Último checkpoint totalmente verde: 2f94387.

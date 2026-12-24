@@ -903,11 +903,13 @@ function guardarCfg(borrar, explicito){
       }
       persistida.recordarClaves = true;
       CFG = Object.assign({}, persistida);
-      var localOk = false;
-      try{ sessionStorage.removeItem(SS_CFG_UPDATE); }catch(e){}
+      var localOk=false,sesionOk=false;
+      try{sessionStorage.removeItem(SS_CFG_UPDATE);sesionOk=true;}catch(e){}
       try{ localStorage.setItem(LS_CFG, JSON.stringify(persistida)); localOk = true; }catch(e){}
-      return idbSet(K_CFG, persistida).catch(function(){
-        if(!localOk) throw new Error('No se pudo guardar la configuración en este dispositivo');
+      return idbSet(K_CFG,persistida).then(function(){
+        if(borrar && (!localOk || !sesionOk))throw Error('No se pudieron borrar todas las claves guardadas');
+      },function(){
+        if(borrar || !localOk)throw Error('No se pudo guardar la configuración en este dispositivo');
       });
     });
   };
@@ -915,6 +917,10 @@ function guardarCfg(borrar, explicito){
   if(typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request)
     return navigator.locks.request('discoteca-config', escribir);
   return escribir();
+}
+function desconectarCfg(){
+  CFG=configSinClaves(CFG);CFG.recordarClaves=false;SHA='';
+  return guardarCfg(true);
 }
 function validarConfig(cfg){
   if(!/^[a-zA-Z0-9-]+$/.test(cfg.owner) || !/^[a-zA-Z0-9_.-]+$/.test(cfg.repo))
@@ -1884,16 +1890,17 @@ function pantallaSync(precarga){
     if(pullPromiseActual || pushPromiseActual){ toast('Espera a que termine la sincronización', true); return; }
     clearTimeout(saveTimer); saveTimer = null;
     try{ localStorage.setItem(K_FALLOS, JSON.stringify(fallosGuardados())); }catch(e){}
-    CFG = configSinClaves(CFG);
-    CFG.recordarClaves = false;
-    SHA = '';
-    guardarCfg(true).catch(function(){ toast('No se pudieron borrar las claves guardadas. Revócalas en su proveedor.', true); });
-    readOnly = true;
-    document.body.classList.add('ro');
-    marcar('local');
-    s.remove();
-    renderAll();
-    toast('Desconectado');
+    configuracionEnCurso=true;
+    var boton=$('#sOff');boton.disabled=true;boton.textContent='Desconectando…';
+    readOnly=true;remotoValidado='';document.body.classList.add('ro');
+    var borrado=desconectarCfg();marcar('local');renderAll();
+    borrado.then(function(){
+      configuracionEnCurso=false;s.remove();renderAll();toast('Desconectado');
+    }).catch(function(){
+      configuracionEnCurso=false;boton.disabled=false;boton.textContent='Reintentar desconexión';
+      $('#snote').innerHTML='<div class="note err">No se pudieron borrar todas las claves guardadas. Revócalas en su proveedor.</div>';
+      renderAll();
+    });
   };
 }
 

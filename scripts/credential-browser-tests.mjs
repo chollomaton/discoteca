@@ -85,7 +85,8 @@ try{
  await page.reload();await check('fallback persiste tras reload');
  await context.close();await open();await check('recuperación de IDB');
  await page.evaluate(()=>pantallaSync());await page.locator('#sOff').click();
- await page.waitForFunction(()=>!CFG.token);await page.waitForFunction(async()=>!(await idbGet(K_CFG)).token);
+ // Confirmación visible solo después de completar ambas escrituras, no por CFG vacío en memoria.
+ await page.waitForFunction(()=>!CFG.token&&!configuracionEnCurso&&!document.querySelector('#sOff'));await page.waitForFunction(async()=>!(await idbGet(K_CFG)).token);
  const cleared=await page.evaluate(async()=>({idb:await idbGet(K_CFG),local:JSON.parse(localStorage.getItem(LS_CFG)),session:sessionStorage.getItem(SS_CFG_UPDATE)}));
  for(const storage of [cleared.idb,cleared.local])for(const k of Object.keys(expected).filter(k=>!['owner','repo'].includes(k)))assert.equal(storage[k],'');assert.equal(cleared.session,null);
  await page.reload();assert.equal(await page.evaluate(()=>CFG.token),'');console.log('✓ Desconectar limpia las tres copias y no resucita tras reload');
