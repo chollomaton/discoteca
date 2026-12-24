@@ -6,26 +6,27 @@ PR borrador #26, no fusionar.
 | Gate | Estado |
 |---|---|
 | W0 | PASS: checkpoint 2673314 y baseline 1885506, CI #578 verde |
-| W1 | EN CURSO: checkpoint de código 28209e3524475c54de40d2f7df5d87bf50fa2955, CI #584 verde (56 pasos) |
-| W2–W8 | Pendientes de cerrar W1; no implementadas como F15 |
+| W1 | PASS: checkpoint 7aaf7e7271c1b4f67ab1cd27656c20611496bc7d, CI #589 verde (56 pasos) |
+| W2 | Inicio de auditoría de rendimiento sobre benchmark W1; sin optimizaciones F15 todavía |
+| W3–W8 | Pendientes; no implementadas como F15 |
 
 | ID | Estado W1 |
 |---|---|
-| 31 | Transacción primaria + recuperación IndexedDB, captura inmutable y fallback reciente validados. Candidato CAS ordinario y cola; pendiente CI. |
+| 31 | Transacción primaria + recuperación IndexedDB, captura inmutable y fallback reciente validados. CAS ordinario y cola verificados en Chromium. |
 | 32 | Historial de operaciones (hasta 6 y 8 MiB), verificado en dos pestañas. |
 | 33 | Undo con CAS y bloqueo ante estado obsoleto; probado en Chromium. |
 | 34 | Copias versionadas, verificadas y exportables; último punto grande fuera del historial. |
 | 35 | Restauración individual de ID borrado sin reemplazar otros; probado. |
 | 36 | SHA-256 para snapshots de operaciones y shell; hash no es firma. |
-| 37 | Credenciales revisionadas, conflictos en operaciones protegidas CAS; CAS ordinario, preflight PUT y bloqueo conflictivo implementados, pendiente CI. |
-| 38 | Recarga y actualización PWA probadas; Prueba rollback de shell F15 y rechazo de despliegue incoherente añadida, pendiente CI. |
+| 37 | Credenciales revisionadas, conflictos en operaciones protegidas CAS; CAS ordinario, preflight PUT y bloqueo de conflicto verificados; cero PUT tras conflicto. |
+| 38 | Recarga y actualización PWA probadas; Rollback al checkpoint F15 anterior, shell incoherente rechazado y regreso a candidato verificados. |
 | 39 | Copia cifrada opcional de credenciales; descifrar solo rellena formulario, sin guardado automático. |
-| 40 | Recuperación local y diagnóstico existente; Borrador conflictivo exportable desde Archivo; pendiente CI. |
+| 40 | Recuperación local y diagnóstico existente; Borrador conflictivo exportable desde Archivo, registro existente saneado; recuperación del borrador tras recarga verificada. |
 
 Vaciado total y reemplazo: tres rutas de vaciado confirmadas con checkpoint + CAS, rechazo sin confirmación y obsoleto, undo, empty_confirmed y límite de 400 tombstones verificados. No se ha operado sobre la colección real.
 
-Siguiente gate W1: validar CI del sexto candidato (CAS ordinario, borrador y rollback PWA), revisar límites; después W2. Restantes IDs 01–30 y 41–60 pendientes de desarrollo/auditoría F15; no marcar como completados aunque existan parcialmente en F14.
+W1 cerrado. Siguiente gate W2: medir por separado inicio, búsqueda, render, CPU/memoria y operaciones de escritura bajo condiciones equivalentes; priorizar índices, evitar recomputaciones y reducir solicitudes. No adoptar Worker/virtualización adicional sin mediciones. Restantes IDs 01–30 y 41–60 pendientes de desarrollo/auditoría F15; no marcar como completados aunque existan parcialmente en F14.
 
 Producción sin modificar. No hay commit de producción F15. No se han usado credenciales reales ni escrito datos.json.
 
-Producción avanzada independientemente por sincronización de usuario: main b1a7636dcfb95691c643d20d610639ac05fd020c (solo datos.json, SHA-256 ba2a11054a739bfa0d956169be51404af89b3da9eef0a88263e0b2764f1439a3 al comprobar). La rama F15 mantiene intacta la copia W0; para publicación, preservar la versión más reciente de main y verificar que el PR no cambia datos.json respecto al ancestro común. CI #586 no aceptado (fallo de montaje del test nuevo); rollback de shell sí PASS.
+Producción avanzada independientemente por sincronización de usuario: main b1a7636dcfb95691c643d20d610639ac05fd020c (solo datos.json, SHA-256 ba2a11054a739bfa0d956169be51404af89b3da9eef0a88263e0b2764f1439a3 al comprobar). La rama F15 mantiene intacta la copia W0; para publicación, preservar la versión más reciente de main y verificar que el PR no cambia datos.json respecto al ancestro común. CI #586 no aceptado (fallo de montaje del test nuevo); corregido y CI #589 pasa.
