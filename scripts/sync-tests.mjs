@@ -198,6 +198,7 @@ function netContext(fetchImpl){
   vm.runInContext(sliceBetween('var cargaColeccion','function guardarLocal'),c);
   vm.runInContext(sliceBetween('function destinoConfig','function crearPuntoRecuperacion'),c);
   c.crearPuntoRecuperacion=()=>Promise.resolve();
+  c.verificarBaseAntesDeSubir=()=>Promise.resolve(true);
   c.aceptarColeccion(c.DB,'remote'); c.remotoValidado=c.destinoConfig(c.CFG)+'|'+c.CFG.token;
   vm.runInContext(syncBlock,c);
   return c;

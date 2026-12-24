@@ -32,7 +32,7 @@ try{
     // Both keys become visible together in a READONLY transaction.
     await idbSetMany([['lastKnownGood',updated],[K_DATOS,updated]]);
     const afterCommit=[(await idbGet('lastKnownGood')).discos[0].titulo,(await idbGet(K_DATOS)).discos[0].titulo];
-    DB=JSON.parse(JSON.stringify(updated)); aceptarColeccion(DB,'cache');
+    registrarBaseCache(updated);DB=JSON.parse(JSON.stringify(updated)); aceptarColeccion(DB,'cache');
     DB.discos[0].titulo='Captured';
     const pending=guardarLocal(); DB.discos[0].titulo='Later'; await pending;
     const captured=[(await idbGet('lastKnownGood')).discos[0].titulo,(await idbGet(K_DATOS)).discos[0].titulo];
@@ -117,7 +117,7 @@ try{
   assert.equal(await tab.evaluate(async()=>(await idbGet(K_DATOS)).discos[0].titulo),'Other tab');
   // Undo requires the post-operation state in memory and on disk to be unchanged.
   await tab.evaluate(async()=>{
-    const doc=await idbGet(K_DATOS);DB={version:4,actualizado:doc.actualizado,discos:doc.discos,borrados:doc.borrados};
+    const doc=await idbGet(K_DATOS);registrarBaseCache(doc);DB={version:4,actualizado:doc.actualizado,discos:doc.discos,borrados:doc.borrados};
     aceptarColeccion(DB,'remote');indexarFirmas();
     guardarDeshacer([DB.discos[0]],'Fixture undo');DB.discos[0].titulo='Changed';persist(true);await pilaDeshacer.guardado;
     await deshacer();
@@ -132,7 +132,7 @@ try{
   assert.equal(await tab.evaluate(()=>vaciarColeccionProtegido(true)),false);
   assert.equal(await tab.evaluate(async()=>(await idbGet(K_DATOS)).discos.find(d=>d.id==='keep').titulo),'Later remote tab');
   await tab.evaluate(async()=>{
-    const doc=await idbGet(K_DATOS);DB={version:4,actualizado:doc.actualizado,discos:doc.discos,borrados:doc.borrados};
+    const doc=await idbGet(K_DATOS);registrarBaseCache(doc);DB={version:4,actualizado:doc.actualizado,discos:doc.discos,borrados:doc.borrados};
     aceptarColeccion(DB,'remote');indexarFirmas();await guardarLocal();
   });
   const expectedWipe=await tab.evaluate(()=>DB.discos.map(d=>d.id).sort());
@@ -157,5 +157,25 @@ try{
   // Existing 400 tombstone retention makes larger destructive replacements unsafe.
   assert.equal(await tab.evaluate(()=>{try{construirRestauracionCompleta({discos:[],borrados:[]},{discos:Array.from({length:401},(_,i)=>({id:'s'+i})),borrados:[]},nowISO());return false;}catch{return true;}}),true);
   console.log('F15 confirmed wipe, verified recovery, undo, stale wipe refusal and tombstone capacity OK');
+  // Ordinary edits in a stale tab never overwrite the winner or send a PUT.
+  await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required');
+  await tab.reload();await tab.waitForFunction(()=>cargaColeccion==='auth_required');
+  for(const p of [page,tab])await p.evaluate(()=>{
+    CFG={owner:'fixture',repo:'collection',branch:'main',path:'datos.json',token:'fixture-cas'};
+    remotoValidado=destinoConfig(CFG)+'|'+CFG.token;
+    readOnly=false;indexarFirmas();window.__puts=0;
+    window.fetch=async(u,o)=>{if(o?.method==='PUT')window.__puts++;throw Error('unexpected network');};
+  });
+  await page.evaluate(async()=>{DB.discos[0].titulo='Winner';persist(true);await colaGuardadoLocal;clearTimeout(saveTimer);saveTimer=null;});
+  await tab.evaluate(async()=>{DB.discos[0].titulo='Stale draft';persist(true);await colaGuardadoLocal;await push();await pull(true);});
+  assert.equal(await tab.evaluate(()=>conflictoLocalActivo&&readOnly&&remotoValidado===''&&saveTimer===null),true);
+  assert.equal(await tab.evaluate(()=>window.__puts),0);
+  assert.equal(await tab.evaluate(async()=>(await idbGet(K_DATOS)).discos[0].titulo),'Winner');
+  assert.equal(await tab.evaluate(()=>leerBorradorConflicto().discos[0].titulo),'Stale draft');
+  await tab.reload();await tab.waitForFunction(()=>cargaColeccion==='auth_required');
+  assert.equal(await tab.evaluate(()=>DB.discos[0].titulo),'Winner');
+  assert.equal(await tab.evaluate(()=>leerBorradorConflicto().discos[0].titulo),'Stale draft');
+  assert.equal(await tab.evaluate(()=>typeof exportarBorradorConflicto),'function');
+  console.log('F15 ordinary stale edit: atomic refusal, zero PUT, winner and session draft survive reload');
   await context.close();
 }finally{await browser.close();server.close();}

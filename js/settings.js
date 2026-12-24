@@ -76,6 +76,7 @@ function paintDb(){
           + 'Tus datos están en GitHub con su historial, pero una copia local no está de más.</span></div>' : '')
     + '<div class="dbact">'
       + accion(I.search, 'Diagnóstico de colección', 'Revisa duplicados y datos incompletos sin modificar fichas.', 'calidad', '', 'Revisar')
+      + (leerBorradorConflicto() ? accion(I.warn, 'Borrador de conflicto local', 'Exporta los cambios de esta pestaña. No se fusionan automáticamente.', 'borradorConflicto', '', 'Descargar') : '')
       + accion(I.down, 'Descargar copia', 'Un JSON con toda la colección. En el iPhone se abre la hoja de compartir.', 'bak', '', 'Descargar')
       + accion(I.key, 'Copia cifrada de credenciales', 'Opcional, independiente de los discos. Protegida mediante contraseña.', 'copiaCred', '', 'Abrir')
       + accion(I.save, 'Historial de recuperación', 'Hasta seis puntos locales verificados. Descarga una versión anterior sin modificar la colección.', 'historialRec', '', 'Consultar')
@@ -186,6 +187,7 @@ function paintDb(){
     navigator.storage.persist().then(function(ok){ toast(ok ? 'Almacenamiento persistente activado' : 'El navegador no lo ha concedido; conserva una copia descargada'); }).catch(function(){ toast('No se pudo solicitar almacenamiento persistente', true); });
   });
   on('bak', exportBackup);
+  on('borradorConflicto', exportarBorradorConflicto);
   on('recuperacion', exportarRecuperacion);
   on('historialRec', abrirHistorialRecuperacion);
   on('copiaCred', pantallaCopiaCredenciales);

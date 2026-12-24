@@ -597,16 +597,23 @@ function idbOpen(){
   });
   return idbConexion;
 }
-function idbSetMany(entries){
+function idbSetMany(entries, comprobar){
   return idbOpen().then(function(db){
     return new Promise(function(res, rej){
-      var tx = db.transaction(IDB_STORE, 'readwrite');
+      var tx = db.transaction(IDB_STORE, 'readwrite'), falloComprobacion = null;
       tx.oncomplete = function(){ res(true); };
       tx.onerror = function(){ rej(tx.error); };
-      tx.onabort = function(){ rej(tx.error || new Error('Escritura cancelada')); };
+      tx.onabort = function(){ rej(falloComprobacion || tx.error || new Error('Escritura cancelada')); };
       try{
         var store = tx.objectStore(IDB_STORE);
-        entries.forEach(function(entry){ store.put(entry[1], entry[0]); });
+        function escribir(){ entries.forEach(function(entry){ store.put(entry[1], entry[0]); }); }
+        if(comprobar){
+          var q = store.get(K_DATOS), respaldo = store.get('lastKnownGood');
+          respaldo.onsuccess = function(){
+            try{ comprobar(q.result,respaldo.result); escribir(); }
+            catch(e){ falloComprobacion = e; tx.abort(); }
+          };
+        }else escribir();
       }catch(e){
         // Una excepción síncrona también debe cancelar las escrituras ya encoladas.
         try{ tx.abort(); }catch(ignored){}
@@ -674,27 +681,104 @@ function marcaCache(doc){
 function candidatosCache(idb, local){
   return [idb, local].filter(Boolean).sort(function(a,b){ return marcaCache(b) - marcaCache(a); });
 }
+var baseCache = null, colaGuardadoLocal = Promise.resolve(), conflictoLocalActivo = false, borradorConflicto = null;
+function registrarBaseCache(doc){
+  baseCache = doc ? {huella:huellaEstadoLocal(doc), marca:marcaCache(doc)} : null;
+}
+function leerCacheLS(){
+  try{return JSON.parse(localStorage.getItem(LS_KEY));}catch(e){return null;}
+}
+function comprobarBaseCache(actual, payload, respaldo){
+  var vigente = candidatosCache(actual,leerCacheLS()).find(function(doc){
+    try{validarCopia(doc);return true;}catch(e){return false;}
+  });
+  // Solo reparar desde LKG si coincide con la base realmente leída al arrancar.
+  if(!vigente){
+    var lkgLS=null;
+    try{lkgLS=JSON.parse(localStorage.getItem('discoteca.lastKnownGood'));}catch(e){}
+    vigente=candidatosCache(respaldo,lkgLS).find(function(doc){try{validarCopia(doc);return true;}catch(e){return false;}});
+    if(!vigente && baseCache)throw errorConflictoLocal();
+  }
+  if(vigente && (!baseCache || huellaEstadoLocal(vigente)!==baseCache.huella)
+      && (!payload || huellaEstadoLocal(vigente)!==huellaEstadoLocal(payload))) throw errorConflictoLocal();
+}
+function errorConflictoLocal(){
+  var e=new Error('La colección cambió en otra pestaña. Exporta el borrador antes de recargar.');
+  e.code='CACHE_CONFLICT';return e;
+}
+function bloquearConflictoLocal(payload){
+  conflictoLocalActivo=true;remotoValidado='';readOnly=true;
+  clearTimeout(saveTimer);saveTimer=null;
+  document.body.classList.add('ro');
+  cargaColeccion='load_error';
+  // Borrador por pestaña, no sustituye ni la colección ni el último checkpoint.
+  try{borradorConflicto=validarCopia(DB);}catch(e){borradorConflicto=validarCopia(payload);}
+  borradorConflicto=JSON.parse(JSON.stringify(borradorConflicto));
+  try{sessionStorage.setItem('discoteca.conflicto.v1',JSON.stringify(borradorConflicto));}catch(e){}
+  marcar('err','Conflicto local: exporta tu borrador antes de recargar');
+  renderAll();
+}
+function leerBorradorConflicto(){
+  if(borradorConflicto)return borradorConflicto;
+  try{return validarCopia(JSON.parse(sessionStorage.getItem('discoteca.conflicto.v1')));}catch(e){return null;}
+}
+function exportarBorradorConflicto(){
+  var copia=leerBorradorConflicto();
+  if(copia)return descargarCopia(copia,'discoteca-borrador-conflicto');
+}
+function esperarGuardadoLocal(){return colaGuardadoLocal.then(function(){return !conflictoLocalActivo;});}
+function verificarBaseAntesDeSubir(){
+  var revision=revisionDatos;
+  return esperarGuardadoLocal().then(function(ok){
+    if(!ok || readOnly)return false;
+    return idbGet(K_DATOS).then(function(actual){
+      if(revision!==revisionDatos)return false;
+      try{comprobarBaseCache(actual);return true;}
+      catch(e){bloquearConflictoLocal(DB);return false;}
+    }).catch(function(){return false;});
+  });
+}
 function guardarLocal(){
-  if(!escrituraSegura(false)) return Promise.reject(new Error('Guardado bloqueado: colección no validada'));
-  // Captura inmutable: el usuario puede editar mientras se abre IndexedDB.
+  if(!escrituraSegura(false) || conflictoLocalActivo) return Promise.reject(new Error('Guardado bloqueado: colección no validada'));
+  // Captura inmutable y cola por pestaña; CAS dentro de la transacción compartida.
   ultimoGuardadoLocal = Math.max(Date.now(), ultimoGuardadoLocal + 1);
   var payload = JSON.parse(JSON.stringify({version:4, actualizado: DB.actualizado, discos: DB.discos, borrados: DB.borrados, sha: SHA, lastSync: lastSync, cacheSavedAt: ultimoGuardadoLocal}));
   var origen = origenColeccion;
-  // Primary y lastKnownGood son una sola transacción: no hay commit parcial.
-  return idbSetMany([['lastKnownGood', payload], [K_DATOS, payload]]).catch(function(){
-    try{
-      var texto = JSON.stringify(payload);
-      // El único commit obligatorio del fallback es el documento completo.
-      // Si falla no tocar la copia recuperable anterior.
-      localStorage.setItem(LS_KEY, texto);
-      try{ localStorage.setItem('discoteca.lastKnownGood', texto); }catch(e){}
-    }catch(e){ toast('No se pueden guardar los cambios en este dispositivo. Exporta una copia antes de cerrar.', true); throw e; }
-  }).then(function(){ aceptarColeccion(payload, origen); });
+  var tarea=colaGuardadoLocal.then(function(){
+    if(conflictoLocalActivo)throw errorConflictoLocal();
+    function escribir(){
+      function comprobar(actual,respaldo){
+        comprobarBaseCache(actual,payload,respaldo);
+        ultimoGuardadoLocal=Math.max(ultimoGuardadoLocal,marcaCache(actual)+1,marcaCache(respaldo)+1,marcaCache(leerCacheLS())+1);
+        payload.cacheSavedAt=ultimoGuardadoLocal;
+      }
+      return idbSetMany([['lastKnownGood', payload], [K_DATOS, payload]],comprobar).catch(function(e){
+        if(e.code==='CACHE_CONFLICT' || !navigator.locks)throw e;
+        // No degradar a una escritura ciega si el estado compartido no es legible.
+        return Promise.all([idbGet(K_DATOS),idbGet('lastKnownGood')]).then(function(docs){
+          comprobar(docs[0],docs[1]);
+          var texto=JSON.stringify(payload);
+          localStorage.setItem(LS_KEY, texto);
+          try{localStorage.setItem('discoteca.lastKnownGood',texto);}catch(e){}
+        });
+      });
+    }
+    return typeof navigator!=='undefined' && navigator.locks ?
+      navigator.locks.request('discoteca.coleccion.v1',escribir) : escribir();
+  }).then(function(){
+    registrarBaseCache(payload);aceptarColeccion(payload,origen);
+  }).catch(function(e){
+    if(e.code==='CACHE_CONFLICT')bloquearConflictoLocal(payload);
+    else toast('No se pueden guardar los cambios en este dispositivo. Exporta una copia antes de cerrar.', true);
+    throw e;
+  });
+  colaGuardadoLocal=tarea.catch(function(){});
+  return tarea;
 }
 // Compare-and-swap local para operaciones de recuperación: no se degrada a
 // una escritura ciega si IndexedDB está inaccesible o cambió otra pestaña.
 function huellaEstadoLocal(doc){
-  return JSON.stringify({discos:doc.discos,borrados:doc.borrados || []});
+  return JSON.stringify({discos:Array.isArray(doc)?doc:doc.discos,borrados:doc.borrados || []});
 }
 function guardarLocalProtegido(esperado, siguiente){
   try{validarCopia(siguiente);if(!siguiente.discos.length&&maxDiscosValidos>0&&!vaciadoAutorizado)throw new Error('Vaciado sin confirmar');}
@@ -703,11 +787,11 @@ function guardarLocalProtegido(esperado, siguiente){
   ultimoGuardadoLocal = Math.max(Date.now(), ultimoGuardadoLocal + 1);
   payload.cacheSavedAt = ultimoGuardadoLocal;
   payload.sha = SHA; payload.lastSync = lastSync;
-  return idbOpen().then(function(db){
+  function escribir(){return idbOpen().then(function(db){
     return new Promise(function(res,rej){
       var tx=db.transaction(IDB_STORE,'readwrite'), store=tx.objectStore(IDB_STORE);
       var conflicto=false;
-      tx.oncomplete=function(){res(payload);};
+      tx.oncomplete=function(){registrarBaseCache(payload);res(payload);};
       tx.onerror = function(){rej(tx.error);};
       tx.onabort=function(){rej(new Error(conflicto?'La colección cambió en otra pestaña. Recarga antes de recuperar.':'No se pudo guardar la recuperación'));};
       var req=store.get(K_DATOS);
@@ -718,11 +802,13 @@ function guardarLocalProtegido(esperado, siguiente){
           if(!actual || marcaCache(local)>marcaCache(actual) || huellaEstadoLocal(actual)!==esperado || huellaEstadoLocal(DB)!==esperado || !escrituraSegura(true)){
             conflicto=true;tx.abort();return;
           }
+          ultimoGuardadoLocal=Math.max(ultimoGuardadoLocal,marcaCache(actual)+1);payload.cacheSavedAt=ultimoGuardadoLocal;
           store.put(payload,K_DATOS);store.put(payload,'lastKnownGood');
         }catch(e){try{tx.abort();}catch(ignored){}rej(e);}
       };
     });
-  });
+  });}
+  return typeof navigator!=='undefined' && navigator.locks ? navigator.locks.request('discoteca.coleccion.v1',escribir) : escribir();
 }
 /* Claves locales redundantes solo con consentimiento; nunca en la colección. */
 var CLAVES_CFG = ['token', 'discogs', 'anthropic', 'lastfm', 'ticketmaster', 'audd'];
@@ -983,12 +1069,18 @@ function persist(silencioso){
   if(readOnly || !escrituraSegura(false)) return;
   var n = sellarCambios();
   if(n){ DB.actualizado = nowISO(); revisionDatos++; }
+  clearTimeout(saveTimer); saveTimer=null;
   var guardado = guardarLocal();
   if(typeof pilaDeshacer !== 'undefined' && pilaDeshacer && !pilaDeshacer.despues){
     pilaDeshacer.despues = huellaEstadoLocal(DB); pilaDeshacer.guardado = guardado;
   }
-  guardado.catch(function(){ marcar('err', 'Almacenamiento local lleno: exporta una copia'); });
-  if(n && CFG.token){ syncState = 'pend'; programarPush(); }
+  if(n && CFG.token) syncState = 'pend';
+  guardado.then(function(){
+    if(CFG.token && !conflictoLocalActivo && !readOnly && syncState==='pend') programarPush();
+  },function(){
+    if(!conflictoLocalActivo){readOnly=true;remotoValidado='';document.body.classList.add('ro');marcar('err','Guardado local fallido: exporta una copia');}
+    clearTimeout(saveTimer);saveTimer=null;
+  });
   if(!silencioso) renderAll(); else pintarSync();
 }
 function programarPush(){
@@ -1185,8 +1277,8 @@ var pullPromiseActual = null;
    promesa en vez de encolar una segunda petición idéntica */
 function pull(silencioso){
   if(pullPromiseActual) return pullPromiseActual;
-  if(configuracionEnCurso || !configurado()) return Promise.resolve(false);
-  pullPromiseActual = encolarSync(function(){ return pullReal(silencioso); })
+  if(configuracionEnCurso || !configurado() || conflictoLocalActivo) return Promise.resolve(false);
+  pullPromiseActual = encolarSync(function(){ return esperarGuardadoLocal().then(function(ok){return ok ? pullReal(silencioso) : false;}); })
     .then(function(resultado){ pullPromiseActual = null; return resultado; });
   return pullPromiseActual;
 }
@@ -1213,13 +1305,13 @@ function pullReal(silencioso){
       if(!j || typeof j.sha !== 'string' || !j.sha) throw new Error('Respuesta inesperada');
       var texto = j.content ? b64dec(j.content) : null;
       var seguir = function(txt){
-        if(destinoConfig(CFG) !== destinoInicial || CFG.token !== tokenInicial) throw new Error('Conexión modificada');
+        if(conflictoLocalActivo || destinoConfig(CFG) !== destinoInicial || CFG.token !== tokenInicial) throw new Error('Conexión modificada');
         var remoto = validarColeccionSegura(JSON.parse(txt));
         SHA = j.sha;
         var res = fusionar(DB.discos, DB.borrados, remoto.discos || [], remoto.borrados || []);
         validarColeccionSegura({discos:res.discos, borrados:res.borrados});
         return (origenColeccion ? crearPuntoRecuperacion('Antes de sincronizar') : Promise.resolve()).then(function(){
-        if(destinoConfig(CFG) !== destinoInicial || CFG.token !== tokenInicial) throw new Error('Conexión modificada');
+        if(conflictoLocalActivo || destinoConfig(CFG) !== destinoInicial || CFG.token !== tokenInicial) throw new Error('Conexión modificada');
         DB.discos = res.discos.map(normDisc);
         DB.borrados = res.borrados;
         indexarFirmas();
@@ -1254,7 +1346,7 @@ function pullReal(silencioso){
       }).then(function(r2){ if(!r2.ok) throw new Error('http' + r2.status); return r2.text(); }).then(seguir);
     })
     .catch(function(e){
-      falloCarga(e);
+      if(!conflictoLocalActivo)falloCarga(e);
       return false;
     });
 }
@@ -1277,7 +1369,9 @@ var revisionEnviada = -1;
    sincronización anterior. */
 var MAX_REINTENTOS_PUSH = 3;
 function pushInterno(intento){
-  if(!escrituraSegura(true)) return Promise.resolve(false);
+  if(!escrituraSegura(true) || conflictoLocalActivo) return Promise.resolve(false);
+  return verificarBaseAntesDeSubir().then(function(ok){
+  if(!ok || !escrituraSegura(true))return false;
   intento = intento || 0;
   marcar('busy');
   revisionEnviada = revisionDatos;
@@ -1316,15 +1410,14 @@ function pushInterno(intento){
         SHA = j.content && j.content.sha ? j.content.sha : SHA;
         DB.actualizado = doc.actualizado;
         lastSync = nowISO();
-        guardarLocal();
-        marcar('ok');
-        return true;
+        return guardarLocal().then(function(){marcar('ok');return true;});
       });
     })
     .catch(function(e){
-      falloCarga(e);
+      if(!conflictoLocalActivo)falloCarga(e);
       return false;
     });
+  });
 }
 var pushPromiseActual = null, ultimaRevisionSubida = -1;
 function push(){
@@ -1398,6 +1491,7 @@ function boot(){
           catch(e){ cargaColeccion = 'corrupt'; return false; }
         });
         if(!valida && respaldo){ try{ valida = aceptarColeccion(respaldo, 'lastKnownGood'); loc = respaldo; }catch(e){} }
+        registrarBaseCache(loc);
         if(valida){
           DB.discos = valida.discos.map(normDisc); DB.borrados = valida.borrados;
           ultimoGuardadoLocal = Math.max(marcaCache(loc), marcaCache(respaldo));

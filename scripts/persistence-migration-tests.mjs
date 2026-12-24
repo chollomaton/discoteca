@@ -17,7 +17,7 @@ has(transfer,/var doc = Array\.isArray\(o\) \? \{discos:o, borrados:\[\]\} : o/,
 // Escritura interrumpida/fallback: la primaria es IndexedDB y el respaldo no sustituye una escritura fallida silenciosamente.
 has(core,/tx\.oncomplete = function\(\)\{ res\(true\); \}/,'IndexedDB confirma commit de transacción');
 has(core,/tx\.onabort = function\(\)\{ rej\(/,'abort de IndexedDB se propaga');
-has(core,/return idbSetMany\(\[\['lastKnownGood', payload\], \[K_DATOS, payload\]\]\)\.catch/,'primary y recuperación en la misma transacción; fallo activa fallback');
+has(core,/return idbSetMany\(\[\['lastKnownGood', payload\], \[K_DATOS, payload\]\],comprobar\)\.catch/,'primary y recuperación en la misma transacción; fallo activa fallback');
 has(core,/localStorage\.setItem\(LS_KEY, texto\)/,'fallback conserva payload completo');
 has(core,/throw e; \}/,'fallo del fallback no se oculta');
 

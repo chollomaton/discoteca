@@ -11,19 +11,19 @@ PR borrador #26, no fusionar.
 
 | ID | Estado W1 |
 |---|---|
-| 31 | Transacción primaria + recuperación IndexedDB, captura inmutable y fallback reciente validados. Concurrencia ordinaria pendiente. |
+| 31 | Transacción primaria + recuperación IndexedDB, captura inmutable y fallback reciente validados. Candidato CAS ordinario y cola; pendiente CI. |
 | 32 | Historial de operaciones (hasta 6 y 8 MiB), verificado en dos pestañas. |
 | 33 | Undo con CAS y bloqueo ante estado obsoleto; probado en Chromium. |
 | 34 | Copias versionadas, verificadas y exportables; último punto grande fuera del historial. |
 | 35 | Restauración individual de ID borrado sin reemplazar otros; probado. |
 | 36 | SHA-256 para snapshots de operaciones y shell; hash no es firma. |
-| 37 | Credenciales revisionadas, conflictos en operaciones protegidas CAS; quedan los guardados ordinarios y sincronización integral. |
-| 38 | Recarga y actualización PWA probadas; queda rollback específico de F15. |
+| 37 | Credenciales revisionadas, conflictos en operaciones protegidas CAS; CAS ordinario, preflight PUT y bloqueo conflictivo implementados, pendiente CI. |
+| 38 | Recarga y actualización PWA probadas; Prueba rollback de shell F15 y rechazo de despliegue incoherente añadida, pendiente CI. |
 | 39 | Copia cifrada opcional de credenciales; descifrar solo rellena formulario, sin guardado automático. |
-| 40 | Recuperación local y diagnóstico existente; queda panel/refuerzo integral. |
+| 40 | Recuperación local y diagnóstico existente; Borrador conflictivo exportable desde Archivo; pendiente CI. |
 
 Vaciado total y reemplazo: tres rutas de vaciado confirmadas con checkpoint + CAS, rechazo sin confirmación y obsoleto, undo, empty_confirmed y límite de 400 tombstones verificados. No se ha operado sobre la colección real.
 
-Siguiente gate W1: CAS y cola para guardados ordinarios, preservar borradores al detectar conflicto sin PUT, diagnóstico y recuperación PWA. Después W2. Restantes IDs 01–30 y 41–60 pendientes de desarrollo/auditoría F15; no marcar como completados aunque existan parcialmente en F14.
+Siguiente gate W1: validar CI del sexto candidato (CAS ordinario, borrador y rollback PWA), revisar límites; después W2. Restantes IDs 01–30 y 41–60 pendientes de desarrollo/auditoría F15; no marcar como completados aunque existan parcialmente en F14.
 
 Producción sin modificar. No hay commit de producción F15. No se han usado credenciales reales ni escrito datos.json.
