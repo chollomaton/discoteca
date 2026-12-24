@@ -54,6 +54,7 @@ function paintDb(){
     + '<div class="fila"><div><div class="ft">' + 'Claves guardadas en este dispositivo' + '</div>'
     + '<div class="fs">Desconectar borra las claves guardadas aquí. Revoca el token en GitHub si pierdes el dispositivo.</div></div></div></div>'
     + '<div class="dbact">' + accion(I.save, 'Proteger almacenamiento local', 'Solicita al navegador que conserve los datos sin conexión. No sustituye una copia descargada.', 'almacen', '', 'Proteger') + '</div>'
+    + '<div class="dbact">' + accion(I.aguja, 'Rendimiento local', 'Medidas de esta sesión, sin enviar información a nadie.', 'rendimientoLocal', '', 'Consultar') + '</div>'
 
     /* ---- apariencia ---- */
     + seccion(I.eye, 'Apariencia')
@@ -187,6 +188,7 @@ function paintDb(){
     navigator.storage.persist().then(function(ok){ toast(ok ? 'Almacenamiento persistente activado' : 'El navegador no lo ha concedido; conserva una copia descargada'); }).catch(function(){ toast('No se pudo solicitar almacenamiento persistente', true); });
   });
   on('bak', exportBackup);
+  on('rendimientoLocal', abrirRendimientoLocal);
   on('borradorConflicto', exportarBorradorConflicto);
   on('recuperacion', exportarRecuperacion);
   on('historialRec', abrirHistorialRecuperacion);
@@ -253,3 +255,11 @@ function paintDb(){
   montarAyudas(box);
 }
 
+
+function abrirRendimientoLocal(){
+  var etiquetas={inicio:'Inicio local',biblioteca:'Biblioteca',busqueda:'Búsqueda',orden:'Ordenación',guardado:'Guardado local'};
+  var filas=resumenMedidasLocales().map(function(m){
+    return '<div class="fila"><div><div class="ft">'+etiquetas[m.nombre]+'</div><div class="fs">'+m.n+' muestras</div></div><b>'+(m.mediana===null?'—':m.mediana.toFixed(1)+' ms')+'</b></div>';
+  }).join('');
+  return sheet('Rendimiento local','<p>Mediana de hasta 30 operaciones por tipo, solo de esta sesión. No incluye datos de discos ni credenciales.</p>'+filas,null,true);
+}

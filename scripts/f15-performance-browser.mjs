@@ -71,6 +71,24 @@ try{
       return {title,before,notes,track,tag,removed,replace};
     });
     assert.deepEqual(tested,{title:true,before:0,notes:true,track:true,tag:true,removed:0,replace:true});
+    if(size===250 && await page.evaluate(()=>typeof precargarArteAdyacente==='function')){
+     // Native image decoding, tightly bounded public preload, no secret-bearing URL.
+     await page.unroute('https://**/*');let images=0;
+     const png=fs.readFileSync('icon-192-v2.png');
+     await page.route('https://**/*',r=>{images++;return r.fulfill({status:200,contentType:'image/png',headers:{'Access-Control-Allow-Origin':'*'},body:png});});
+     await page.evaluate(()=>precargarArteAdyacente({portada:'https://i.discogs.com/fixture.png?token=forbidden'},document.body));
+     await page.waitForTimeout(400);assert.equal(images,0);
+     for(let i=0;i<7;i++){
+      await page.evaluate(i=>precargarArteAdyacente({portada:'https://i.discogs.com/f15-test-'+i+'.png'},document.body),i);
+      await page.waitForFunction(i=>arteAdyacente.has('https://i.discogs.com/f15-test-'+i+'.png'),i);
+     }
+     assert.equal(await page.evaluate(()=>arteAdyacente.size),6);
+     assert(await page.evaluate(()=>bytesArteAdyacente<=8*1024*1024));
+     assert(await page.evaluate(()=>atributosArtePrecargado('https://i.discogs.com/f15-test-6.png').includes('anonymous')));
+     await page.evaluate(()=>precargarArteAdyacente({portada:'https://i.discogs.com/f15-test-6.png'},document.body));
+     await page.waitForTimeout(400);assert.equal(images,7);
+     console.log('F15 W2 artwork: native decode, public allowlist, no token URL, 6-entry limit, cached reuse OK');
+    }
    }
    report.push({variant,size,startup,...times,heapMiB:Math.round(heap.usedSize/104857.6)/10});
    await context.close();

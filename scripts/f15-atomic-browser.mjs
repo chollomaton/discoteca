@@ -168,6 +168,14 @@ try{
   });
   await page.evaluate(async()=>{DB.discos[0].titulo='Winner';persist(true);await colaGuardadoLocal;clearTimeout(saveTimer);saveTimer=null;});
   assert.equal(await page.evaluate(async()=>(await idbGet(K_DATOS)).discos[0].titulo),'Winner');
+  assert.equal(await page.evaluate(async()=>{
+    const before=JSON.stringify(await idbGet(K_DATOS));persist(true);await colaGuardadoLocal;
+    return before===JSON.stringify(await idbGet(K_DATOS)) && saveTimer===null;
+  }),true,'no-op persist must not create another write or PUT timer');
+  await page.evaluate(()=>abrirRendimientoLocal());
+  await page.getByRole('dialog',{name:'Rendimiento local'}).waitFor();
+  assert.equal(await page.getByRole('dialog',{name:'Rendimiento local'}).getByText('Guardado local').count(),1);
+  await page.keyboard.press('Escape');
   await tab.evaluate(async()=>{DB.discos[0].titulo='Stale draft';persist(true);await colaGuardadoLocal;await push();await pull(true);});
   assert.equal(await tab.evaluate(()=>conflictoLocalActivo&&readOnly&&remotoValidado===''&&saveTimer===null),true);
   assert.equal(await tab.evaluate(()=>window.__puts),0);

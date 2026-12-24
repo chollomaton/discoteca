@@ -275,6 +275,20 @@ function resOkJson(j,status=200){ return {status,ok:status>=200&&status<300,json
   assert(r===true && puts===2 && gets===1,'409 con pull correcto hace un único reintento exitoso');
 }
 
+// The merge must read the state after the asynchronous recovery checkpoint.
+{
+  const remote=Buffer.from(JSON.stringify({discos:[{id:'d1',titulo:'A',artista:''}],borrados:[]})).toString('base64');
+  const c=netContext(async()=>resOkJson({sha:'s1',content:remote}));
+  let release, persisted;
+  c.crearPuntoRecuperacion=()=>new Promise(r=>{release=r;});
+  c.guardarLocal=async()=>{persisted=c.DB.discos[0].titulo;};
+  const p=c.pull(true);
+  while(!release)await sleep(1);
+  c.DB.discos=[{id:'d1',titulo:'Edited while checkpoint awaited',artista:''}];
+  release();assert(await p===true,'pull after an edit during checkpoint');
+  assert(persisted==='Edited while checkpoint awaited','edit preserved after checkpoint');
+  console.log('✓ edición durante checkpoint se incluye en fusión posterior');
+}
 if(process.exitCode){
   console.error('\nPruebas de sincronización FALLIDAS.');
   process.exit(process.exitCode);

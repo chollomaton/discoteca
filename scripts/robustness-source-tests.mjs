@@ -23,7 +23,7 @@ has(core,/cache:'no-store'/,'pull evita caché HTTP obsoleta');
 
 // Metadata: parámetros externos codificados, caché y enlaces seguros.
 has(meta,/encodeURIComponent\(termino\)/,'Wikipedia codifica búsqueda');
-has(meta,/var wikiCache\s*=\s*\{\}/,'Wikipedia tiene caché de sesión');
+has(meta,/jget\(api,'wiki',350\)/,'Wikipedia usa caché acotada de sesión y deduplicación');
 has(meta,/rel="noopener"/,'enlaces externos aislados con noopener');
 has(meta,/Promise\.reject\(new Error\('sin mbid'\)\)/,'MusicBrainz falla explícitamente sin MBID');
 has(meta,/Promise\.reject\(new Error\('sin token'\)\)/,'Discogs falla explícitamente sin token');

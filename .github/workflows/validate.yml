@@ -36,6 +36,8 @@ jobs:
         run: node scripts/f15-config-tests.mjs
       - name: F15 · integridad de recuperación y cifrado
         run: node scripts/f15-recovery-tests.mjs
+      - name: F15 · caché de proveedores y deduplicación
+        run: node scripts/f15-provider-tests.mjs
       - name: F14 · protección ante fallos de carga
         run: node scripts/f14-safe-tests.mjs
       - name: F14 · motor de edición

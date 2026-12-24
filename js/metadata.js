@@ -1,12 +1,10 @@
 /* Metadata externa y enriquecimiento. APIs globales conservadas; carga antes de bootstrap. */
 /* ---------- Wikipedia en español ---------- */
-var wikiCache = {};
 function wikiBuscar(termino){
-  if(wikiCache[termino]) return Promise.resolve(wikiCache[termino]);
   var api = 'https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=extracts|pageimages'
     + '&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=300&redirects=1&generator=search&gsrlimit=1&gsrsearch='
     + encodeURIComponent(termino);
-  return fetch(api).then(function(r){ return r.json(); }).then(function(j){
+  return jget(api,'wiki',350).then(function(j){
     var pages = j && j.query && j.query.pages;
     if(!pages) throw new Error('sin resultados');
     var k = Object.keys(pages)[0], p = pages[k];
@@ -17,7 +15,6 @@ function wikiBuscar(termino){
       img: p.thumbnail ? p.thumbnail.source : '',
       url: 'https://es.wikipedia.org/wiki/' + encodeURIComponent(p.title.replace(/ /g, '_'))
     };
-    wikiCache[termino] = res;
     return res;
   });
 }
@@ -652,3 +649,47 @@ async function revisarDisco(d, res){
   }
 }
 
+
+/* ---------- carátulas públicas adyacentes (solo memoria) ---------- */
+var arteAdyacente=new Map(), bytesArteAdyacente=0, cargaArteAdyacente=false;
+function urlArtePublico(u){
+  try{
+    var url=new URL(u);
+    if(url.protocol!=='https:' || url.username || url.password || url.port || url.search || url.hash)return '';
+    if(!['coverartarchive.org','i.discogs.com'].includes(url.hostname) && !/^is[0-9]+\.mzstatic\.com$/.test(url.hostname))return '';
+    return url.href;
+  }catch(e){return '';}
+}
+function atributosArtePrecargado(u){return arteAdyacente.has(urlArtePublico(u))?' crossorigin="anonymous" referrerpolicy="no-referrer"':'';}
+function precargarArteAdyacente(ficha,modal){
+  var u=urlArtePublico(ficha && ficha.portada);
+  if(!u || navigator.onLine===false || navigator.connection && navigator.connection.saveData)return;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-data: reduce)').matches)return;
+  if(arteAdyacente.has(u)){
+    var previo=arteAdyacente.get(u);arteAdyacente.delete(u);arteAdyacente.set(u,previo);return;
+  }
+  // No descargar portadas que ya están visibles/cargadas, ni más de una a la vez.
+  if(Array.from(document.images).some(function(img){return img.complete && img.naturalWidth && img.src===u;}))return;
+  setTimeout(function(){
+    if(!modal.isConnected || cargaArteAdyacente || arteAdyacente.has(u) || navigator.onLine===false)return;
+    cargaArteAdyacente=true;
+    var img=new Image(),timeout;
+    function terminar(){
+      clearTimeout(timeout);img.onload = null;img.onerror = null;cargaArteAdyacente=false;
+    }
+    img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
+    img.onload = function(){
+      var bytes=img.naturalWidth*img.naturalHeight*4;
+      if(bytes>0 && bytes<=8*1024*1024){
+        arteAdyacente.set(u,{img:img,bytes:bytes});bytesArteAdyacente+=bytes;
+        while(arteAdyacente.size>6 || bytesArteAdyacente>8*1024*1024){
+          var k=arteAdyacente.keys().next().value;bytesArteAdyacente-=arteAdyacente.get(k).bytes;arteAdyacente.delete(k);
+        }
+      }
+      terminar();
+    };
+    img.onerror = terminar;
+    timeout=setTimeout(function(){terminar();img.removeAttribute('src');},8000);
+    img.src=u;
+  },350);
+}

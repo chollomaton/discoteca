@@ -437,7 +437,7 @@ function coverHtml(d, cls){
      la página; el ancho y alto como atributos, no solo en el CSS, reservan
      el hueco cuadrado desde el primer instante, incluso antes de que la
      imagen empiece a decodificarse */
-  return '<img src="' + esc(d.portada) + '" width="300" height="300" alt="" class="' + (cls || '')
+  return '<img src="' + esc(d.portada) + '"' + atributosArtePrecargado(d.portada) + ' width="300" height="300" alt="" class="' + (cls || '')
     + '" data-img-retry="' + cual + '">';
 }
 
@@ -483,7 +483,8 @@ function textoBusquedaBiblioteca(d){
   indiceBusquedaBiblioteca.set(d,{crudo:crudo,normalizado:normalizado});
   return normalizado;
 }
-function filtrados(base, dups){
+function filtrados(base,dups){return medirLocal('busqueda',function(){return filtrarBiblioteca(base,dups);});}
+function filtrarBiblioteca(base, dups){
   var q = (document.getElementById('q').value || '').trim().toLowerCase(), termino=plain(q);
   if(fType==='dup' && !dups)dups=dupSet();
   var anioActual=fType==='esc' ? String(new Date().getFullYear()) : '';
@@ -516,7 +517,8 @@ function claveOrden(s){
   return String(s || '').replace(/^(el|la|los|las|the|a|an|le|les)\s+/i, '').trim();
 }
 var colacionBiblioteca = new Intl.Collator('es');
-function ordenar(list){
+function ordenar(list){return medirLocal('orden',function(){return ordenarBiblioteca(list);});}
+function ordenarBiblioteca(list){
   var l = list.slice(), cmp=colacionBiblioteca.compare;
   if(sortBy === 'random') return rngShuffle(l, randomSeed);
   // Decorar una vez, en lugar de quitar artículos en O(n log n) comparaciones.
@@ -853,7 +855,8 @@ function restaurarBiblioteca(){
     document.querySelectorAll('#segMode button').forEach(function(b){ b.classList.toggle('on', b.dataset.m === modo); b.setAttribute('aria-pressed', String(b.dataset.m === modo)); });
   }catch(e){}
 }
-function paintCol(){
+function paintCol(){return medirLocal('biblioteca',pintarBiblioteca);}
+function pintarBiblioteca(){
   if(renderBibliotecaPendiente !== null){ cancelAnimationFrame(renderBibliotecaPendiente); renderBibliotecaPendiente = null; }
   guardarBiblioteca();
   document.querySelectorAll('#segType button').forEach(function(b){ b.classList.toggle('on', b.dataset.f === fType); b.setAttribute('aria-pressed', String(b.dataset.f === fType)); });
@@ -1804,7 +1807,8 @@ function openDetail(id, desde, volverSesion, contexto){
     s.querySelector('[data-close]').click();
     openDetail(id2, null, volverSesion, contexto);
   }
-  var ids = contexto.ids.filter(function(id2){ return DB.discos.some(function(x){ return x.id === id2; }); });
+  var presentes = new Set(DB.discos.map(function(x){return x.id;}));
+  var ids = contexto.ids.filter(function(id2){ return presentes.has(id2); });
   var posicion = ids.indexOf(id);
   if(posicion >= 0){
     var nav = document.createElement('nav'); nav.className = 'detalle-nav'; nav.setAttribute('aria-label', 'Navegar por los resultados');
@@ -1815,6 +1819,7 @@ function openDetail(id, desde, volverSesion, contexto){
     });
     var indicador = document.createElement('span'); indicador.textContent = (posicion + 1) + ' de ' + ids.length; nav.appendChild(indicador);
     s.querySelector('.sheet-bd').prepend(nav);
+    if(ids[posicion+1])precargarArteAdyacente(DB.discos.find(function(x){return x.id===ids[posicion+1];}),s);
   }
   if(typeof volverSesion === 'function'){
     var retorno = document.createElement('button');

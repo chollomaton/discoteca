@@ -7,7 +7,7 @@ PR borrador #26, no fusionar.
 |---|---|
 | W0 | PASS: checkpoint 2673314 y baseline 1885506, CI #578 verde |
 | W1 | PASS: checkpoint 7aaf7e7271c1b4f67ab1cd27656c20611496bc7d, CI #589 verde (56 pasos) |
-| W2 | Inicio de auditoría de rendimiento sobre benchmark W1; sin optimizaciones F15 todavía |
+| W2 | EN CURSO: candidato A d69181d CI #591 PASS 57/57; candidato B implementado/pendiente CI |
 | W3–W8 | Pendientes; no implementadas como F15 |
 
 | ID | Estado W1 |
@@ -31,4 +31,4 @@ Producción sin modificar. No hay commit de producción F15. No se han usado cre
 
 Producción avanzada independientemente por sincronización de usuario: main b1a7636dcfb95691c643d20d610639ac05fd020c (solo datos.json, SHA-256 ba2a11054a739bfa0d956169be51404af89b3da9eef0a88263e0b2764f1439a3 al comprobar). La rama F15 mantiene intacta la copia W0; para publicación, preservar la versión más reciente de main y verificar que el PR no cambia datos.json respecto al ancestro común. CI #586 no aceptado (fallo de montaje del test nuevo); corregido y CI #589 pasa.
 
-W2 candidato A: implementadas optimizaciones de búsqueda/orden (21), render acotado y diferido (22), inicio de instrumentación local en pruebas (29), vista inicial inmediata desde caché (30); pendientes validación Chromium pareada y examen de 23–28. Sin cambio de sincronización ni formato. El estado de producción ha avanzado independientemente a 036a48058de225e6e1ce8f675f3ecaf66205b85f; no alterar datos reales.
+W2 candidato A: 21, 22 y 30 probados, medición pareada 29. Candidato B: 23, 24, 25, 27, 28, panel 29; 26 evaluado sin Worker (no justificado). Pendiente CI completa B; limitaciones: imágenes públicas CORS anónimo en memoria, API GitHub JSON completo, no cambios en esquema. El estado de producción ha avanzado independientemente a 036a48058de225e6e1ce8f675f3ecaf66205b85f; no alterar datos reales.
