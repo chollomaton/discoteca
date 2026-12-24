@@ -163,10 +163,11 @@ try{
   for(const p of [page,tab])await p.evaluate(()=>{
     CFG={owner:'fixture',repo:'collection',branch:'main',path:'datos.json',token:'fixture-cas'};
     remotoValidado=destinoConfig(CFG)+'|'+CFG.token;
-    readOnly=false;indexarFirmas();window.__puts=0;
+    aceptarColeccion(DB,'remote');readOnly=false;indexarFirmas();window.__puts=0;
     window.fetch=async(u,o)=>{if(o?.method==='PUT')window.__puts++;throw Error('unexpected network');};
   });
   await page.evaluate(async()=>{DB.discos[0].titulo='Winner';persist(true);await colaGuardadoLocal;clearTimeout(saveTimer);saveTimer=null;});
+  assert.equal(await page.evaluate(async()=>(await idbGet(K_DATOS)).discos[0].titulo),'Winner');
   await tab.evaluate(async()=>{DB.discos[0].titulo='Stale draft';persist(true);await colaGuardadoLocal;await push();await pull(true);});
   assert.equal(await tab.evaluate(()=>conflictoLocalActivo&&readOnly&&remotoValidado===''&&saveTimer===null),true);
   assert.equal(await tab.evaluate(()=>window.__puts),0);

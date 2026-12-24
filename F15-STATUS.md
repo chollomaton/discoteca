@@ -27,3 +27,5 @@ Vaciado total y reemplazo: tres rutas de vaciado confirmadas con checkpoint + CA
 Siguiente gate W1: validar CI del sexto candidato (CAS ordinario, borrador y rollback PWA), revisar límites; después W2. Restantes IDs 01–30 y 41–60 pendientes de desarrollo/auditoría F15; no marcar como completados aunque existan parcialmente en F14.
 
 Producción sin modificar. No hay commit de producción F15. No se han usado credenciales reales ni escrito datos.json.
+
+Producción avanzada independientemente por sincronización de usuario: main b1a7636dcfb95691c643d20d610639ac05fd020c (solo datos.json, SHA-256 ba2a11054a739bfa0d956169be51404af89b3da9eef0a88263e0b2764f1439a3 al comprobar). La rama F15 mantiene intacta la copia W0; para publicación, preservar la versión más reciente de main y verificar que el PR no cambia datos.json respecto al ancestro común. CI #586 no aceptado (fallo de montaje del test nuevo); rollback de shell sí PASS.
