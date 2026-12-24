@@ -15,3 +15,13 @@ console.log('W1: exact Release, Master, copies, shared barcode, conflicting cata
 assert.equal(E.status({...eu,editionStatus:'verified',tracklist:[]}).identity,'verified');assert.equal(E.status({...eu,editionStatus:'verified',tracklist:[]}).incomplete,true);assert.equal(E.duplicates([{...eu,id:'a'},{...eu,id:'b'}]).a,'Mismo Release · varios ejemplares');
 
 assert.equal(E.fromDiscogs({id:1,title:'Album',artists:[{id:5,name:'Band'}]}).discogsArtistId,'5');
+
+const copyA={id:'a',discogsReleaseId:'10',editionStatus:'verified',formato:'Vinilo',lista:'coleccion',notas:'personal',editado:{sello:true},sello:'manual'};
+const copyB={...copyA,id:'b'};
+assert.equal(E.fusionables(copyA,copyB),true);
+assert.equal(E.fusionables(copyA,{...copyB,discogsReleaseId:'11'}),false);
+assert.equal(E.fusionables(copyA,{...copyB,notas:'otra copia'}),false);
+assert.equal(E.fusionables(copyA,{...copyB,sello:'otro'}),false);
+assert.equal(E.fusionables(copyA,{...copyB,editionStatus:'review'}),false);
+assert.equal(E.distintas(copyA,{...copyB,discogsReleaseId:'11'}),true);
+console.log('F15 W3 no cross-release merge or personal data loss; only verified accidental duplicates may merge');

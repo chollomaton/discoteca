@@ -1744,14 +1744,14 @@ function openDetail(id, desde, volverSesion, contexto){
   var cambiandoFicha = false;
   var tracks = normTracks(d.tracklist), editing = false;
   var dups = dupSet();
-  var hermanos = DB.discos.filter(function(x){ return x.id !== d.id && key(x) === key(d); });
+  var hermanos = DB.discos.filter(function(x){ return Edition.fusionables(d,x); });
 
   var body =
     (d.prestadoA ? '<div class="warnb">' + I.hand + '<span>Prestado a <b>' + esc(d.prestadoA) + '</b>'
       + (d.prestadoDesde ? ' desde el ' + new Date(d.prestadoDesde).toLocaleDateString('es-ES') : '')
       + '. <a href="#" id="devolver" style="color:var(--blue)">Marcar como devuelto</a></span></div>' : '')
     + (hermanos.length && !readOnly ? '<div class="warnb">' + I.copy + '<span>Tienes ' + (hermanos.length + 1)
-      + ' fichas iguales de este disco. <a href="#" id="fusionar" style="color:var(--blue)">Fusionarlas en una</a></span></div>' : '')
+      + ' posibles registros del mismo ejemplar. <a href="#" id="fusionar" style="color:var(--blue)">Revisar antes de fusionar</a></span></div>' : '')
     + (d.confianza === 'baja' && !readOnly ? '<div class="warnb">' + I.warn
       + '<span>Estos datos se rellenaron con una coincidencia dudosa. Revísalos, '
       + '<a href="#" id="otraEd" style="color:var(--blue)">elige otra edición</a> '

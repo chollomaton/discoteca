@@ -115,6 +115,18 @@ try{
     return {same,rejected,groupOnly:!draft.mbid&&!!draft.rgid,unchanged:JSON.stringify(DB)===dbBefore};
   });
   assert.deepEqual(secondary,{same:true,rejected:true,groupOnly:true,unchanged:true});
+  await page.evaluate(()=>{
+    const a=normDisc({id:'merge-a',titulo:'Same album',artista:'Fixture',formato:'Vinilo',discogsReleaseId:'21',editionStatus:'verified',notas:'copy A'});
+    const b=normDisc({...a,id:'merge-b',discogsReleaseId:'22',notas:'copy B'});
+    DB.discos.push(a,b);
+    window.__mergeBefore=JSON.stringify(DB);
+    fusionarDuplicados(a);
+    revisarDudosos([{actual:a,nuevo:b,score:1,motivo:'Edición distinta'}],0);
+  });
+  assert.equal(await page.locator('#okf').count(),0);
+  assert.equal(await page.locator('[data-r="sustituir"]').count(),0);
+  assert.equal(await page.locator('[data-r="ambos"]').count(),1);
+  assert.equal(await page.evaluate(()=>JSON.stringify(DB)===window.__mergeBefore),true);
   assert.equal(puts,0);assert(calls.length>=6);
   console.log('F15 W3 native: exact Release, manual and personal preservation, provenance, no-op repeat, offline and contradictory response OK');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

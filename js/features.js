@@ -87,7 +87,7 @@ function marcarComprado(id, padre){
   var body = (gemelos.length
       ? '<div class="warnb">' + I.warn + '<span>Ojo: ya tienes <b>' + esc(gemelos[0].titulo) + '</b> de '
         + esc(gemelos[0].artista) + ' en tu colección, en ' + gemelos[0].formato + '. '
-        + 'Si es el mismo disco y no otra edición, mejor <a href="#" id="fusionarYa" style="color:var(--blue)">fusionar las fichas</a>.</span></div>'
+        + 'Comprueba si es otro Release o un ejemplar adicional. Se conservará como ficha independiente.</span></div>'
       : '')
     + (hayDiscogs() ? '<div class="note">' + I.info + ' Si lo subes a Discogs, se traerá solo la próxima vez '
         + 'que consultes tu colección de allí.</div>' : '')
@@ -106,22 +106,6 @@ function marcarComprado(id, padre){
     '<button type="button" class="btn" data-cx>Cancelar</button><button type="button" class="btn ok" id="cOk">' + I.check + 'Añadir a la colección</button>');
   var fmt = d.formato;
   s.querySelector('[data-cx]').onclick = function(){ s.remove(); };
-  if(s.querySelector('#fusionarYa')) s.querySelector('#fusionarYa').onclick = function(e){
-    e.preventDefault();
-    var base = gemelos[0];
-    guardarDeshacer([d, base], 'fusionar con la ficha existente');
-    ['año','genero','sello','numeroCatalogo','pais','portada','notas','formatoDetalle','mbid','rgid','discogs','codigoBarras'].forEach(function(f){
-      if(!base[f] && d[f]) base[f] = d[f];
-    });
-    if(!base.tracklist.length && d.tracklist.length) base.tracklist = d.tracklist;
-    d.etiquetas.forEach(function(t){ if(base.etiquetas.indexOf(t) < 0) base.etiquetas.push(t); });
-    DB.discos = DB.discos.filter(function(x){ return x.id !== d.id; });
-    persist();
-    s.remove();
-    if(padre) padre.remove();
-    toast('Fichas fusionadas en la que ya tenías');
-    openDetail(base.id);
-  };
   s.querySelector('#cFmt').onclick = function(e){
     var b = e.target.closest('button');
     if(!b) return;

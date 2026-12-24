@@ -39,3 +39,5 @@ W3 candidato A en validación: 41–45 y 48 parcialmente cubiertos; procedencia,
 W3 A: 15769d6, CI #594 no aceptada por dos comparaciones visuales históricas; nueva prueba de autoridad exacta y demás regresiones pasan. Candidato B: ausencias explícitas según Release, diagnóstico diferenciando ejemplares y ediciones, formulario borrador con fuente y manual, complemento separado; nueva CI pendiente. No avanzar a W4 hasta superar W3.
 
 Candidato B 849cfaf: CI #595 SUCCESS 59/59; W3 C cierra rutas alternativas Apple/MusicBrainz y guardias de consulta. W3 todavía pendiente CI C.
+
+W3 D: cierre de rutas antiguas de fusión e importación; tras validación integral de este bloque, detener el trabajo según indicación de Carlos. W4–W8 no se iniciarán.

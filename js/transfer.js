@@ -180,7 +180,7 @@ function revisarDudosos(dudosos, yaAnadidos){
       + '<input type="checkbox" id="revTodo"> Aplicar lo mismo al resto</label></div>';
     $('#revBtns').innerHTML =
       '<button type="button" class="btn sm" data-r="ambos">Guardar las dos</button>'
-      + '<button type="button" class="btn sm" data-r="sustituir">Sustituir</button>'
+      + (Edition.distintas(a,b)?'':'<button type="button" class="btn sm" data-r="sustituir">Sustituir</button>')
       + '<button type="button" class="btn pri sm" data-r="mantener">Mantener la mía</button>';
     $('#revBtns').querySelectorAll('[data-r]').forEach(function(b2){
       b2.onclick = function(){
@@ -192,6 +192,7 @@ function revisarDudosos(dudosos, yaAnadidos){
   }
   function decidir(acc){
     var par = dudosos[i], a = par.actual, b = par.nuevo;
+    if(acc==='sustituir' && Edition.distintas(a,b)){aplicarTodo='';pintar();return;}
     if(acc === 'sustituir'){
       /* mismo patrón que en el formulario: se parte de una copia completa de
          la ficha que ya tenías (a) y solo se sobrescribe con lo que de verdad
@@ -490,7 +491,7 @@ var CAMPOS_CONFLICTO_FUSION = {
   precioCompra: 'Precio de compra', valorMercado: 'Valor de mercado', prestadoA: 'Prestado a', notas: 'Notas'
 };
 function fusionarDuplicados(base){
-  var grupo2 = DB.discos.filter(function(x){ return key(x) === key(base); });
+  var grupo2 = DB.discos.filter(function(x){return x.id===base.id || Edition.fusionables(base,x);});
   if(grupo2.length < 2){ toast('No hay fichas repetidas de este disco'); return; }
   /* Todos los campos de valor único de normDisc que no llevan un merge
      especial abajo: se queda el primero no vacío que aparezca, recorriendo
@@ -550,13 +551,19 @@ function fusionarDuplicados(base){
     : '';
   var s = sheet('Fusionar ' + grupo2.length + ' fichas',
     '<p style="font-size:14.5px;color:var(--txt2);line-height:1.5;margin:0 0 14px">Se conservará una sola ficha con lo mejor de cada una: '
-    + 'el tracklist más completo, la portada, y todos los campos rellenos. Las demás se eliminarán.</p>'
+    + 'el tracklist más completo, la portada y los campos rellenos. Las demás se eliminarán. Confirma solo si son registros accidentales del mismo ejemplar físico, no varias copias.</p>'
     + htmlConflictos
     + '<div class="specs">' + spec('Título', res.titulo) + spec('Artista', res.artista) + spec('Año', res['año'] || '—')
     + spec('Sello', res.sello || '—') + spec('Temas', res.tracklist.length) + spec('Portada', res.portada ? 'Sí' : 'No') + '</div>',
     '<span></span><div class="rowb"><button type="button" class="btn" data-close5>Cancelar</button><button type="button" class="btn pri" id="okf">Fusionar</button></div>');
   s.querySelector('[data-close5]').onclick = function(){ s.remove(); };
-  s.querySelector('#okf').onclick = function(){
+  var estadoPrevio=JSON.stringify(grupo2);
+  s.querySelector('#okf').onclick = async function(){
+    var boton=s.querySelector('#okf');boton.disabled=true;
+    function vigente(){return !readOnly && escrituraSegura(false) && JSON.stringify(grupo2.map(function(d){return DB.discos.find(function(x){return x.id===d.id;});}))===estadoPrevio;}
+    if(!vigente()){toast('Las fichas han cambiado. Revisa de nuevo.',true);s.remove();return;}
+    try{await crearPuntoRecuperacion('Antes de fusionar fichas duplicadas');}catch(e){boton.disabled=false;toast('No se pudo crear el checkpoint',true);return;}
+    if(!vigente()){toast('Las fichas han cambiado. Revisa de nuevo.',true);s.remove();return;}
     guardarDeshacer(grupo2, 'fusionar fichas');
     var ids = grupo2.map(function(d){ return d.id; });
     DB.discos = DB.discos.filter(function(d){ return ids.indexOf(d.id) < 0; });
