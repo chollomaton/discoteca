@@ -31,3 +31,18 @@ c.dgGet=async()=>{throw Error('offline');};assert.equal(await c.enrich('empty',t
 c.dgGet=async()=>({...raw,labels:[{name:'Recovered',catno:'CAT'}],images:[],tracklist:[{title:'Recovered',position:'A1'}]});
 assert.equal(await c.enrich('empty',true),true);assert.deepEqual(Array.from(c.Edition.ausencias(empty)),['portada']);assert.equal(empty.tracklist[0].titulo,'Recovered');assert.equal(empty.sello,'Recovered');
 console.log('F15 W3 unavailable: exact response only, no-op repeat, stale identity ignored, offline preserved, missing data later recovered OK');
+
+c.readOnly=false;c.itTracks=async()=>[{titulo:'Incorrect alternative'}];c.artBig=s=>s;c.clasificar=()=>'';c.necesitaNacionalidad=()=>false;
+c.mbGet=async()=>({id:'00000000-0000-4000-8000-000000000001','first-release-date':'1984'});
+c.mbDetalle=async()=>({id:'00000000-0000-4000-8000-000000000002',rgId:'00000000-0000-4000-8000-000000000001',tracklist:[{titulo:'Other'}],pais:'JP',sello:'Wrong',año:'1990',tags:'',sec:''});c.coverArchive=async()=> 'https://wrong.test/art.png';
+vm.runInContext(cut('function idDesdeUrl','/* ---------- candidatos de edición'),c);vm.runInContext(cut('function aplicarCandidato','/* ---------- Discogs (opcional'),c);
+const oldArt=repaired.portada,oldTL=JSON.stringify(repaired.tracklist),oldYear=repaired.anioEdicion;
+await c.aplicarCandidato(repaired,{origen:'apple',id:'fixture',portada:'https://wrong.test/apple.png',año:'2010'});
+assert.equal(repaired.portada,oldArt);assert.equal(JSON.stringify(repaired.tracklist),oldTL);assert.equal(repaired.anioEdicion,oldYear);
+await c.porMbid(repaired,'00000000-0000-4000-8000-000000000002',true);
+assert.equal(repaired.portada,oldArt);assert.equal(JSON.stringify(repaired.tracklist),oldTL);assert.equal(repaired.pais,'EU');assert.equal(repaired.sello,'Warner');
+const group={id:'group',titulo:'1984',artista:'Van Halen',formato:'Vinilo',tracklist:[]};c.DB.discos.push(group);
+await c.porUrl(group,'https://musicbrainz.org/release-group/00000000-0000-4000-8000-000000000001');
+assert.equal(group.rgid,'00000000-0000-4000-8000-000000000001');assert.equal(group.mbid,undefined);
+assert.equal(c.idDesdeUrl('https://notmusicbrainz.org/release/00000000-0000-4000-8000-000000000002'),null);
+console.log('F15 W3 alternate providers: manual and Discogs authority, work group not promoted to physical release, strict URLs OK');

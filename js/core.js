@@ -2417,16 +2417,19 @@ function enrich(id, force, agrupado){
 }
 /* ---------- edición concreta por identificador ---------- */
 function idDesdeUrl(url){
-  var s = String(url || '').trim();
-  var m = s.match(/musicbrainz\.org\/release\/([0-9a-f\-]{36})/i);
-  if(m) return {tipo:'release', id:m[1]};
-  m = s.match(/musicbrainz\.org\/release-group\/([0-9a-f\-]{36})/i);
-  if(m) return {tipo:'rg', id:m[1]};
-  m = s.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-  if(m) return {tipo:'release', id:m[1]};
-  var rid=Edition.releaseUrl(s);
-  if(rid)return {tipo:'discogs',id:rid,url:s};
-  return null;
+  var s=String(url||'').trim();
+  var m=s.match(/^(?:https?:\/\/)?(?:www\.)?musicbrainz\.org\/(release|release-group)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i);
+  if(m)return {tipo:m[1].toLowerCase()==='release'?'release':'rg',id:m[2].toLowerCase()};
+  if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s))return {tipo:'release',id:s.toLowerCase()};
+  var rid=Edition.releaseUrl(s);return rid?{tipo:'discogs',id:rid,url:s}:null;
+}
+function guardiaConsultaEdicion(d){
+  var real=DB.discos.indexOf(d)>=0;
+  function huella(){return JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs,d.mbid,d.rgid]);}
+  var identidad=huella();
+  return {real:real,comprobar:function(){
+    if(real && (readOnly || DB.discos.indexOf(d)<0 || identidad!==huella()))throw Error('La ficha cambió durante la consulta');
+  }};
 }
 function identidadFormularioDiscogs(n,d,ref){
   if(!ref || ref.tipo!=='discogs')return;
@@ -2438,52 +2441,43 @@ function identidadFormularioDiscogs(n,d,ref){
   }
 }
 function porMbid(d, relId, force){
+  var g=guardiaConsultaEdicion(d);
   return mbDetalle(relId).then(function(mb){
-    return coverArchive(mb.id, mb.rgId).then(function(cov){
-      var texto = mb.tags + ' ' + mb.sec;
-      var pre = clasificar(texto, false, d.artista);
-      var seguir = function(gen){
-        var r = {
-          portada: cov || '', tracklist: mb.tracklist, 'año': mb.anioOriginal || mb['año'], sello: mb.sello,
-          numeroCatalogo: mb.numeroCatalogo, pais: mb.pais, formatoDetalle: mb.formatoDetalle,
-          codigoBarras: mb.codigoBarras, mbid: mb.id, rgid: mb.rgId, genero: gen, confianza: 'alta'
-        };
-        var c = aplicar(d, r, force);
-        d.mbid = mb.id; d.rgid = mb.rgId; d.confianza = '';
-        persist();
-        return true;
-      };
-      if(!necesitaNacionalidad(pre)) return seguir(pre);
-      return esArtistaEspanol(d.artista, texto).then(function(es){ return seguir(clasificar(texto, es, d.artista)); });
+    g.comprobar();
+    if(!mb.id || String(mb.id).toLowerCase()!==String(relId).toLowerCase())throw Error('Identificador MusicBrainz distinto');
+    return coverArchive(mb.id,mb.rgId).then(function(cov){
+      var texto=mb.tags+' '+mb.sec,pre=clasificar(texto,false,d.artista);
+      function seguir(gen){
+        g.comprobar();var antes=JSON.stringify(d);
+        aplicar(d,{metadataSource:'musicbrainz',portada:cov||'',tracklist:mb.tracklist,'año':mb.anioOriginal||mb['año'],
+          sello:mb.sello,numeroCatalogo:mb.numeroCatalogo,pais:mb.pais,formatoDetalle:mb.formatoDetalle,codigoBarras:mb.codigoBarras,
+          mbid:mb.id,rgid:mb.rgId,genero:gen,confianza:'alta'},force);
+        // Enlace explícito a MB secundario; jamás reemplaza el Release Discogs.
+        d.mbid=mb.id;d.rgid=mb.rgId;d.confianza='';
+        if(g.real && JSON.stringify(d)!==antes)persist();return true;
+      }
+      if(!necesitaNacionalidad(pre))return seguir(pre);
+      return esArtistaEspanol(d.artista,texto).then(function(es){return seguir(clasificar(texto,es,d.artista));});
     });
   });
 }
-function porUrl(d, url, formato){
-  var ref = idDesdeUrl(url);
-  if(!ref) return Promise.reject(new Error('url'));
-  if(ref.tipo === 'release') return porMbid(d, ref.id, true);
-  if(ref.tipo === 'rg'){
-    return mbGet('release?release-group=' + ref.id + '&inc=media&limit=50').then(function(j){
-      var rel = j.releases || [];
-      var quiereCD = (formato || d.formato) === 'CD';
-      rel.sort(function(a, b){
-        var fa = ((a.media && a.media[0] && a.media[0].format) || '').toLowerCase();
-        var fb = ((b.media && b.media[0] && b.media[0].format) || '').toLowerCase();
-        var ma = (quiereCD ? fa.indexOf('cd') >= 0 : fa.indexOf('vinyl') >= 0) ? 1 : 0;
-        var mb2 = (quiereCD ? fb.indexOf('cd') >= 0 : fb.indexOf('vinyl') >= 0) ? 1 : 0;
-        if(ma !== mb2) return mb2 - ma;
-        return String(a.date || '9999').localeCompare(String(b.date || '9999'));
-      });
-      if(!rel.length) throw new Error('vacío');
-      return porMbid(d, rel[0].id, true);
+function porUrl(d,url,formato){
+  var ref=idDesdeUrl(url);if(!ref)return Promise.reject(Error('url'));
+  if(ref.tipo==='release')return porMbid(d,ref.id,true);
+  var g=guardiaConsultaEdicion(d);
+  if(ref.tipo==='rg'){
+    // Un Release Group identifica una obra, no una edición física.
+    return mbGet('release-group/'+ref.id+'?inc=artist-credits+genres').then(function(r){
+      g.comprobar();if(!r.id || String(r.id).toLowerCase()!==ref.id)throw Error('Identificador MusicBrainz distinto');
+      var antes=JSON.stringify(d),year=String(r['first-release-date']||'').slice(0,4);
+      aplicar(d,{metadataSource:'musicbrainz','año':/^\d{4}$/.test(year)?year:'',rgid:ref.id},false);
+      d.rgid=ref.id;if(g.real && JSON.stringify(d)!==antes)persist();return true;
     });
   }
-  var real=DB.discos.indexOf(d)>=0, identidad=JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs]);
-  return dgGet('releases/' + ref.id).then(function(raw){
-    if(real && (readOnly || DB.discos.indexOf(d)<0 || identidad!==JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs])))throw Error('La ficha cambió durante la consulta');
-    validarRespuestaDiscogs(d,raw,ref.id);
+  return dgGet('releases/'+ref.id).then(function(raw){
+    g.comprobar();validarRespuestaDiscogs(d,raw,ref.id);
     var antes=JSON.stringify(d);aplicarDiscogsExacto(d,raw);
-    if(real && JSON.stringify(d)!==antes)persist();return true;
+    if(g.real && JSON.stringify(d)!==antes)persist();return true;
   });
 }
 
@@ -2514,17 +2508,14 @@ function candidatos(titulo, artista, formato){
     return out;
   });
 }
-function aplicarCandidato(d, cand){
-  if(cand.origen === 'mb') return porMbid(d, cand.id, true);
+function aplicarCandidato(d,cand){
+  if(cand.origen==='mb')return porMbid(d,cand.id,true);
+  var g=guardiaConsultaEdicion(d);
   return itTracks(cand.id).then(function(tr){
-    d.portada = artBig(String(cand.portada).replace('200x200bb', '100x100bb'), 600);
-    if(tr.length) d.tracklist = conservarFavoritas(tr, d.tracklist);
-    if(cand['año']) d['año'] = cand['año'];
-    d.confianza = '';
-    d.color = '';
-    refrescarFaltan(d);
-    persist();
-    return true;
+    g.comprobar();var antes=JSON.stringify(d);
+    aplicar(d,{metadataSource:'apple',portada:artBig(String(cand.portada).replace('200x200bb','100x100bb'),600),
+      tracklist:tr,'año':cand['año'],confianza:'alta'},true);
+    if(g.real && JSON.stringify(d)!==antes)persist();return true;
   });
 }
 
@@ -2980,10 +2971,10 @@ function dgPorBarcode(codigo){
     /* Incluso un único resultado por barcode requiere verificar la edición. */
     var resolution = Edition.resolve({codigoBarras:codigo}, results.map(Edition.fromDiscogs));
     if(resolution.status !== 'clear') throw new Error('Código compartido o edición incierta: elige la edición');
-    return dgGet('releases/' + Edition.release(resolution.candidate));
+    var id=Edition.release(resolution.candidate);return dgGet('releases/'+id).then(function(raw){return validarRespuestaDiscogs({},raw,id);});
   }).then(dgNormaliza);
 }
-function dgPorId(id){ return dgGet('releases/' + id).then(dgNormaliza); }
+function dgPorId(id){if(!/^[1-9]\d*$/.test(String(id)))return Promise.reject(Error('Release inválido'));return dgGet('releases/'+id).then(function(raw){return dgNormaliza(validarRespuestaDiscogs({},raw,id));});}
 
 /* ---------- precio en tres niveles ----------
    Discogs da precios reales por estado de conservación, pero solo si el

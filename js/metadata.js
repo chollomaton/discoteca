@@ -188,10 +188,9 @@ var CREDITOS_DG = {
 };
 function cargarDiscogs(d, sinGuardar){
   if(!hayDiscogs()) return Promise.reject(new Error('sin token'));
-  var real=DB.discos.indexOf(d)>=0, identidad=JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs]);
-  var busca = resolverDiscogs(d);
-  return busca.then(function(r){
-    if(real && (readOnly || DB.discos.indexOf(d)<0 || identidad!==JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs])))throw Error('La ficha cambió durante la consulta');
+  var g=guardiaConsultaEdicion(d);
+  return resolverDiscogs(d).then(function(r){
+    g.comprobar();
     var antes=JSON.stringify(d), prev=d.tecnica;
     var comp = {}, cred = {};
     (r.companies || []).forEach(function(c){
@@ -239,7 +238,7 @@ function cargarDiscogs(d, sinGuardar){
       if(JSON.stringify(antesTec)===JSON.stringify(despuesTec))tec.cargado=prev.cargado || tec.cargado;
     }
     d.tecnica=tec;
-    if(!sinGuardar && JSON.stringify(d)!==antes)persist(true);
+    if(g.real && !sinGuardar && JSON.stringify(d)!==antes)persist(true);
     return tec;
   });
 }
@@ -297,7 +296,8 @@ function pintaConsistencia(caja, d){
     if(f && k==='portada' && f.ancho && f.alto && !protegido(d,k))fuente+=' · '+f.ancho+' × '+f.alto;
     return '<div class="fila"><span>'+esc(campos[k])+'</span><b>'+esc(fuente)+'</b></div>';
   }).join('');
-  var conflictos=(d.conflictosEdicion||[]).map(function(k){return campos[k]||k;});
+  var equivalencias={catalog:'Catálogo',country:'País',year:'Año de edición',format:'Formato',artistId:'Identificador de artista',master:'Master',release:'Release',obra:'Obra'};
+  var conflictos=(d.conflictosEdicion||[]).map(function(k){return campos[k]||equivalencias[k]||k;});
   var partes = [];
   var sinDatos=Edition.ausencias(d);
   if(sinDatos.length)partes.push('Discogs no publica para este Release: '+esc(sinDatos.map(function(k){return campos[k]||k;}).join(', '))+'. Puedes completar estos datos a mano; no se consideran errores pendientes.');

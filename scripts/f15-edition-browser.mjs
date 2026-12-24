@@ -23,6 +23,9 @@ try{
   await context.route('https://**/*',async r=>{
     if(r.request().method()==='PUT')puts++;
     const u=new URL(r.request().url());
+    if(u.hostname==='musicbrainz.org'&&u.pathname==='/ws/2/release-group/00000000-0000-4000-8000-000000000001'){
+      return r.fulfill({json:{id:'00000000-0000-4000-8000-000000000001','first-release-date':'1999'},headers:{'Access-Control-Allow-Origin':'*'}});
+    }
     if(u.hostname==='api.discogs.com'&&u.pathname==='/releases/10'){
       calls.push(u.pathname);
       if(mode==='offline')return r.abort();
@@ -97,6 +100,21 @@ try{
   assert.equal(formSaved.editionStatus,'review');
   assert(!formSaved.editado.pais,'provider-filled country remains automatic');
   assert.equal(formSaved.notas,'Conservar');
+  const secondary=await page.evaluate(async()=>{
+    const d=DB.discos[0],before=JSON.stringify([d.portada,d.tracklist,d.año,d.pais,d.numeroCatalogo]);
+    itTracks=async()=>[{titulo:'Alternative'}];
+    await aplicarCandidato(d,{origen:'apple',id:'fixture',portada:'https://is1-ssl.mzstatic.com/wrong.png',año:'2005'});
+    const same=before===JSON.stringify([d.portada,d.tracklist,d.año,d.pais,d.numeroCatalogo]);
+    let release;itTracks=()=>new Promise(r=>{release=r;});
+    const p=aplicarCandidato(d,{origen:'apple',id:'fixture',portada:'https://is1-ssl.mzstatic.com/late.png'});
+    const original=d.titulo;d.titulo='Changed during request';release([{titulo:'Late'}]);
+    const rejected=await p.then(()=>false,()=>true);d.titulo=original;
+    const draft=normDisc({titulo:'Fixture album',artista:'Fixture',formato:'Vinilo'});
+    const dbBefore=JSON.stringify(DB);
+    await porUrl(draft,'https://musicbrainz.org/release-group/00000000-0000-4000-8000-000000000001');
+    return {same,rejected,groupOnly:!draft.mbid&&!!draft.rgid,unchanged:JSON.stringify(DB)===dbBefore};
+  });
+  assert.deepEqual(secondary,{same:true,rejected:true,groupOnly:true,unchanged:true});
   assert.equal(puts,0);assert(calls.length>=6);
   console.log('F15 W3 native: exact Release, manual and personal preservation, provenance, no-op repeat, offline and contradictory response OK');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
