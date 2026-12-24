@@ -2711,7 +2711,7 @@ function openForm(item, listaDestino, preset){
 
   if(ed) $('#del').onclick = function(){
     if(confirm('¿Eliminar "' + (d.titulo || 'este disco') + '" de la colección?')){
-      if(DB.discos.length === 1 && !autorizarVaciadoExplicito())return;
+      if(DB.discos.length === 1){vaciarColeccionProtegido(true).then(function(ok){if(ok)s.remove();});return;}
       guardarDeshacer([d], 'eliminar disco');
       DB.discos = DB.discos.filter(function(x){ return x.id !== d.id; });
       persist(); s.remove(); toast('Disco eliminado');

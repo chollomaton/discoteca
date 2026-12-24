@@ -648,15 +648,6 @@ function escrituraSegura(remota){
   if(remota && (!configurado() || remotoValidado !== destinoConfig(CFG) + '|' + CFG.token)) return false;
   try{ validarColeccionSegura(DB); return true; }catch(e){ return false; }
 }
-function autorizarVaciadoExplicito(){
-  if(readOnly || !escrituraSegura(true))return false;
-  try{
-    var backup=JSON.parse(JSON.stringify(validarCopia(DB)));backup.motivo='Antes del vaciado confirmado';backup.creado=nowISO();
-    localStorage.setItem('discoteca.antesDeVaciar',JSON.stringify(backup));
-    localStorage.setItem('discoteca.recuperacion',JSON.stringify(backup));
-    vaciadoAutorizado=true;return true;
-  }catch(e){toast('No se pudo guardar el backup; vaciado cancelado',true);return false;}
-}
 function falloCarga(e){
   remotoValidado = '';
   readOnly = true;
@@ -706,6 +697,8 @@ function huellaEstadoLocal(doc){
   return JSON.stringify({discos:doc.discos,borrados:doc.borrados || []});
 }
 function guardarLocalProtegido(esperado, siguiente){
+  try{validarCopia(siguiente);if(!siguiente.discos.length&&maxDiscosValidos>0&&!vaciadoAutorizado)throw new Error('Vaciado sin confirmar');}
+  catch(e){return Promise.reject(e);}
   var payload = JSON.parse(JSON.stringify(siguiente));
   ultimoGuardadoLocal = Math.max(Date.now(), ultimoGuardadoLocal + 1);
   payload.cacheSavedAt = ultimoGuardadoLocal;

@@ -671,7 +671,7 @@ function accionesLote(){
   });
   on('del', function(){
     if(!confirm('¿Eliminar ' + ds.length + ' discos?')) return;
-    if(DB.discos.every(function(d){return seleccion[d.id];}) && !autorizarVaciadoExplicito())return;
+    if(DB.discos.every(function(d){return seleccion[d.id];})){vaciarColeccionProtegido(true).then(function(ok){if(ok){s.remove();modoSeleccion(false);}});return;}
     guardarDeshacer(ds, 'eliminar ' + ds.length + ' discos');
     DB.discos = DB.discos.filter(function(d){ return !seleccion[d.id]; });
     persist(); s.remove(); modoSeleccion(false);

@@ -128,5 +128,34 @@ try{
   await tab.evaluate(()=>deshacer());
   assert.equal(await tab.evaluate(async()=>(await idbGet(K_DATOS)).discos.find(d=>d.id==='keep').titulo),'Later remote tab');
   console.log('F15 protected individual recovery, duplicate refusal, native CAS and stale undo preserve other-tab writes OK');
+  // Wipe must refuse a stale local tab; a successful explicit wipe has a verified backup.
+  assert.equal(await tab.evaluate(()=>vaciarColeccionProtegido(true)),false);
+  assert.equal(await tab.evaluate(async()=>(await idbGet(K_DATOS)).discos.find(d=>d.id==='keep').titulo),'Later remote tab');
+  await tab.evaluate(async()=>{
+    const doc=await idbGet(K_DATOS);DB={version:4,actualizado:doc.actualizado,discos:doc.discos,borrados:doc.borrados};
+    aceptarColeccion(DB,'remote');indexarFirmas();await guardarLocal();
+  });
+  const expectedWipe=await tab.evaluate(()=>DB.discos.map(d=>d.id).sort());
+  assert.equal(await tab.evaluate(()=>vaciarColeccionProtegido()),false);
+  assert.deepEqual(await tab.evaluate(()=>DB.discos.map(d=>d.id).sort()),expectedWipe);
+  assert.equal(await tab.evaluate(()=>vaciarColeccionProtegido(true)),true);
+  assert.equal(await tab.evaluate(()=>DB.discos.length),0);
+  assert.equal(await tab.evaluate(async()=>(await idbGet('lastKnownGood')).discos.length),0);
+  assert.deepEqual(await tab.evaluate(async()=>(await leerPuntoRecuperacion()).discos.map(d=>d.id).sort()),expectedWipe);
+  assert.equal(await tab.evaluate(()=>cargaColeccion),'empty_confirmed');
+  await tab.evaluate(()=>deshacer());
+  assert.deepEqual(await tab.evaluate(()=>DB.discos.map(d=>d.id).sort()),expectedWipe);
+  // Restore a verified checkpoint of one record and keep tombstones.
+  await tab.evaluate(async()=>{
+    const c={version:4,discos:[DB.discos[0]],borrados:[],motivo:'Fixture partial replacement',creado:nowISO(),checkpointVersion:1};
+    c.hash=await hashCheckpoint(c);await guardarCheckpointAtomico('recuperacion',c);
+  });
+  const keepId=await tab.evaluate(()=>DB.discos[0].id);
+  assert.equal(await tab.evaluate(()=>restaurarCheckpoint()),true);
+  assert.deepEqual(await tab.evaluate(()=>DB.discos.map(d=>d.id)),[keepId]);
+  assert(await tab.evaluate(()=>DB.borrados.length>0));
+  // Existing 400 tombstone retention makes larger destructive replacements unsafe.
+  assert.equal(await tab.evaluate(()=>{try{construirRestauracionCompleta({discos:[],borrados:[]},{discos:Array.from({length:401},(_,i)=>({id:'s'+i})),borrados:[]},nowISO());return false;}catch{return true;}}),true);
+  console.log('F15 confirmed wipe, verified recovery, undo, stale wipe refusal and tombstone capacity OK');
   await context.close();
 }finally{await browser.close();server.close();}

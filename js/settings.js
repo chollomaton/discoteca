@@ -231,10 +231,7 @@ function paintDb(){
   if(w) w.onclick = function(){
     if(readOnly || configuracionEnCurso || pullPromiseActual || pushPromiseActual){ toast('Conecta y espera a que termine la sincronización', true); return; }
     if(confirm('¿Eliminar los ' + DB.discos.length + ' discos?')){
-      crearPuntoRecuperacion('Antes de vaciar la colección').then(function(){
-        guardarDeshacer(DB.discos.slice(), 'vaciar la colección');
-        DB.discos = []; persist(); toast('Colección vaciada');
-      }).catch(function(){ toast('No se ha vaciado: no se pudo guardar la copia previa', true); });
+      w.disabled=true;vaciarColeccionProtegido(true).finally(function(){w.disabled=false;});
     }
   };
   var cf = box.querySelector('#copiarFallos');

@@ -21,3 +21,5 @@ Producción sin modificar. No hay commit de producción F15. No se han usado cre
 - W1 tercer candidato: F15.32/34/36 historial de operaciones y hash local, F15.39 backup cifrado de credenciales con importación explícita. Pruebas estáticas PASS; navegador pendiente. Todavía no se cierra W1 ni se publica.
 - W1 e32a829: CI #582 íntegramente verde, historial acotado y cifrado validados en navegador. F15.32/34/36/39 funcionalidad concreta verificada; falta cobertura integral de todas las vías de recuperación.
 - Cuarto candidato: F15.33/35 undo e individual con CAS real, pendiente de CI. Pendiente W1: concurrencia general de colección, restauración integral/vaciado (incluidos caminos de borrado masivo), UI diagnóstico y rollback PWA integral. No avanzar a W2 hasta cierre W1.
+- W1 0c45793: CI #583 íntegramente verde; F15.33 y F15.35 protegidos en el alcance descrito.
+- Quinto candidato: reemplazo integral y tres rutas de vaciado confirmadas con checkpoint + CAS, estáticas PASS, navegador pendiente.

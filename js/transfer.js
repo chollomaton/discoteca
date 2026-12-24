@@ -567,34 +567,65 @@ function fusionarDuplicados(base){
 }
 
 
-/* Recuperación explícita: conserva tombstones y propaga las retiradas al sincronizar. */
+/* Operaciones de reemplazo protegidas: checkpoint antes de CAS, sin borrar
+   estado ni anunciar éxito hasta que la transacción completa haya terminado. */
+function construirRestauracionCompleta(doc, previo, fecha){
+  var ids=new Set(doc.discos.map(function(d){return d.id;}));
+  var borrados=new Map((doc.borrados || []).filter(function(b){return !ids.has(b.id);}).map(function(b){return [b.id,b];}));
+  (previo.borrados || []).forEach(function(b){
+    if(ids.has(b.id))return;
+    var anterior=borrados.get(b.id);
+    if(!anterior || String(b.fecha)>String(anterior.fecha))borrados.set(b.id,b);
+  });
+  previo.discos.forEach(function(d){if(!ids.has(d.id))borrados.set(d.id,{id:d.id,fecha:fecha});});
+  // El motor remoto conserva como máximo 400 tombstones. No ejecutar un
+  // reemplazo que pudiera superar ese límite y resucitar registros.
+  if(borrados.size>400)throw new Error('Demasiados borrados para una operación segura; no se ha cambiado nada');
+  return {version:4,actualizado:fecha,discos:doc.discos.map(function(d){
+    var ficha=normDisc(JSON.parse(JSON.stringify(d)));ficha.mod=fecha;ficha.modsBase=fecha;ficha.modsCampos={};return ficha;
+  }),borrados:Array.from(borrados.values())};
+}
+async function aplicarReemplazoProtegido(doc,motivo,permitirDeshacer){
+  if(readOnly || !escrituraSegura(true) || configuracionEnCurso || pullPromiseActual || pushPromiseActual) throw new Error('Conecta y espera a que termine la sincronización');
+  var previo=JSON.parse(JSON.stringify(DB)), esperado=huellaEstadoLocal(DB), conexion=destinoConfig(CFG)+'|'+CFG.token;
+  var siguiente=construirRestauracionCompleta(doc,previo,nowISO());validarCopia(siguiente);
+  configuracionEnCurso=true;clearTimeout(saveTimer);saveTimer=null;
+  var vaciadoAnterior=vaciadoAutorizado, aplicado=false;
+  try{
+    await crearPuntoRecuperacion(motivo);
+    if(huellaEstadoLocal(DB)!==esperado || destinoConfig(CFG)+'|'+CFG.token!==conexion || readOnly) throw new Error('La colección cambió; no se ha aplicado el reemplazo');
+    if(!siguiente.discos.length) vaciadoAutorizado=true;
+    await guardarLocalProtegido(esperado,siguiente);
+    aplicado=true;
+    if(huellaEstadoLocal(DB)!==esperado){
+      readOnly=true;remotoValidado='';document.body.classList.add('ro');marcar('err','Cambios simultáneos: exporta si hay cambios sin guardar y recarga');
+      throw new Error('Hay cambios posteriores. Recarga antes de continuar.');
+    }
+    if(permitirDeshacer)guardarDeshacer(previo.discos,'vaciar la colección');
+    DB=siguiente;revisionDatos++;indexarFirmas();aceptarColeccion(DB,origenColeccion);
+    if(permitirDeshacer && pilaDeshacer){pilaDeshacer.despues=huellaEstadoLocal(DB);pilaDeshacer.guardado=Promise.resolve();}
+    configuracionEnCurso=false;if(configurado()){marcar('pend');programarPush();}
+    renderAll();return true;
+  }finally{
+    if(!aplicado)vaciadoAutorizado=vaciadoAnterior;
+    configuracionEnCurso=false;if(configurado()&&!readOnly&&syncState==='pend')programarPush();
+  }
+}
+function vaciarColeccionProtegido(confirmado){
+  if(confirmado!==true){toast('Vaciado no confirmado',true);return Promise.resolve(false);}
+  return aplicarReemplazoProtegido({version:4,discos:[],borrados:[]},'Antes de vaciar la colección',true).then(function(ok){
+    if(ok)toast('Colección vaciada · copia de recuperación guardada');
+    return ok;
+  }).catch(function(e){toast(e.message || 'No se ha vaciado la colección',true);return false;});
+}
 function restaurarCheckpoint(){
-  if(configuracionEnCurso || pullPromiseActual || pushPromiseActual){ toast('Espera a que termine la sincronización', true); return Promise.resolve(); }
-  var previo;
+  if(readOnly || !escrituraSegura(true) || configuracionEnCurso || pullPromiseActual || pushPromiseActual){toast('Conecta y espera a que termine la sincronización',true);return Promise.resolve(false);}
   return leerPuntoRecuperacion().then(function(copia){
-    if(!copia){ toast('Todavía no hay checkpoint'); return; }
-    var doc = validarCopia(copia);
-    if(!confirm('Recuperar el checkpoint con ' + doc.discos.length + ' discos y ' + doc.borrados.length + ' borrados. Se guardará el estado actual. ¿Continuar?')) return;
-    if(configuracionEnCurso || pullPromiseActual || pushPromiseActual) throw new Error('Sincronización en curso');
-    configuracionEnCurso = true; clearTimeout(saveTimer); saveTimer = null;
-    previo = JSON.parse(JSON.stringify(DB));
-    return crearPuntoRecuperacion('Antes de recuperar el checkpoint').then(function(){
-      var fecha = nowISO(), ids = new Set(doc.discos.map(function(d){ return d.id; }));
-      var borrados = new Map((doc.borrados || []).map(function(b){ return [b.id, b]; }));
-      (previo.borrados || []).forEach(function(b){
-        if(ids.has(b.id)) return;
-        var anterior = borrados.get(b.id);
-        if(!anterior || String(b.fecha) > String(anterior.fecha)) borrados.set(b.id, b);
-      });
-      previo.discos.forEach(function(d){ if(!ids.has(d.id)) borrados.set(d.id, {id:d.id, fecha:fecha}); });
-      DB.discos = doc.discos.map(function(d){ var ficha = normDisc(d); ficha.mod = fecha; ficha.modsBase = fecha; ficha.modsCampos = {}; return ficha; });
-      DB.borrados = Array.from(borrados.values()); DB.actualizado = fecha; revisionDatos++; indexarFirmas();
-      return guardarLocal();
-    }).then(function(){
-      configuracionEnCurso = false; if(configurado()){ marcar('pend'); programarPush(); }
-      renderAll(); toast('Checkpoint recuperado; el estado anterior también está disponible');
-    }).catch(function(e){
-      DB = previo; revisionDatos++; indexarFirmas(); configuracionEnCurso = false; renderAll(); throw e;
+    if(!copia){toast('Todavía no hay checkpoint');return false;}
+    var doc=validarCopia(copia);
+    if(!confirm('Reemplazar la colección por el checkpoint con '+doc.discos.length+' discos y '+doc.borrados.length+' borrados. Se guardará el estado actual. ¿Continuar?'))return false;
+    return aplicarReemplazoProtegido(doc,'Antes de recuperar el checkpoint',false).then(function(ok){
+      if(ok)toast('Checkpoint recuperado; el estado anterior también está disponible');return ok;
     });
-  }).catch(function(){ toast('No se pudo recuperar el checkpoint', true); });
+  }).catch(function(e){toast(e.message || 'No se pudo recuperar el checkpoint',true);return false;});
 }
