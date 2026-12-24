@@ -1,0 +1,53 @@
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const root = process.cwd();
+const server = createServer((req,res)=>{
+  try{
+    let file=path.resolve(root,'.'+new URL(req.url,'http://local').pathname);
+    if(!file.startsWith(root+path.sep)&&file!==root)throw Error('path');
+    if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');
+    if(file.endsWith('datos.json'))throw Error('real collection prohibited');
+    res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html');
+    res.end(fs.readFileSync(file));
+  }catch{res.statusCode=404;res.end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({headless:true});
+try{
+  const context=await browser.newContext({serviceWorkers:'block'});
+  await context.route('https://**/*',r=>r.abort());
+  const page=await context.newPage();
+  await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion==='auth_required');
+  const result=await page.evaluate(async()=>{
+    const fixture={version:4,discos:[{id:'one',artista:'Fixture',titulo:'Old'}],borrados:[]};
+    const updated={...fixture,discos:[{...fixture.discos[0],titulo:'New'}]};
+    await idbSetMany([['lastKnownGood',fixture],[K_DATOS,fixture]]);
+    let rejected=false;
+    try{await idbSetMany([['lastKnownGood',updated],[undefined,updated]]);}catch{rejected=true;}
+    const afterAbort=[(await idbGet('lastKnownGood')).discos[0].titulo,(await idbGet(K_DATOS)).discos[0].titulo];
+    // Both keys become visible together in a READONLY transaction.
+    await idbSetMany([['lastKnownGood',updated],[K_DATOS,updated]]);
+    const afterCommit=[(await idbGet('lastKnownGood')).discos[0].titulo,(await idbGet(K_DATOS)).discos[0].titulo];
+    DB=JSON.parse(JSON.stringify(updated)); aceptarColeccion(DB,'cache');
+    DB.discos[0].titulo='Captured';
+    const pending=guardarLocal(); DB.discos[0].titulo='Later'; await pending;
+    const captured=[(await idbGet('lastKnownGood')).discos[0].titulo,(await idbGet(K_DATOS)).discos[0].titulo];
+    const native=idbSetMany;
+    idbSetMany=()=>Promise.reject(Error('injected quota'));
+    localStorage.setItem('discoteca.lastKnownGood',JSON.stringify(fixture));
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){if(k===LS_KEY)throw Error('injected quota');return set.call(this,k,v);};
+    let fallbackRejected=false;
+    try{await guardarLocal();}catch{fallbackRejected=true;}
+    finally{Storage.prototype.setItem=set;idbSetMany=native;}
+    const preserved=JSON.parse(localStorage.getItem('discoteca.lastKnownGood')).discos[0].titulo;
+    return {rejected,afterAbort,afterCommit,captured,fallbackRejected,preserved};
+  });
+  assert.deepEqual(result,{rejected:true,afterAbort:['Old','Old'],afterCommit:['New','New'],captured:['Captured','Captured'],fallbackRejected:true,preserved:'Old'});
+  console.log('F15 W1 atomic: abort, paired commit, immutable capture, failed fallback preserve lastKnownGood OK');
+  await context.close();
+}finally{await browser.close();server.close();}

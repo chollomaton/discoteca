@@ -597,17 +597,25 @@ function idbOpen(){
   });
   return idbConexion;
 }
-function idbSet(k, val){
+function idbSetMany(entries){
   return idbOpen().then(function(db){
     return new Promise(function(res, rej){
       var tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(val, k);
       tx.oncomplete = function(){ res(true); };
       tx.onerror = function(){ rej(tx.error); };
       tx.onabort = function(){ rej(tx.error || new Error('Escritura cancelada')); };
+      try{
+        var store = tx.objectStore(IDB_STORE);
+        entries.forEach(function(entry){ store.put(entry[1], entry[0]); });
+      }catch(e){
+        // Una excepción síncrona también debe cancelar las escrituras ya encoladas.
+        try{ tx.abort(); }catch(ignored){}
+        rej(e);
+      }
     });
   });
 }
+function idbSet(k, val){ return idbSetMany([[k, val]]); }
 function idbGet(k){
   return idbOpen().then(function(db){
     return new Promise(function(res, rej){
@@ -669,10 +677,19 @@ function fetchColeccion(url, opciones){
 }
 function guardarLocal(){
   if(!escrituraSegura(false)) return Promise.reject(new Error('Guardado bloqueado: colección no validada'));
-  var payload = { actualizado: DB.actualizado, discos: DB.discos, borrados: DB.borrados, sha: SHA, lastSync: lastSync };
-  return idbSet('lastKnownGood', JSON.parse(JSON.stringify(payload))).then(function(){ return idbSet(K_DATOS, payload); }).then(function(){ aceptarColeccion(payload, origenColeccion); }).catch(function(){
-    try{ localStorage.setItem('discoteca.lastKnownGood', JSON.stringify(payload)); localStorage.setItem(LS_KEY, JSON.stringify(payload)); aceptarColeccion(payload, origenColeccion); }catch(e){ toast('No se pueden guardar los cambios en este dispositivo. Exporta una copia antes de cerrar.', true); throw e; }
-  });
+  // Captura inmutable: el usuario puede editar mientras se abre IndexedDB.
+  var payload = JSON.parse(JSON.stringify({version:4, actualizado: DB.actualizado, discos: DB.discos, borrados: DB.borrados, sha: SHA, lastSync: lastSync}));
+  var origen = origenColeccion;
+  // Primary y lastKnownGood son una sola transacción: no hay commit parcial.
+  return idbSetMany([['lastKnownGood', payload], [K_DATOS, payload]]).catch(function(){
+    try{
+      var texto = JSON.stringify(payload);
+      // El único commit obligatorio del fallback es el documento completo.
+      // Si falla no tocar la copia recuperable anterior.
+      localStorage.setItem(LS_KEY, texto);
+      try{ localStorage.setItem('discoteca.lastKnownGood', texto); }catch(e){}
+    }catch(e){ toast('No se pueden guardar los cambios en este dispositivo. Exporta una copia antes de cerrar.', true); throw e; }
+  }).then(function(){ aceptarColeccion(payload, origen); });
 }
 /* Claves locales redundantes solo con consentimiento; nunca en la colección. */
 var CLAVES_CFG = ['token', 'discogs', 'anthropic', 'lastfm', 'ticketmaster', 'audd'];

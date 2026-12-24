@@ -8,3 +8,7 @@ Baseline 4f3a1948b144596522e7ee3d67e430a909726bf9.
 - Pendiente CI completa incluyendo Chromium, escala y recarga. No se asignan timings inventados.
 - W1–W8: sin resultados todavía.
 - W0 CI #577 (2673314): todos los pasos estáticos y contratos/shell PASS. Fallo de infraestructura: runner ubuntu-latest = Ubuntu 26.04, Playwright 1.58.2 no admite Chromium en dicho sistema. Pruebas posteriores de navegador no ejecutadas o fallan por ejecutable ausente. Descarga local también bloqueada por HTTP 403. Se fija runner ubuntu-24.04 compatible y se vuelve a ejecutar.
+- W0 CI #578 (1885506): SUCCESS integral en ubuntu-24.04, Playwright, credenciales reales de prueba tras reload, 3 actualizaciones SW, layouts, accesibilidad, tienda, cámara, 250/1000/5000, fase13, shell. Control histórico falla como se esperaba.
+- Baseline escala CI: 250 discos carga 310 ms, rerender 45 ms; 1000 carga 259 ms, rerender 47 ms; 5000 carga 460 ms, rerender 93 ms. 80 nodos iniciales y tras rerender en todos los tamaños. Una única medición por tamaño, no mediana.
+- Auditoría con VM ejecutando código real: A) si falla idbSet(datos) después de idbSet(lastKnownGood) y falla localStorage, datos queda Old y lastKnownGood New. B) tab A guarda token sintético, tab B lo lee, A desconecta, B guarda config antigua y token reaparece. Ambos reproducidos.
+- W1 primer candidato: pruebas estáticas de todas las familias CI pasan localmente; nuevo test nativo scripts/f15-atomic-browser.mjs (aborto transaccional, commit conjunto, captura, cuota fallback) pendiente ejecución CI. Hash colección intacto.

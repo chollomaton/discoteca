@@ -7,3 +7,5 @@
 - Las pruebas con datos sintéticos deben simular credenciales, no consultar ni modificar GitHub/Discogs del usuario. Mantener el fichero datos.json byte a byte; los cambios legítimos del propietario durante el desarrollo son independientes.
 - Rendimiento: comparar antes de optimizar. No introducir virtualización ni worker por apariencia de avance.
 - Fijar ubuntu-24.04 en CI para evitar deriva de ubuntu-latest hacia 26.04 incompatible con Playwright fijado. No rebajar controles ni deshabilitar pruebas.
+- W1 primera intervención: idbSetMany con una transacción para datos y lastKnownGood, también cancela excepción síncrona. Captura JSON al invocar guardarLocal. Fallback localStorage prioriza su clave canónica y no toca respaldo si falla; la escritura de un solo ítem Web Storage es atómica, no dos. No se afirma todavía protección integral entre pestañas ni recuperación de fallback más nuevo.
+- La rama F15 sube caché a v65 y regenera hashes; main continúa v64. Mantener el gate PWA actualizado sin omitir pruebas.

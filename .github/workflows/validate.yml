@@ -133,6 +133,9 @@ jobs:
       - name: F14 · navegador, carga, cámara y races
         if: ${{ !cancelled() }}
         run: node scripts/f14-browser.mjs
+      - name: F15 · atomicidad real IndexedDB y fallback
+        if: ${{ !cancelled() }}
+        run: node scripts/f15-atomic-browser.mjs
       - name: Fase 13 · producto en escritorio, móvil y escala
         if: ${{ !cancelled() }}
         run: node scripts/phase13-browser.mjs
