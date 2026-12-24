@@ -77,6 +77,8 @@ function paintDb(){
     + '<div class="dbact">'
       + accion(I.search, 'Diagnóstico de colección', 'Revisa duplicados y datos incompletos sin modificar fichas.', 'calidad', '', 'Revisar')
       + accion(I.down, 'Descargar copia', 'Un JSON con toda la colección. En el iPhone se abre la hoja de compartir.', 'bak', '', 'Descargar')
+      + accion(I.key, 'Copia cifrada de credenciales', 'Opcional, independiente de los discos. Protegida mediante contraseña.', 'copiaCred', '', 'Abrir')
+      + accion(I.save, 'Historial de recuperación', 'Hasta seis puntos locales verificados. Descarga una versión anterior sin modificar la colección.', 'historialRec', '', 'Consultar')
       + accion(I.down, 'Copia anterior a la última operación', 'Descarga el estado previo a una restauración, cambio de conexión o vaciado.', 'recuperacion', '', 'Descargar anterior')
       + accion(I.save, 'Deshacer la última restauración', 'Recupera el checkpoint previo. También guarda el estado actual.', 'deshacerCopia', '', 'Recuperar')
       + '<p id="checkpointFecha"></p>'
@@ -185,6 +187,8 @@ function paintDb(){
   });
   on('bak', exportBackup);
   on('recuperacion', exportarRecuperacion);
+  on('historialRec', abrirHistorialRecuperacion);
+  on('copiaCred', pantallaCopiaCredenciales);
   on('calidad', abrirDiagnostico);
   on('deshacerCopia', restaurarCheckpoint);
   leerPuntoRecuperacion().then(function(copia){

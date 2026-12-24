@@ -801,19 +801,97 @@ function validarConfig(cfg){
   if(!cfg.token || /\s/.test(cfg.token)) throw new Error('Revisa el token');
 }
 function destinoConfig(cfg){ return [cfg.owner, cfg.repo, cfg.branch, cfg.path].join('/'); }
+// F15: historial local acotado y hash de integridad; nunca contiene CFG.
+var K_HISTORIAL = 'recuperacion.historial.v1', MAX_HISTORIAL = 6, MAX_BYTES_HISTORIAL = 8 * 1024 * 1024;
+function contenidoCheckpoint(copia){
+  return JSON.stringify({version:4, actualizado:copia.actualizado || '', discos:copia.discos,
+    borrados:copia.borrados || [], motivo:copia.motivo || '', creado:copia.creado || ''});
+}
+async function hashCheckpoint(copia){
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(contenidoCheckpoint(copia))).then(function(buf){
+    return Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
+  });
+}
+function comprobarCheckpoint(copia){
+  if(!copia) return Promise.resolve(null);
+  try{ validarCopia(copia); }catch(e){ return Promise.reject(e); }
+  if(!copia.hash && copia.checkpointVersion == null) return Promise.resolve(copia); // formato anterior a F15
+  if(copia.checkpointVersion != null && copia.checkpointVersion !== 1) return Promise.reject(new Error('Versión de checkpoint incompatible'));
+  if(!/^[a-f0-9]{64}$/.test(copia.hash)) return Promise.reject(new Error('Hash de copia inválido'));
+  return hashCheckpoint(copia).then(function(hash){
+    if(hash !== copia.hash) throw new Error('Copia de recuperación alterada');
+    return copia;
+  });
+}
+function limitarHistorial(anteriores, copia){
+  // Los checkpoints grandes se conservan como último punto, sin duplicarlos en el historial.
+  var candidatos = [copia].concat(Array.isArray(anteriores) ? anteriores.filter(function(x){
+    return x && x.hash !== copia.hash;
+  }) : []), total = 0, lista = [];
+  candidatos.some(function(x){
+    var bytes = new TextEncoder().encode(JSON.stringify(x)).length;
+    if(lista.length >= MAX_HISTORIAL) return true;
+    if(total + bytes > MAX_BYTES_HISTORIAL) return false;
+    total += bytes; lista.push(x); return false;
+  });
+  return lista;
+}
+function guardarCheckpointAtomico(clave, copia){
+  return idbOpen().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(IDB_STORE, 'readwrite'), store = tx.objectStore(IDB_STORE);
+      tx.oncomplete = function(){ res(true); };
+      tx.onerror = function(){ rej(tx.error); };
+      tx.onabort = function(){ rej(tx.error || new Error('Checkpoint cancelado')); };
+      function cancelar(e){ try{ tx.abort(); }catch(ignored){} rej(e); }
+      try{
+        store.put(copia, clave);
+        var q = store.get(K_HISTORIAL);
+        q.onsuccess = function(){
+          try{ store.put(limitarHistorial(q.result, copia), K_HISTORIAL); }
+          catch(e){ cancelar(e); }
+        };
+      }catch(e){ cancelar(e); }
+    });
+  });
+}
 function crearPuntoRecuperacion(motivo){
   var copia = {version:4, actualizado:DB.actualizado, discos:JSON.parse(JSON.stringify(DB.discos)),
     borrados:JSON.parse(JSON.stringify(DB.borrados || [])), motivo:motivo, creado:nowISO()};
   var clave = motivo === 'Antes de sincronizar' ? 'recuperacion.sync' : 'recuperacion';
-  return idbSet(clave, copia).catch(function(){
+  // Sincronizaciones ordinarias no llenan el historial de operaciones.
+  if(clave === 'recuperacion.sync') return idbSet(clave, copia).catch(function(){
     localStorage.setItem('discoteca.' + clave, JSON.stringify(copia));
+  });
+  copia.checkpointVersion = 1;
+  return hashCheckpoint(copia).then(function(hash){
+    copia.hash = hash;
+    return guardarCheckpointAtomico(clave, copia).catch(function(){
+      localStorage.setItem('discoteca.' + clave, JSON.stringify(copia));
+    });
   });
 }
 function leerPuntoRecuperacion(){
   return idbGet('recuperacion').catch(function(){ return null; }).then(function(copia){
     var alternativa = null;
     try{ alternativa = JSON.parse(localStorage.getItem('discoteca.recuperacion') || 'null'); }catch(e){}
-    return alternativa && (!copia || alternativa.creado > copia.creado) ? alternativa : copia;
+    var candidatas = [copia, alternativa].filter(Boolean).sort(function(a,b){
+      return String(b.creado || '').localeCompare(String(a.creado || ''));
+    });
+    function siguiente(){
+      if(!candidatas.length) return Promise.resolve(null);
+      return comprobarCheckpoint(candidatas.shift()).catch(siguiente);
+    }
+    return siguiente();
+  });
+}
+function leerHistorialRecuperacion(){
+  return Promise.all([idbGet(K_HISTORIAL).catch(function(){ return []; }), leerPuntoRecuperacion()]).then(function(r){
+    var lista = (Array.isArray(r[0]) ? r[0] : []).slice(0,MAX_HISTORIAL);
+    if(r[1] && !lista.some(function(x){ return x && x.hash && x.hash === r[1].hash; })) lista.unshift(r[1]);
+    return Promise.all(lista.slice(0,MAX_HISTORIAL).map(function(x){
+      return comprobarCheckpoint(x).catch(function(){ return null; });
+    })).then(function(xs){ return xs.filter(Boolean); });
   });
 }
 
@@ -1386,7 +1464,86 @@ function probarClave(fn, valor, elBoton, elResultado){
     elBoton.disabled = false;
   });
 }
-function pantallaSync(){
+/* F15: exportación opcional, cifrada, separada de datos.json. */
+var V_CRED = 1, ITER_CRED = 600000, LIM_CRED = 65536;
+function camposCopiaCredenciales(cfg){
+  var out = {};
+  ['owner','repo','branch','path'].concat(CLAVES_CFG).forEach(function(k){
+    if(typeof cfg[k] !== 'string' && cfg[k] != null) throw new Error('Configuración inválida');
+    out[k] = cfg[k] || '';
+    if(out[k].length > 4096) throw new Error('Campo demasiado largo');
+  });
+  validarConfig(out);
+  return out;
+}
+function bytesB64(arr){ return btoa(String.fromCharCode.apply(null, new Uint8Array(arr))); }
+function b64Bytes(texto){
+  if(typeof texto !== 'string' || texto.length > LIM_CRED || !/^[A-Za-z0-9+/]+={0,2}$/.test(texto)) throw new Error('Copia inválida');
+  return Uint8Array.from(atob(texto), function(c){ return c.charCodeAt(0); });
+}
+function claveCopiaCredencial(password, salt){
+  if(typeof password !== 'string' || password.length < 12 || password.length > 256) return Promise.reject(new Error('Usa una contraseña de 12 a 256 caracteres'));
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']).then(function(k){
+    return crypto.subtle.deriveKey({name:'PBKDF2', hash:'SHA-256', salt:salt, iterations:ITER_CRED}, k,
+      {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+  });
+}
+async function cifrarCopiaCredenciales(cfg,password){
+  var plano = new TextEncoder().encode(JSON.stringify(camposCopiaCredenciales(cfg)));
+  if(plano.length > 48000) throw new Error('Configuración demasiado grande');
+  var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  try{
+    var llave = await claveCopiaCredencial(password,salt);
+    var cifrado = await crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:new TextEncoder().encode('Discoteca-Credenciales-v1')},llave,plano);
+    return {tipo:'discoteca-credenciales',version:V_CRED,kdf:'PBKDF2-SHA256',iteraciones:ITER_CRED,cifrado:'AES-256-GCM',salt:bytesB64(salt),iv:bytesB64(iv),datos:bytesB64(cifrado)};
+  }finally{ plano.fill(0); }
+}
+async function descifrarCopiaCredenciales(archivo,password){
+  if(typeof archivo !== 'string' || archivo.length > LIM_CRED) throw new Error('Copia inválida o demasiado grande');
+  var c = JSON.parse(archivo);
+  if(!c || c.tipo !== 'discoteca-credenciales' || c.version !== V_CRED || c.kdf !== 'PBKDF2-SHA256' || c.iteraciones !== ITER_CRED || c.cifrado !== 'AES-256-GCM') throw new Error('Formato de copia no compatible');
+  var salt=b64Bytes(c.salt), iv=b64Bytes(c.iv), datos=b64Bytes(c.datos);
+  if(salt.length!==16 || iv.length!==12 || datos.length<16 || datos.length>48016) throw new Error('Copia inválida');
+  var llave=await claveCopiaCredencial(password,salt);
+  var plano=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:iv,additionalData:new TextEncoder().encode('Discoteca-Credenciales-v1')},llave,datos));
+  try{ return camposCopiaCredenciales(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plano))); }
+  finally{ plano.fill(0); }
+}
+function pantallaCopiaCredenciales(){
+  if(!window.crypto || !crypto.subtle){ toast('El navegador no admite cifrado seguro', true); return; }
+  var s=sheet('Copia cifrada de credenciales','<div class="note">Archivo separado de tu colección. La contraseña no se guarda. Sin ella no podrás abrir la copia.</div>'
+    + '<label for="f15Pass">Contraseña de la copia</label><input id="f15Pass" type="password" autocomplete="off">'
+    + '<label for="f15Pass2">Repetir contraseña (solo para exportar)</label><input id="f15Pass2" type="password" autocomplete="off">'
+    + '<div class="rowb"><button type="button" class="btn pri" id="f15ExportCred">Descargar cifrada</button></div>'
+    + '<label for="f15CredFile">Restaurar desde archivo cifrado</label><input id="f15CredFile" type="file" accept=".json,application/json">'
+    + '<div class="rowb"><button type="button" class="btn" id="f15ImportCred">Descifrar y revisar</button></div>'
+    + '<p id="f15CredMsg" role="status" aria-live="polite"></p>');
+  var pass=s.querySelector('#f15Pass'), rep=s.querySelector('#f15Pass2'), archivo=s.querySelector('#f15CredFile'), msg=s.querySelector('#f15CredMsg');
+  var exp=s.querySelector('#f15ExportCred'), imp=s.querySelector('#f15ImportCred');
+  function ocupado(v){exp.disabled=v;imp.disabled=v;}
+  exp.onclick = async function(){
+    if(pass.value!==rep.value){msg.textContent='Las contraseñas no coinciden';return;}
+    ocupado(true);
+    try{
+      var copia=await cifrarCopiaCredenciales(CFG,pass.value);
+      download('discoteca-credenciales-cifradas.json',JSON.stringify(copia),'application/json');
+      msg.textContent='Copia cifrada preparada. Guarda el archivo en un lugar seguro.';
+    }catch(e){msg.textContent='No se pudo crear la copia. Revisa la conexión y la contraseña (12 caracteres mínimo).';}
+    finally{pass.value='';rep.value='';ocupado(false);}
+  };
+  imp.onclick = async function(){
+    var file=archivo.files[0]; if(!file || file.size>LIM_CRED){msg.textContent='Selecciona una copia válida (hasta 64 KiB)';return;}
+    ocupado(true);
+    try{
+      var cfg=await descifrarCopiaCredenciales(await file.text(),pass.value);
+      pass.value='';rep.value='';archivo.value='';
+      var cerrar=s.querySelector('[data-close]'); if(cerrar) cerrar.click(); else s.remove();
+      pantallaSync(cfg); // solo rellena el formulario: nunca guarda ni sincroniza automáticamente.
+    }catch(e){msg.textContent='No se pudo descifrar. Contraseña incorrecta o archivo inválido.';}
+    finally{pass.value='';rep.value='';ocupado(false);}
+  };
+}
+function pantallaSync(precarga){
   var revisionApertura = revisionCfg(CFG);
   var body =
     '<div class="warnb info">' + I.cloud + '<span>Tu colección se guarda en un archivo <b>' + esc(CFG.path)
@@ -1447,6 +1604,10 @@ function pantallaSync(){
   var s = sheet('Sincronización', body, pie);
   var $ = function(q){ return s.querySelector(q); };
   [['sToken','token'],['sDisc','discogs'],['sAntropic','anthropic'],['sLastfm','lastfm'],['sTM','ticketmaster'],['sAudd','audd']].forEach(function(p){ $('#' + p[0]).value = CFG[p[1]] || ''; });
+  if(precarga){
+    [['sOwner','owner'],['sRepo','repo'],['sBranch','branch'],['sPath','path'],['sToken','token'],['sDisc','discogs'],['sAntropic','anthropic'],['sLastfm','lastfm'],['sTM','ticketmaster'],['sAudd','audd']].forEach(function(p){ $('#' + p[0]).value = precarga[p[1]] || ''; });
+    $('#snote').textContent = 'Copia descifrada. Revisa los datos antes de guardar y sincronizar.';
+  }
   var leer = function(){
     return {
       owner: $('#sOwner').value.trim(), repo: $('#sRepo').value.trim(),

@@ -72,5 +72,29 @@ try{
   await tab.reload();await tab.waitForFunction(()=>cargaColeccion==='auth_required');
   assert.equal(await tab.evaluate(()=>CFG.discogs),'');
   console.log('F15 W1 real tabs: disconnect, stale save, reload cannot resurrect fixture token');
+  // Actual native transactions from two independent tabs preserve both checkpoints.
+  await Promise.all([page.evaluate(()=>crearPuntoRecuperacion('Fixture A')),tab.evaluate(()=>crearPuntoRecuperacion('Fixture B'))]);
+  const history=await tab.evaluate(()=>leerHistorialRecuperacion());
+  assert(history.some(c=>c.motivo==='Fixture A')&&history.some(c=>c.motivo==='Fixture B'));
+  assert(history.every(c=>/^[a-f0-9]{64}$/.test(c.hash)));
+  await tab.evaluate(async()=>{const h=await idbGet(K_HISTORIAL); h[0].discos[0].titulo='Tampered';await idbSet(K_HISTORIAL,h);});
+  const verified=await tab.evaluate(()=>leerHistorialRecuperacion());
+  assert(!verified.some(c=>c.discos[0].titulo==='Tampered'));
+  await tab.evaluate(()=>abrirHistorialRecuperacion());
+  await tab.getByRole('dialog',{name:'Historial de recuperación'}).waitFor();
+  await tab.getByRole('button',{name:'Cerrar',exact:true}).last().click();
+  // Encrypted export/import UI never writes credentials until the normal save step.
+  const fixtureCfg={owner:'fixture',repo:'collection',branch:'main',path:'datos.json',token:'fixture-import-only',discogs:'fixture-discogs-only'};
+  const enc=await tab.evaluate(cfg=>cifrarCopiaCredenciales(cfg,'fixture strong password'),fixtureCfg);
+  const oldCfg=await tab.evaluate(()=>CFG);
+  await tab.evaluate(()=>pantallaCopiaCredenciales());
+  await tab.locator('#f15Pass').fill('fixture strong password');
+  await tab.locator('#f15CredFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(enc))});
+  await tab.locator('#f15ImportCred').click();
+  await tab.locator('#sToken').waitFor();
+  assert.equal(await tab.locator('#sToken').inputValue(),fixtureCfg.token);
+  assert.deepEqual(await tab.evaluate(()=>CFG),oldCfg);
+  assert.equal(await tab.evaluate(async()=>((await idbGet(K_CFG))||{}).token),'');
+  console.log('F15 history concurrent transactions, corruption filtered, native encrypted review UI without persistence OK');
   await context.close();
 }finally{await browser.close();server.close();}

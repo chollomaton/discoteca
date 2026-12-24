@@ -303,6 +303,22 @@ function exportarRecuperacion(){
     return descargarCopia(copia, 'discoteca-recuperacion');
   }).catch(function(){ toast('No se pudo leer la copia de recuperación', true); });
 }
+function abrirHistorialRecuperacion(){
+  return leerHistorialRecuperacion().then(function(lista){
+    var html = '<div class="note">Copias locales de operaciones anteriores. No se envían a ningún servidor.</div>';
+    if(!lista.length) html += '<p>No hay copias recuperables.</p>';
+    else html += lista.map(function(c,i){
+      return '<div class="fila"><div><div class="ft">' + esc(c.motivo || 'Copia anterior') + '</div>'
+        + '<div class="fs">' + esc(fdate(c.creado)) + ' · ' + c.discos.length + ' discos · '
+        + (c.hash ? 'Integridad verificada' : 'Formato anterior') + '</div></div>'
+        + '<button type="button" class="btn sm" data-f15-backup="' + i + '">Descargar</button></div>';
+    }).join('');
+    var s = sheet('Historial de recuperación', html);
+    s.querySelectorAll('[data-f15-backup]').forEach(function(b){
+      b.onclick = function(){ descargarCopia(lista[Number(b.dataset.f15Backup)], 'discoteca-recuperacion'); };
+    });
+  }).catch(function(){ toast('No se pudo leer el historial', true); });
+}
 function fusionarCopiaRecuperacion(doc, recuperarBorrados){
   var existentes = new Set(DB.discos.map(function(d){ return d.id; }));
   var recuperar = new Set();
