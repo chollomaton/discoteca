@@ -6,20 +6,24 @@ PR borrador #26, no fusionar.
 | Gate | Estado |
 |---|---|
 | W0 | PASS: checkpoint 2673314 y baseline 1885506, CI #578 verde |
-| W1 | EN CURSO: checkpoint de código aa17770, CI #580 verde. Atomicidad, credenciales y fallback validados en el alcance de pruebas descrito |
+| W1 | EN CURSO: checkpoint de código 28209e3524475c54de40d2f7df5d87bf50fa2955, CI #584 verde (56 pasos) |
 | W2–W8 | Pendientes de cerrar W1; no implementadas como F15 |
 
-F15.31: implementada y validada la transacción primaria + recuperación IndexedDB, captura inmutable y fallback reciente. Pendiente auditar todas las rutas de escritura y concurrencia de colección.
-F15.37: parcialmente reforzada la invalidación de conexión y credenciales obsoletas; no se ha resuelto aún edición simultánea de colección entre pestañas.
-F15.38: regresión del mecanismo PWA anterior superada con nuevo shell; no se acredita nuevo rollback PWA integral.
-F15.40: diagnósticos existentes conservados, nueva recuperación validada, sin nuevo panel integral.
-Restantes IDs 01–30, 32–36, 39 y 41–60 pendientes de desarrollo/auditoría F15; no marcar como completados aunque existan parcialmente en F14.
+| ID | Estado W1 |
+|---|---|
+| 31 | Transacción primaria + recuperación IndexedDB, captura inmutable y fallback reciente validados. Concurrencia ordinaria pendiente. |
+| 32 | Historial de operaciones (hasta 6 y 8 MiB), verificado en dos pestañas. |
+| 33 | Undo con CAS y bloqueo ante estado obsoleto; probado en Chromium. |
+| 34 | Copias versionadas, verificadas y exportables; último punto grande fuera del historial. |
+| 35 | Restauración individual de ID borrado sin reemplazar otros; probado. |
+| 36 | SHA-256 para snapshots de operaciones y shell; hash no es firma. |
+| 37 | Credenciales revisionadas, conflictos en operaciones protegidas CAS; quedan los guardados ordinarios y sincronización integral. |
+| 38 | Recarga y actualización PWA probadas; queda rollback específico de F15. |
+| 39 | Copia cifrada opcional de credenciales; descifrar solo rellena formulario, sin guardado automático. |
+| 40 | Recuperación local y diagnóstico existente; queda panel/refuerzo integral. |
 
-Siguiente gate W1: historial/versionado con hash y límites, undo y restauración por disco compatibles con cambios concurrentes, backup de credenciales cifrado opcional, diagnóstico de recuperación y pruebas de interrupción/concurrencia. Después W2.
+Vaciado total y reemplazo: tres rutas de vaciado confirmadas con checkpoint + CAS, rechazo sin confirmación y obsoleto, undo, empty_confirmed y límite de 400 tombstones verificados. No se ha operado sobre la colección real.
+
+Siguiente gate W1: CAS y cola para guardados ordinarios, preservar borradores al detectar conflicto sin PUT, diagnóstico y recuperación PWA. Después W2. Restantes IDs 01–30 y 41–60 pendientes de desarrollo/auditoría F15; no marcar como completados aunque existan parcialmente en F14.
 
 Producción sin modificar. No hay commit de producción F15. No se han usado credenciales reales ni escrito datos.json.
-- W1 tercer candidato: F15.32/34/36 historial de operaciones y hash local, F15.39 backup cifrado de credenciales con importación explícita. Pruebas estáticas PASS; navegador pendiente. Todavía no se cierra W1 ni se publica.
-- W1 e32a829: CI #582 íntegramente verde, historial acotado y cifrado validados en navegador. F15.32/34/36/39 funcionalidad concreta verificada; falta cobertura integral de todas las vías de recuperación.
-- Cuarto candidato: F15.33/35 undo e individual con CAS real, pendiente de CI. Pendiente W1: concurrencia general de colección, restauración integral/vaciado (incluidos caminos de borrado masivo), UI diagnóstico y rollback PWA integral. No avanzar a W2 hasta cierre W1.
-- W1 0c45793: CI #583 íntegramente verde; F15.33 y F15.35 protegidos en el alcance descrito.
-- Quinto candidato: reemplazo integral y tres rutas de vaciado confirmadas con checkpoint + CAS, estáticas PASS, navegador pendiente.
