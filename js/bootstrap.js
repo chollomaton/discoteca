@@ -15,6 +15,20 @@ document.addEventListener('error', function(e){
 function montarEventos(){
   var byId = function(id){ return document.getElementById(id); };
   restaurarBiblioteca();
+  window.addEventListener('storage', function(e){
+    if(e.key !== LS_CFG || !e.newValue) return;
+    try{
+      var cfg = JSON.parse(e.newValue);
+      if(!cfg || !cfg.clavesBorradas || revisionCfg(cfg) < revisionCfg(CFG)) return;
+      CFG = configSinClaves(cfg);
+      try{ sessionStorage.removeItem(SS_CFG_UPDATE); }catch(ignored){}
+      clearTimeout(saveTimer); saveTimer = null;
+      remotoValidado = ''; SHA = ''; readOnly = true; cargaColeccion = 'auth_required';
+      document.body.classList.add('ro');
+      marcar('err', 'Conexión eliminada en otra pestaña');
+      renderAll();
+    }catch(ignored){}
+  });
   aplicarTema();
   if(window.matchMedia){
     var mq = window.matchMedia('(prefers-color-scheme: dark)');

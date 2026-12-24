@@ -675,10 +675,19 @@ function fetchColeccion(url, opciones){
     return {ok:r.ok,status:r.status,json:function(){return r.json().finally(function(){clearTimeout(timer);});},text:function(){return r.text().finally(function(){clearTimeout(timer);});}};
   }, function(e){ clearTimeout(timer); throw e; });
 }
+// Marca local de orden, no se exporta ni se sincroniza a GitHub.
+var ultimoGuardadoLocal = 0;
+function marcaCache(doc){
+  return doc && Number.isSafeInteger(doc.cacheSavedAt) && doc.cacheSavedAt >= 0 ? doc.cacheSavedAt : 0;
+}
+function candidatosCache(idb, local){
+  return [idb, local].filter(Boolean).sort(function(a,b){ return marcaCache(b) - marcaCache(a); });
+}
 function guardarLocal(){
   if(!escrituraSegura(false)) return Promise.reject(new Error('Guardado bloqueado: colección no validada'));
   // Captura inmutable: el usuario puede editar mientras se abre IndexedDB.
-  var payload = JSON.parse(JSON.stringify({version:4, actualizado: DB.actualizado, discos: DB.discos, borrados: DB.borrados, sha: SHA, lastSync: lastSync}));
+  ultimoGuardadoLocal = Math.max(Date.now(), ultimoGuardadoLocal + 1);
+  var payload = JSON.parse(JSON.stringify({version:4, actualizado: DB.actualizado, discos: DB.discos, borrados: DB.borrados, sha: SHA, lastSync: lastSync, cacheSavedAt: ultimoGuardadoLocal}));
   var origen = origenColeccion;
   // Primary y lastKnownGood son una sola transacción: no hay commit parcial.
   return idbSetMany([['lastKnownGood', payload], [K_DATOS, payload]]).catch(function(){
@@ -716,6 +725,20 @@ function combinarCfg(base, extra){
   });
   return copia;
 }
+// Una revisión explícita distingue un estado guardado de una pestaña obsoleta.
+// Los datos de conexión heredados no tienen revisión y se tratan como 0.
+function revisionCfg(cfg){ return Math.max(0, Number(cfg && cfg.revisionCfg) || 0); }
+function combinarCfgPersistida(idb, local){
+  var ri = revisionCfg(idb), rl = revisionCfg(local);
+  if(ri > rl) local = null;
+  if(rl > ri) idb = null;
+  var copia = combinarCfg(idb, local);
+  copia.revisionCfg = Math.max(ri, rl);
+  if((idb && idb.clavesBorradas) || (local && local.clavesBorradas)){
+    copia = configSinClaves(copia); copia.clavesBorradas = true;
+  }
+  return copia;
+}
 function restaurarCfg(cfg){
   var local = null, temporal = null;
   try{ local = JSON.parse(localStorage.getItem(LS_CFG)); }catch(e){}
@@ -724,30 +747,49 @@ function restaurarCfg(cfg){
     sessionStorage.removeItem(SS_CFG_UPDATE);
     if(raw && new URL(location.href).searchParams.has('app-update')) temporal = JSON.parse(raw);
   }catch(e){}
-  if(local && local.clavesBorradas) cfg = configSinClaves(cfg);
-  var copia = combinarCfg(cfg, local);
+  var copia = combinarCfgPersistida(cfg, local);
   copia.recordarClaves = true;
-  return combinarCfg(copia, temporal);
+  // El respaldo de sesión no debe reactivar claves desconectadas.
+  if(!copia.clavesBorradas && temporal && revisionCfg(temporal) >= revisionCfg(copia)) copia = combinarCfg(copia, temporal);
+  return copia;
 }
 function prepararCfgActualizacion(){
   try{ sessionStorage.setItem(SS_CFG_UPDATE, JSON.stringify(CFG)); }catch(e){}
 }
-function guardarCfg(borrar){
+function guardarCfg(borrar, explicito){
   var actual = Object.assign({}, CFG);
-  return idbGet(K_CFG).catch(function(){ return null; }).then(function(anterior){
-    var local = null;
-    try{ local = JSON.parse(localStorage.getItem(LS_CFG)); }catch(e){}
-    var persistida = borrar ? configSinClaves(actual) : combinarCfg(combinarCfg(local && local.clavesBorradas ? configSinClaves(anterior) : anterior, local), actual);
-    persistida.clavesBorradas = borrar === true || !!(local && local.clavesBorradas && !CLAVES_CFG.some(function(k){ return actual[k]; }));
-    persistida.recordarClaves = true;
-    CFG = Object.assign({}, persistida);
-    var localOk = false;
-    try{ sessionStorage.removeItem(SS_CFG_UPDATE); }catch(e){}
-    try{ localStorage.setItem(LS_CFG, JSON.stringify(persistida)); localOk = true; }catch(e){}
-    return idbSet(K_CFG, persistida).catch(function(){
-      if(!localOk) throw new Error('No se pudo guardar la configuración en este dispositivo');
+  var escribir = function(){
+    return idbGet(K_CFG).catch(function(){ return null; }).then(function(anterior){
+      var local = null;
+      try{ local = JSON.parse(localStorage.getItem(LS_CFG)); }catch(e){}
+      var previo = combinarCfgPersistida(anterior, local);
+      var rev = revisionCfg(previo), obsoleta = revisionCfg(actual) < rev;
+      if(explicito && obsoleta && !borrar) throw new Error('Los ajustes cambiaron en otra pestaña; vuelve a abrir la configuración');
+      var persistida;
+      if(borrar){
+        persistida = configSinClaves(combinarCfg(previo, actual));
+        persistida.revisionCfg = rev + 1; persistida.clavesBorradas = true;
+      }else if(!explicito && (previo.clavesBorradas || obsoleta)){
+        persistida = previo;
+      }else{
+        persistida = combinarCfg(previo, actual);
+        persistida.revisionCfg = Math.max(rev, revisionCfg(actual)) + (explicito ? 1 : 0);
+        persistida.clavesBorradas = false;
+      }
+      persistida.recordarClaves = true;
+      CFG = Object.assign({}, persistida);
+      var localOk = false;
+      try{ sessionStorage.removeItem(SS_CFG_UPDATE); }catch(e){}
+      try{ localStorage.setItem(LS_CFG, JSON.stringify(persistida)); localOk = true; }catch(e){}
+      return idbSet(K_CFG, persistida).catch(function(){
+        if(!localOk) throw new Error('No se pudo guardar la configuración en este dispositivo');
+      });
     });
-  });
+  };
+  // Serializa el read-modify-write en pestañas cooperantes donde Web Locks existe.
+  if(typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request)
+    return navigator.locks.request('discoteca-config', escribir);
+  return escribir();
 }
 function validarConfig(cfg){
   if(!/^[a-zA-Z0-9-]+$/.test(cfg.owner) || !/^[a-zA-Z0-9_.-]+$/.test(cfg.repo))
@@ -1051,6 +1093,7 @@ function pull(silencioso){
 function pullReal(silencioso){
   remotoValidado = '';
   if(!configurado()){ cargaColeccion = 'auth_required'; marcar('err', 'Conecta GitHub para cargar tu colección'); return Promise.resolve(false); }
+  var destinoInicial = destinoConfig(CFG), tokenInicial = CFG.token;
   marcar('busy');
   return fetchColeccion(ghUrl() + '?ref=' + encodeURIComponent(CFG.branch) + '&t=' + Date.now(), {headers: ghHeaders(), cache:'no-store'})
     .then(function(r){
@@ -1064,11 +1107,13 @@ function pullReal(silencioso){
       if(!j || typeof j.sha !== 'string' || !j.sha) throw new Error('Respuesta inesperada');
       var texto = j.content ? b64dec(j.content) : null;
       var seguir = function(txt){
+        if(destinoConfig(CFG) !== destinoInicial || CFG.token !== tokenInicial) throw new Error('Conexión modificada');
         var remoto = validarColeccionSegura(JSON.parse(txt));
         SHA = j.sha;
         var res = fusionar(DB.discos, DB.borrados, remoto.discos || [], remoto.borrados || []);
         validarColeccionSegura({discos:res.discos, borrados:res.borrados});
         return (origenColeccion ? crearPuntoRecuperacion('Antes de sincronizar') : Promise.resolve()).then(function(){
+        if(destinoConfig(CFG) !== destinoInicial || CFG.token !== tokenInicial) throw new Error('Conexión modificada');
         DB.discos = res.discos.map(normDisc);
         DB.borrados = res.borrados;
         indexarFirmas();
@@ -1223,10 +1268,8 @@ function sincronizarAhora(){
 function boot(){
   Promise.all([idbGet(K_CFG).catch(function(){ return null; }), idbGet(K_DATOS).catch(function(){ return null; })])
     .then(function(res){
-      var cfg = restaurarCfg(res[0]), loc = res[1];
-      if(!loc){
-        try{ var raw = localStorage.getItem(LS_KEY); if(raw) loc = JSON.parse(raw); }catch(e){}
-      }
+      var cfg = restaurarCfg(res[0]), locIDB = res[1], locLS = null;
+      try{ var raw = localStorage.getItem(LS_KEY); if(raw) locLS = JSON.parse(raw); }catch(e){}
       if(cfg){
         CFG = Object.assign(CFG, cfg);
         /* Migración compatible: conservar el consentimiento de configuraciones antiguas. */
@@ -1237,13 +1280,21 @@ function boot(){
       readOnly = true;
       document.body.classList.toggle('ro', readOnly);
       return idbGet('lastKnownGood').catch(function(){ return null; }).then(function(lkg){
-        if(!lkg){ try{ lkg = JSON.parse(localStorage.getItem('discoteca.lastKnownGood')); }catch(e){} }
-        var valida = null;
-        try{ if(lkg){ validarCopia(lkg); maxDiscosValidos = lkg.discos.length; } }catch(e){ lkg = null; }
-        try{ if(loc) valida = aceptarColeccion(loc, 'cache'); }catch(e){ cargaColeccion = 'corrupt'; }
-        if(!valida && lkg){ try{ valida = aceptarColeccion(lkg, 'lastKnownGood'); }catch(e){} }
+        var lkgLS = null;
+        try{ lkgLS = JSON.parse(localStorage.getItem('discoteca.lastKnownGood')); }catch(e){}
+        var valida = null, loc = null, respaldo = null;
+        candidatosCache(lkg, lkgLS).some(function(copia){
+          try{ var doc = validarCopia(copia); maxDiscosValidos = doc.discos.length; respaldo = copia; return true; }catch(e){ return false; }
+        });
+        // Si un guardado IDB falló, un fallback local más nuevo no debe perderse al recargar.
+        candidatosCache(locIDB, locLS).some(function(copia){
+          try{ valida = aceptarColeccion(copia, 'cache'); loc = copia; return true; }
+          catch(e){ cargaColeccion = 'corrupt'; return false; }
+        });
+        if(!valida && respaldo){ try{ valida = aceptarColeccion(respaldo, 'lastKnownGood'); loc = respaldo; }catch(e){} }
         if(valida){
           DB.discos = valida.discos.map(normDisc); DB.borrados = valida.borrados;
+          ultimoGuardadoLocal = Math.max(marcaCache(loc), marcaCache(respaldo));
           DB.actualizado = valida.actualizado; SHA = loc && loc.sha || ''; lastSync = loc && loc.lastSync || '';
           indexarFirmas();
         }
@@ -1336,6 +1387,7 @@ function probarClave(fn, valor, elBoton, elResultado){
   });
 }
 function pantallaSync(){
+  var revisionApertura = revisionCfg(CFG);
   var body =
     '<div class="warnb info">' + I.cloud + '<span>Tu colección se guarda en un archivo <b>' + esc(CFG.path)
     + '</b> dentro de tu repositorio de GitHub. Cada dispositivo la baja al abrir y sube lo que cambies. '
@@ -1402,7 +1454,7 @@ function pantallaSync(){
       token: $('#sToken').value.trim(), discogs: $('#sDisc').value.trim(),
       anthropic: $('#sAntropic').value.trim(), lastfm: $('#sLastfm').value.trim(),
       ticketmaster: $('#sTM').value.trim(), audd: $('#sAudd').value.trim(),
-      recordarClaves: true, subirADiscogs: $('#sSubir') ? $('#sSubir').checked : false, auto: true
+      revisionCfg: revisionApertura, recordarClaves: true, subirADiscogs: $('#sSubir') ? $('#sSubir').checked : false, auto: true
     };
   };
   /* Diagnóstico por etapas: primero repositorio, luego rama y solo al final
@@ -1476,7 +1528,7 @@ function pantallaSync(){
       if(pullPromiseActual || pushPromiseActual) throw new Error('Espera a que termine la sincronización');
       var anterior = CFG;
       CFG = combinarCfg(CFG, cfg);
-      return guardarCfg().catch(function(e){ CFG = anterior; throw new Error('No se han podido guardar los ajustes'); });
+      return guardarCfg(false, true).catch(function(e){ CFG = anterior; throw new Error('No se han podido guardar los ajustes'); });
     }).then(function(){
       configuracionEnCurso = false;
       SHA = ''; ultimaRevisionSubida = -1; revisionDatos++;

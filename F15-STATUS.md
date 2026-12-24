@@ -6,3 +6,4 @@ datos.json: 306 registros, SHA-256 3d2a33b63068f8e7a39fea5c4a616fd441a6a2266b5e3
 - Hallazgos W0: escritura abortada después de lastKnownGood divergente; pestaña antigua puede resucitar secretos desconectados. Segundo hallazgo pendiente W1.
 - W2–W8: pendientes de gate W1. Las 60 mejoras se mantienen en el plan; ninguna se acredita integralmente terminada todavía.
 - Producción sin modificar. No hay commit de producción F15.
+- W1 checkpoint a382739611fc2eac47cdf8d6b3048a2bf2e2df19: atomicidad real PASS, CI total no verde por nombre antiguo de caché en prueba offline. Segundo candidato arregla este contrato y añade revisión de credenciales, bloqueo entre pestañas y fallback persistente; gate CI completo pendiente.

@@ -49,5 +49,28 @@ try{
   });
   assert.deepEqual(result,{rejected:true,afterAbort:['Old','Old'],afterCommit:['New','New'],captured:['Captured','Captured'],fallbackRejected:true,preserved:'Old'});
   console.log('F15 W1 atomic: abort, paired commit, immutable capture, failed fallback preserve lastKnownGood OK');
+  // A local fallback newer than an otherwise healthy but stale IDB is selected at boot.
+  await page.evaluate(async()=>{
+    DB.discos[0].titulo='Fallback durable';
+    const native=idbSetMany;idbSetMany=()=>Promise.reject(Error('injected quota'));
+    try{await guardarLocal();}finally{idbSetMany=native;}
+  });
+  await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required');
+  assert.equal(await page.evaluate(()=>DB.discos[0].titulo),'Fallback durable');
+  console.log('F15 W1 fallback newer than stale IDB survives reload');
+  // Two real tabs share the same origin and IndexedDB, but retain independent CFG.
+  await page.evaluate(async()=>{CFG={owner:'fixture',repo:'fixture',branch:'main',path:'datos.json',token:'fixture-A',discogs:'fixture-B'};await guardarCfg(false,true);});
+  const tab=await context.newPage();
+  await tab.goto('http://127.0.0.1:'+server.address().port+'/');
+  await tab.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion!=='loading'&&CFG.token==='fixture-A');
+  const stale=await tab.evaluate(()=>CFG);
+  await page.evaluate(()=>guardarCfg(true));
+  await tab.waitForFunction(()=>!CFG.token&&readOnly&&cargaColeccion==='auth_required');
+  await tab.evaluate(async cfg=>{CFG=cfg;await guardarCfg();},stale);
+  assert.equal(await tab.evaluate(async()=>((await idbGet(K_CFG))||{}).token),'');
+  assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem(LS_CFG)).token),'');
+  await tab.reload();await tab.waitForFunction(()=>cargaColeccion==='auth_required');
+  assert.equal(await tab.evaluate(()=>CFG.discogs),'');
+  console.log('F15 W1 real tabs: disconnect, stale save, reload cannot resurrect fixture token');
   await context.close();
 }finally{await browser.close();server.close();}
