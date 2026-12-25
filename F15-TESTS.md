@@ -70,3 +70,5 @@ Baseline 4f3a1948b144596522e7ee3d67e430a909726bf9.
 
 ### Revisión visual
 Todas las 40 validaciones estáticas del flujo local ejecutadas y aprobadas. Se actualiza la prueba de versión de caché a v66. W4 añade comprobaciones de vista por defecto, búsqueda, fichas, artistas, móvil y restauración clásica, con capturas reales en el runner Chromium. Pendiente ejecución remota: no hay binario Chromium instalado en el entorno local.
+
+Revisión visual humana de las capturas del run 621: NO-GO por composición. Run 624: 67/68 pasos, defecto de fixture de prueba `covers` no declarado; demás regresiones, credenciales y PWA superadas. Se conserva el umbral de carátulas visibles por encima del primer pliegue y se añade comprobación de anchura real de la ficha.

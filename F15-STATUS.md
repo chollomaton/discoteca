@@ -76,3 +76,5 @@ W8 C cerrado: fb5f40f72e7312b2edf0c282414cee79b20ea87f, CI #613 SUCCESS 68/68. F
 
 ## 25/12/2026 · revisión visual Private Edition
 Rama `codex/f15-visual-premium`, checkpoint `5dc61a17c425b4b728c20ec037b0bff35303398f`. El diseño anterior no satisfizo la revisión visual del usuario. Candidato: presentación editorial por defecto, retorno explícito a clásica, fichas con secciones edición/ejemplar, mosaico de artistas, buscador y ajustes móviles. Sin publicación hasta validar Chromium y revisar capturas. Datos: 306 registros, SHA-256 `cdaf2528ff9563d31690b3238ba590473187d4f5f7bce5a822d379575c7e7d46`.
+
+Revisión de capturas de la primera ejecución (68/68): detectada anchura de ficha insuficiente y biblioteca desplazada bajo el primer pliegue. Segunda iteración incorpora navegación lateral, ficha realmente amplia y cabecera más compacta; el único fallo CI fue una variable del fixture visual (no un fallo de la aplicación). Corregido fixture con cuatro imágenes de prueba diferenciadas; pendiente nueva ejecución integral.
