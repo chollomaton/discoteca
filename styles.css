@@ -1947,3 +1947,11 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
  .private-pager-arrow{flex-shrink:0}
  .private-shortcuts button{overflow-wrap:anywhere}
 }
+/* Tablet/desktop: el grupo de filtros largos no puede imponer un ancho mínimo
+   superior a la página (Firefox y ventanas divididas). Los botones se adaptan. */
+@media(min-width:761px){
+ :root[data-visual="premium"] .filtros{max-width:100%}
+ :root[data-visual="premium"] #segType{max-width:100%;min-width:0;height:auto;flex-wrap:wrap}
+ :root[data-visual="premium"] .nav-in>.rowb{min-width:0;max-width:100%}
+ :root[data-visual="premium"] .tabs{max-width:100%;flex-wrap:wrap}
+}

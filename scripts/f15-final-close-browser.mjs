@@ -24,7 +24,7 @@ try{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion==='auth_required'&&DB.discos.length===170);
  const before=await page.evaluate(()=>JSON.stringify(DB));
- const assertFit=async label=>{assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' document overflow');};
+ const assertFit=async label=>{const fit=await page.evaluate(()=>({w:innerWidth,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('body *')].map(e=>({tag:e.tagName,id:e.id,cls:typeof e.className==='string'?e.className:'',right:Math.round(e.getBoundingClientRect().right)})).filter(e=>e.right>innerWidth+2).slice(0,20)}));assert(fit.scroll<=fit.w+1,label+' document overflow '+JSON.stringify(fit));};
  fs.mkdirSync('visual-results',{recursive:true});
  for(const [w,h] of [[320,568],[390,844],[768,1024],[1024,768],[1100,450],[1440,900]]){
   await page.setViewportSize({width:w,height:h});await page.evaluate(()=>window.scrollTo(0,0));await assertFit(w+' library');
