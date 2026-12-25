@@ -1,7 +1,8 @@
-import {chromium} from 'playwright';
+import {chromium,webkit,firefox} from 'playwright';
 import {createServer} from 'node:http';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
 import {execFileSync} from 'node:child_process';import assert from 'node:assert/strict';
+const engine=process.env.F15_BROWSER||'chromium',browserType={chromium,webkit,firefox}[engine];assert(browserType,'supported browser engine');
 const root=process.cwd(),profile=fs.mkdtempSync(path.join(os.tmpdir(),'discoteca-f15-release-'));
 const baseline='4f3a1948b144596522e7ee3d67e430a909726bf9';
 const gitFile=f=>execFileSync('git',['show',baseline+':'+f],{maxBuffer:4*1024*1024});
@@ -27,7 +28,7 @@ const server=createServer((req,res)=>{try{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 let context,page;
 async function open(){
- context=await chromium.launchPersistentContext(profile,{headless:true,reducedMotion:'reduce'});
+ context=await browserType.launchPersistentContext(profile,{headless:true,reducedMotion:'reduce'});
  await context.route('https://**/*',r=>{
   const req=r.request(),u=new URL(req.url());
   if(req.method()==='PUT'){puts++;return r.fulfill({status:409,body:'{}'});}

@@ -1926,3 +1926,24 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
  .private-shortcuts .ic{width:18px;height:18px}
  :root[data-visual="premium"] .collection-actions{flex-wrap:nowrap}
 }
+
+/* F15 cierre: composiciones adaptativas sin huecos, controles compactos y scroll seguro. */
+:root[data-visual="premium"] .private-hero[data-covers="0"]{grid-template-columns:1fr}
+.private-hero[data-covers="0"] .private-covers{display:none}
+.private-hero[data-covers="1"] .private-covers{grid-template-columns:minmax(0,1fr)}
+.private-hero[data-covers="1"] .private-cover:only-child{grid-column:auto;justify-self:center}
+.private-hero[data-covers="2"] .private-covers{grid-template-columns:repeat(2,minmax(0,1fr));max-width:440px;margin-inline:auto;width:100%}
+.private-artist-art[data-covers="1"]{grid-template-columns:1fr}
+.private-artist-art[data-covers="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.private-artist-art[data-covers="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.private-artist-art[data-covers="0"]{background:radial-gradient(ellipse at 86% 20%,#826853,#253238 70%)}
+.private-pager{max-width:760px;margin-inline:auto!important}
+@media(min-width:1100px){
+ :root[data-visual="premium"] .nav-in{overflow-y:auto;overscroll-behavior:contain}
+ :root[data-visual="premium"] .nav .btn.icon{width:44px;height:44px}
+}
+@media(max-width:450px){
+ .private-pager button{padding-inline:6px;gap:4px}
+ .private-pager-arrow{flex-shrink:0}
+ .private-shortcuts button{overflow-wrap:anywhere}
+}
