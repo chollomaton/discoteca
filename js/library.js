@@ -143,7 +143,7 @@ function escanear(alLeer){
   var pie = '<button type="button" class="btn sm" id="btnFoto">' + I.img + 'Usar una foto</button>'
     + '<div class="rowb"><button type="button" class="btn" id="scanCancel">Cancelar</button><button type="button" class="btn pri" id="cbOk">Buscar</button></div>';
   var s = sheet('Escanear disco', body, pie);
-  var video = s.querySelector('#vid'), stream = null, parar = false, lector = null;
+  var video = s.querySelector('#vid'), stream = null, parar = false, pausaFoto=false, lector = null;
   var lienzo = document.createElement('canvas');
   var nota = function(txt, cls){ var n = s.querySelector('#snote'); if(n){ n.className = 'note ' + (cls || 'busy'); n.textContent = txt; } };
   var notaHtml = function(html, cls){ var n = s.querySelector('#snote'); if(n){ n.className = 'note ' + (cls || 'busy'); n.innerHTML = html; } };
@@ -177,7 +177,9 @@ function escanear(alLeer){
     inp.value = '';
     inp.onchange = function(ev){
       var f = ev.target.files[0];
-      if(!f) return;
+      if(!f || parar || !s.isConnected)return;
+      if(f.size>20*1024*1024){nota('La foto supera 20 MB. Usa una imagen más pequeña.', 'err');return;}
+      pausaFoto=true;try{if(lector)lector.reset();}catch(e){}if(stream)stream.getTracks().forEach(function(t){t.stop();});
       nota('Leyendo la foto…');
       cargarZX().then(function(){
         return fotoParaLeer(f, 1600);
@@ -189,28 +191,32 @@ function escanear(alLeer){
       }).then(function(r){
         encontrado(r.getText());
       }).catch(function(){
-        if(hayAnthropic()){
-          notaHtml('No se distingue el código en esa foto. '
-            + '<a href="#" id="identPortada" style="color:var(--blue)">Identificar por la portada</a> '
-            + '(consulta de pago, unos céntimos), o prueba más cerca y con buena luz.', 'err');
-          var enlace = s.querySelector('#identPortada');
-          if(enlace) enlace.onclick = function(e){
-            e.preventDefault();
-            nota('Mirando la portada…');
-            identificarPortada(f).then(function(obj){
-              toast('Portada identificada: ' + [obj.artista, obj.titulo].filter(Boolean).join(' — '));
-              cerrar(); s.remove();
-              /* se abre el alta normal con el nombre ya escrito: el usuario revisa
-                 y pulsa «Completar» él mismo, nunca se crea nada solo */
-              openForm(null, (typeof alLeer === 'function') ? 'deseos' : 'coleccion',
-                {titulo: obj.titulo, artista: obj.artista});
-            }).catch(function(e2){
-              nota('No se ha podido identificar la portada: ' + e2.message + '. Prueba con más luz.', 'err');
-            });
-          };
-        }else{
-          nota('No se distingue el código en esa foto. Prueba más cerca, con buena luz y el código recto.', 'err');
-        }
+        if(parar||!s.isConnected)return;
+        var tienda=typeof alLeer==='function';
+        notaHtml('No se distingue el código. Prueba otra foto o escribe el código manualmente. '
+          +(!tienda?'<button type="button" id="fotoManual" class="btn xs">Buscar por título y artista</button>':'')
+          +(hayAnthropic()&&!tienda?'<button type="button" id="identPortada" class="btn xs">Identificar portada (consulta externa de pago)</button>':''),'err');
+        var manual=s.querySelector('#fotoManual');
+        if(manual)manual.onclick = function(){cerrar();s.remove();openForm(null,'coleccion');};
+        var enlace=s.querySelector('#identPortada');
+        if(enlace)enlace.onclick = function(){
+          if(!confirm('Enviar esta foto a Anthropic con tu clave configurada. Puede generar un cargo por uso. Solo sugerirá título y artista; no identifica el Release. ¿Continuar?'))return;
+          enlace.disabled=true;
+          // Stop the live camera while the one explicitly authorized photo is processed.
+          try{if(lector)lector.reset();}catch(e){}
+          if(stream)stream.getTracks().forEach(function(t){t.stop();});
+          nota('Consultando portada…');
+          identificarPortada(f).then(function(obj){
+            if(parar||!s.isConnected)return;
+            cerrar();s.remove();
+            openForm(null,'coleccion',{titulo:obj.titulo,artista:obj.artista});
+            toast('Sugerencia de portada; confirma el Release de Discogs');
+          }).catch(function(){
+            if(parar||!s.isConnected)return;
+            notaHtml('No se pudo identificar la portada. <button type="button" id="fotoManual2" class="btn xs">Buscar por título y artista</button>','err');
+            s.querySelector('#fotoManual2').onclick = function(){cerrar();s.remove();openForm(null,'coleccion');};
+          });
+        };
       });
     };
     inp.click();
@@ -270,7 +276,7 @@ function escanear(alLeer){
   if(!detNativo){nota('Este navegador no dispone de lector de cámara. Escribe el código o usa una foto.', '');return function(){cerrar();s.remove();};}
   var inicio = Date.now(), avisado = false;
   var bucle = function(){
-    if(parar) return;
+    if(parar||pausaFoto) return;
     if(!avisado && Date.now() - inicio > 14000){
       avisado = true;
       nota('¿Sigue sin leerlo? Prueba «Usar una foto» o escribe el código a mano.', 'err');
@@ -287,7 +293,7 @@ function escanear(alLeer){
         return r ? r.getText() : null;
       }catch(e){ return null; }
     }).then(function(codigo){
-      if(parar) return;
+      if(parar||pausaFoto)return;
       if(codigo && registrar(codigo)) return;
       setTimeout(bucle, 180);
     });
@@ -295,7 +301,7 @@ function escanear(alLeer){
 
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){nota('La cámara no está disponible. Escribe el código.', 'err');return function(){cerrar();s.remove();};}
   navigator.mediaDevices.getUserMedia(restricciones).then(function(st){
-    if(parar || !s.isConnected){st.getTracks().forEach(function(track){track.stop();});return;}
+    if(parar || pausaFoto || !s.isConnected){st.getTracks().forEach(function(track){track.stop();});return;}
     stream = st; video.srcObject = st;
     /* enfoque continuo si el dispositivo lo permite; si no, no pasa nada */
     try{
@@ -309,13 +315,13 @@ function escanear(alLeer){
        (que en Safari/iPhone no existe) o cuando el nativo no encuentra nada */
     return cargarZX().catch(function(){ return null; });
   }).then(function(){
-    if(parar || !s.isConnected)return;
+    if(parar || pausaFoto || !s.isConnected)return;
     if(window.ZXing) lector = lectorZXRapido();
     nota('Encuadra el código dentro del recuadro');
     video.play().then(function(){ setTimeout(bucle, 400); }).catch(function(){ setTimeout(bucle, 800); });
   }).catch(function(){
     if(stream)stream.getTracks().forEach(function(track){track.stop();});
-    nota('No se pudo abrir la cámara. Escribe el código o usa una foto.', 'err');
+    if(!pausaFoto&&!parar)nota('No se pudo abrir la cámara. Escribe el código o usa una foto.', 'err');
   });
   return function(){cerrar();s.remove();};
 }
@@ -385,13 +391,23 @@ function altaPorCodigo(codigo){
    ============================================================ */
 window.PH_V = I.disc; window.PH_C = I.cd;
 
-function renderAll(){ paintNav(); paintCol(); paintWish(); paintStats(); paintDb(); montarAyudas(document); }
+// Pintar solo la vista visible; las demás se calculan al entrar.
+function pintarVistaActiva(){
+  if(view === 'wish') paintWish();
+  else if(view === 'stats') paintStats();
+  else if(view === 'db') paintDb();
+  else paintCol();
+  montarAyudas(document.getElementById('v-' + view) || document);
+}
+function renderAll(){ paintNav(); pintarVistaActiva(); montarAyudas(document); }
 function paintNav(){
   var n = coleccion().length, w = deseos().length;
-  document.getElementById('navCount').textContent = n + (n === 1 ? ' disco' : ' discos') + (w ? ' · ' + w + ' en deseos' : '');
+  document.getElementById('navCount').textContent = !DB.discos.length&&cargaColeccion!=='empty_confirmed'?'Colección no disponible': n + (n === 1 ? ' disco' : ' discos') + (w ? ' · ' + w + ' en deseos' : '');
   pintarSync();
 }
 function setView(v){
+  var anterior = view;
+  if(v!=='col'&&selMulti)modoSeleccion(false);
   view = v;
   document.querySelectorAll('#tabs button, #tabbar button[data-v]').forEach(function(b){
     b.className = b.dataset.v === v ? 'on' : '';
@@ -400,10 +416,11 @@ function setView(v){
   });
   ['col','wish','stats','db'].forEach(function(x){ document.getElementById('v-' + x).className = 'view' + (x === v ? ' on' : ''); });
   document.getElementById('azbar').style.display = (v === 'col') ? '' : 'none';
+  if(anterior !== v){pintarVistaActiva();animarVistaF15(document.getElementById('v-'+v));}
   window.scrollTo({top:0, behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 function colorDe(d){
-  if(d.color){ var seg = colorSeguro(d.color); if(seg) return 'rgb(' + seg + ')'; }
+  var seg=colorAmbienteLocal(d);if(seg)return 'rgb('+seg+')';
   var s = (d.artista || d.titulo || '?'), h = 0;
   for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
   return 'hsl(' + h + ',42%,42%)';
@@ -427,7 +444,7 @@ function coverHtml(d, cls){
      la página; el ancho y alto como atributos, no solo en el CSS, reservan
      el hueco cuadrado desde el primer instante, incluso antes de que la
      imagen empiece a decodificarse */
-  return '<img src="' + esc(d.portada) + '" width="300" height="300" alt="" class="' + (cls || '')
+  return '<img src="' + esc(d.portada) + '"' + atributosArtePrecargado(d.portada) + ' width="300" height="300" alt="" class="' + (cls || '')
     + '" data-img-retry="' + cual + '">';
 }
 
@@ -461,9 +478,23 @@ function paintBanner(){
   document.getElementById('bulkBtn').onclick = function(){ bulkRun(); };
 }
 
-function filtrados(base){
-  var q = (document.getElementById('q').value || '').trim().toLowerCase();
-  var dups = dupSet();
+// La clave es el objeto y el contenido exacto de los campos buscables.
+ // Detecta también mutaciones in situ (pistas, etiquetas, notas) sin depender de persist().
+var indiceBusquedaBiblioteca = new WeakMap();
+function textoBusquedaBiblioteca(d){
+  var crudo = [d.titulo,d.artista,d.sello,d.genero,d.numeroCatalogo,d.pais,d.notas,d.etiquetas.join(' ')].join(' ')
+    + ' ' + d.tracklist.map(function(t){return t.titulo;}).join(' ');
+  var previo=indiceBusquedaBiblioteca.get(d);
+  if(previo && previo.crudo===crudo)return previo.normalizado;
+  var normalizado=plain(crudo);
+  indiceBusquedaBiblioteca.set(d,{crudo:crudo,normalizado:normalizado});
+  return normalizado;
+}
+function filtrados(base,dups){return medirLocal('busqueda',function(){return filtrarBiblioteca(base,dups);});}
+function filtrarBiblioteca(base, dups){
+  var q = (document.getElementById('q').value || '').trim().toLowerCase(), termino=plain(q);
+  if(fType==='dup' && !dups)dups=dupSet();
+  var anioActual=fType==='esc' ? String(new Date().getFullYear()) : '';
   return base.filter(function(d){
     if(fType === 'Vinilo' && d.formato !== 'Vinilo') return false;
     if(fType === 'CD' && d.formato !== 'CD') return false;
@@ -474,20 +505,17 @@ function filtrados(base){
     if(fType === 'inc' && !Edition.status(d).incomplete) return false;
     if(fType === 'noesc' && totalEscuchas(d) > 0) return false;
     if(fType === 'esc'){
-      var a = String(new Date().getFullYear());
-      if(!(d.escuchasFechas || []).some(function(f){ return String(f).slice(0, 4) === a; })) return false;
+      if(!(d.escuchasFechas || []).some(function(f){ return String(f).slice(0, 4) === anioActual; })) return false;
     }
     if(fType === 'fav' && (d.valoracion || 0) < 4) return false;
     if(fGen && d.genero !== fGen) return false;
-    if(fArt && d.artista !== fArt) return false;
+    if(fArt && plain(d.artista)!==plain(fArt))return false;
     if(fTag && d.etiquetas.indexOf(fTag) < 0) return false;
     if(fDec && (String(d['año']).slice(0, 3) + '0s') !== fDec) return false;
     if(fPais && d.pais !== fPais) return false;
     if(fSello && d.sello !== fSello) return false;
     if(q){
-      var hay = plain([d.titulo, d.artista, d.sello, d.genero, d.numeroCatalogo, d.pais, d.notas, d.etiquetas.join(' ')].join(' ')
-        + ' ' + d.tracklist.map(function(t){ return t.titulo; }).join(' '));
-      if(hay.indexOf(plain(q)) < 0) return false;
+      if(textoBusquedaBiblioteca(d).indexOf(termino) < 0) return false;
     }
     return true;
   });
@@ -495,17 +523,23 @@ function filtrados(base){
 function claveOrden(s){
   return String(s || '').replace(/^(el|la|los|las|the|a|an|le|les)\s+/i, '').trim();
 }
-function ordenar(list){
-  var l = list.slice();
+var colacionBiblioteca = new Intl.Collator('es');
+function ordenar(list){return medirLocal('orden',function(){return ordenarBiblioteca(list);});}
+function ordenarBiblioteca(list){
+  var l = list.slice(), cmp=colacionBiblioteca.compare;
   if(sortBy === 'random') return rngShuffle(l, randomSeed);
-  l.sort(function(a, b){
-    if(sortBy === 'artist') return claveOrden(a.artista).localeCompare(claveOrden(b.artista), 'es')
-      || String(a['año'] || '').localeCompare(String(b['año'] || ''))
-      || (a.titulo || '').localeCompare(b.titulo || '', 'es');
-    if(sortBy === 'title') return claveOrden(a.titulo).localeCompare(claveOrden(b.titulo), 'es');
+  // Decorar una vez, en lugar de quitar artículos en O(n log n) comparaciones.
+  if(sortBy === 'artist' || sortBy === 'title'){
+    var porArtista=sortBy==='artist';
+    return l.map(function(d){return {d:d,k:claveOrden(porArtista?d.artista:d.titulo)};}).sort(function(a,b){
+      return cmp(a.k,b.k) || (porArtista ?
+        String(a.d['año'] || '').localeCompare(String(b.d['año'] || '')) || cmp(a.d.titulo || '',b.d.titulo || '') : 0);
+    }).map(function(x){return x.d;});
+  }
+  l.sort(function(a,b){
     if(sortBy === 'year-desc') return (parseInt(b['año']) || 0) - (parseInt(a['año']) || 0);
     if(sortBy === 'year-asc') return (parseInt(a['año']) || 9999) - (parseInt(b['año']) || 9999);
-    if(sortBy === 'plays') return totalEscuchas(b) - totalEscuchas(a) || (a.artista || '').localeCompare(b.artista || '', 'es');
+    if(sortBy === 'plays') return totalEscuchas(b) - totalEscuchas(a) || cmp(a.artista || '',b.artista || '');
     if(sortBy === 'last') return String(b.ultimaEscucha || '').localeCompare(String(a.ultimaEscucha || ''));
     if(sortBy === 'rating') return (b.valoracion || 0) - (a.valoracion || 0) || totalEscuchas(b) - totalEscuchas(a);
     return String(b.fechaAlta || '').localeCompare(String(a.fechaAlta || ''));
@@ -609,8 +643,8 @@ function estantes(items){
 }
 /* Blanco o negro según lo claro que sea el lomo */
 function textoSobre(d){
-  if(!d.color) return '#fff';
-  var p = String(d.color).split(',').map(Number);
+  var c=colorAmbienteLocal(d);if(!c)return '#fff';
+  var p=c.split(',').map(Number);
   var lum = (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 255;
   return lum > 0.62 ? 'rgba(20,20,22,.92)' : '#fff';
 }
@@ -619,7 +653,7 @@ function textoSobre(d){
 var calculandoColor = false;
 function coloresParaEstanteria(items){
   if(calculandoColor) return;
-  var faltan = items.filter(function(d){ return d.portada && !d.color; }).slice(0, 60);
+  var faltan=items.slice(0,24).filter(function(d){return d.portada&&!colorAmbienteLocal(d)&&!coloresAmbiente.has(d.portada)&&urlArtePublico(d.portada);});
   if(!faltan.length) return;
   calculandoColor = true;
   var i = 0, hechos = 0;
@@ -630,9 +664,8 @@ function coloresParaEstanteria(items){
       return;
     }
     var d = faltan[i++];
-    colorDominante(d.portada).then(function(c){
-      d.color = c; hechos++;
-      persist(true);
+    aseguraColor(d).then(function(c){
+      if(c)hechos++;
     }).catch(function(){}).then(function(){ setTimeout(siguiente, 30); });
   };
   for(var k = 0; k < 4; k++) setTimeout(siguiente, k * 60);
@@ -714,8 +747,8 @@ function montarPeek(root){
     };
     el.onmouseleave = ocultar;
   });
-  root.addEventListener('scroll', ocultar, {passive:true});
-  window.addEventListener('scroll', ocultar, {passive:true});
+  if(!root.dataset.peekScroll){root.dataset.peekScroll='1';root.addEventListener('scroll',ocultar,{passive:true});}
+  if(!montarPeek.ventana){montarPeek.ventana=true;window.addEventListener('scroll',ocultar,{passive:true});}
 }
 function bloque(items, dups){
   if(modo === 'list') return listHtml(items, dups);
@@ -783,8 +816,8 @@ function pintarAppleHome(){
 }
 
 var paginaBiblioteca = 0, firmaPaginaBiblioteca = '';
-function ordenVisualBiblioteca(){
-  var list = ordenar(filtrados(coleccion()));
+function ordenVisualBiblioteca(base,dups){
+  var list = ordenar(filtrados(base || coleccion(),dups));
   if(grupo === 'none') return list;
   var mapa = new Map();
   list.forEach(function(d){ var k = claveGrupo(d); if(!mapa.has(k)) mapa.set(k, []); mapa.get(k).push(d); });
@@ -806,7 +839,7 @@ function buscarBiblioteca(){
 function guardarBiblioteca(){
   var estado = filtrosActuales(); delete estado.q;
   estado.semilla = randomSeed;
-  try{ localStorage.setItem('discoteca.biblioteca.v1', JSON.stringify(estado)); }catch(e){}
+  try{ var texto=JSON.stringify(estado); if(localStorage.getItem('discoteca.biblioteca.v1')!==texto)localStorage.setItem('discoteca.biblioteca.v1',texto); }catch(e){}
 }
 function restaurarBiblioteca(){
   try{
@@ -828,20 +861,20 @@ function restaurarBiblioteca(){
     document.querySelectorAll('#segMode button').forEach(function(b){ b.classList.toggle('on', b.dataset.m === modo); b.setAttribute('aria-pressed', String(b.dataset.m === modo)); });
   }catch(e){}
 }
-function paintCol(){
+function paintCol(){return medirLocal('biblioteca',pintarBiblioteca);}
+function pintarBiblioteca(){
   if(renderBibliotecaPendiente !== null){ cancelAnimationFrame(renderBibliotecaPendiente); renderBibliotecaPendiente = null; }
   guardarBiblioteca();
   document.querySelectorAll('#segType button').forEach(function(b){ b.classList.toggle('on', b.dataset.f === fType); b.setAttribute('aria-pressed', String(b.dataset.f === fType)); });
   document.querySelectorAll('#segMode button').forEach(function(b){ b.classList.toggle('on', b.dataset.m === modo); b.setAttribute('aria-pressed', String(b.dataset.m === modo)); });
   if(!document.getElementById('board')) return;
-  var dups = dupSet();
   var base = coleccion();
   pintarAppleHome();
+  if(pintarCargaF15(base))return;
+  var dups = Edition.duplicates(base);
 
   var gsel = document.getElementById('fGenre');
-  var gs = [];
-  base.forEach(function(d){ if(d.genero && gs.indexOf(d.genero) < 0) gs.push(d.genero); });
-  gs.sort();
+  var gs = Array.from(new Set(base.map(function(d){return d.genero;}).filter(Boolean))).sort();
   gsel.innerHTML = '<option value="">Todos los géneros</option>'
     + gs.map(function(g){ return '<option value="' + esc(g) + '"' + (g === fGen ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('');
 
@@ -863,7 +896,7 @@ function paintCol(){
     };
   });
 
-  var list = ordenVisualBiblioteca();
+  var list = ordenVisualBiblioteca(base,dups);
   var firmaPagina = JSON.stringify(filtrosActuales());
   if(firmaPagina !== firmaPaginaBiblioteca){ paginaBiblioteca = 0; firmaPaginaBiblioteca = firmaPagina; }
   var listaCompletaBiblioteca = list;
@@ -871,22 +904,10 @@ function paintCol(){
   paginaBiblioteca = Math.min(paginaBiblioteca, Math.max(0, Math.ceil(totalResultados / 120) - 1));
   if(totalResultados > 160) list = list.slice(paginaBiblioteca * 120, paginaBiblioteca * 120 + 120);
 
-  var nv = base.filter(function(d){ return d.formato === 'Vinilo'; }).length;
-  var nc = base.filter(function(d){ return d.formato === 'CD'; }).length;
   var anio = String(new Date().getFullYear());
-  var esteAnio = base.filter(function(d){
-    return (d.escuchasFechas || []).some(function(f){ return String(f).slice(0, 4) === anio; });
-  }).length;
-  var segs = 0;
-  base.forEach(function(d){
-    d.tracklist.forEach(function(t){
-      var m = String(t.duracion || '').match(/^(\d+):(\d{2})$/);
-      if(m) segs += (+m[1]) * 60 + (+m[2]);
-    });
-  });
-  var horas = segs / 3600;
-
-  pintarResumenColeccion();
+  var resumen=calcularResumenBiblioteca(base,anio);
+  var nv=resumen.nv, nc=resumen.nc, horas=resumen.horas, esteAnio=resumen.esteAnio;
+  pintarResumenColeccion(resumen);
   document.getElementById('kpis').innerHTML =
       kpi(I.layers, 'Discos', base.length, 'var(--blue)')
     + kpi(I.vinBadge, 'Vinilos', nv, 'var(--purple)')
@@ -930,7 +951,7 @@ function paintCol(){
     pintarAZ(sortBy === 'artist' || sortBy === 'title' ? listaCompletaBiblioteca.map(function(d){ return (sortBy === 'artist' ? d.artista : d.titulo); }) : []);
   }else{
     pararCargaIncremental();
-    var orden = [], mapa = {};
+    var orden = [], mapa = Object.create(null);
     list.forEach(function(d){
       var k = claveGrupo(d);
       if(!mapa[k]){ mapa[k] = []; orden.push(k); }
@@ -1080,13 +1101,14 @@ function configurarCargaIncremental(board, listaCompleta, dups){
 
 
 function enlazarTiles(root, dups){
+  var fichas=new Map(DB.discos.map(function(d){return [d.id,d];}));
   root.querySelectorAll('.tile,.lrow,.spine').forEach(function(t){
     t.onclick = function(e){
       if(e.target.closest('[data-ai]') || e.target.closest('[data-oir]') || e.target.closest('[data-comprado]')) return;
       if(selMulti){ alternarSeleccion(t.dataset.id); return; }
       openDetail(t.dataset.id, t.querySelector('.art') || t.querySelector('.mini'));
     };
-    if(selMulti && seleccion[t.dataset.id]) t.classList.add('sel');
+    enlazarFichaF15(t,fichas.get(t.dataset.id));
   });
   root.querySelectorAll('[data-oir]').forEach(function(b){
     b.onclick = function(e){
@@ -1119,27 +1141,31 @@ function enlazarTiles(root, dups){
 /* Actualiza solo los contadores, sin repintar toda la rejilla */
 /* Único sitio que pinta la tira de resumen de la colección, para que
    nunca vuelva a haber dos versiones que se contradigan entre sí. */
-function pintarResumenColeccion(){
-  var res = document.getElementById('resumen');
-  if(!res) return;
-  var base = coleccion();
-  if(!DB.discos.length && cargaColeccion !== 'empty_confirmed'){ res.textContent = cargaColeccion === 'loading' ? 'Cargando colección…' : 'Colección no disponible'; return; }
-  var nv = base.filter(function(d){ return d.formato === 'Vinilo'; }).length;
-  var nc = base.length - nv;
-  var segs = 0;
+function calcularResumenBiblioteca(base, anio){
+  var nv=0,nc=0,segs=0,esteAnio=0;
   base.forEach(function(d){
+    if(d.formato==='Vinilo')nv++;
+    if(d.formato==='CD')nc++;
+    if(anio && (d.escuchasFechas || []).some(function(f){return String(f).slice(0,4)===anio;}))esteAnio++;
     d.tracklist.forEach(function(t){
-      var m = String(t.duracion || '').match(/^(\d+):(\d{2})$/);
-      if(m) segs += (+m[1]) * 60 + (+m[2]);
+      var m=String(t.duracion || '').match(/^(\d+):(\d{2})$/);
+      if(m)segs+=(+m[1])*60+(+m[2]);
     });
   });
-  var horas = segs / 3600;
+  return {total:base.length,nv:nv,nc:nc,horas:segs/3600,esteAnio:esteAnio};
+}
+function pintarResumenColeccion(resumen){
+  var res = document.getElementById('resumen');
+  if(!res) return;
+  if(!DB.discos.length && cargaColeccion !== 'empty_confirmed'){ res.textContent = cargaColeccion === 'loading' ? 'Cargando colección…' : 'Colección no disponible'; return; }
+  resumen=resumen || calcularResumenBiblioteca(coleccion());
+  var nv=resumen.nv, nc=resumen.total-nv, horas=resumen.horas;
   var cel = function(icono, valor, etiqueta, clase){
     return '<div class="rcol"><span class="ri">' + icono + '</span>'
       + '<span class="v ' + (clase || '') + '">' + valor + '</span>'
       + '<span class="k">' + etiqueta + '</span></div>';
   };
-  res.innerHTML = cel(I.layers, base.length, 'discos')
+  res.innerHTML = cel(I.layers, resumen.total, 'discos')
     + cel(I.vinBadge, nv, 'vinilos', 'rvin')
     + cel(I.cdBadge, nc, 'CDs', 'rcd')
     + cel(I.reloj2, (horas >= 10 ? Math.round(horas) : horas.toFixed(1)), 'de música');
@@ -1177,15 +1203,13 @@ function paintWish(){
   var box = document.getElementById('wishBody');
   if(!box) return;
   var ds = deseos();
-  var valor = ds.reduce(function(a, d){
-    return a + ((d.tecnica && d.tecnica.valor) || 0);
-  }, 0);
+  var estimadas=preciosF15(ds).grupos;
   var head = '<div class="wishhd">'
     + '<div class="wlamp">' + I.lampara + '</div>'
     + '<div class="wtxt"><div class="wt">Lista de deseos</div>'
     + '<div class="ws">' + (ds.length
         ? ds.length + (ds.length === 1 ? ' disco que quieres conseguir' : ' discos que quieres conseguir')
-          + (valor ? ' · desde ' + valor.toFixed(0) + ' €' : '')
+          + (estimadas.length ? ' · '+estimadas.map(function(g){return g.valor.toFixed(0)+' '+g.moneda+' ('+g.filas.length+')';}).join(' · ') : '')
         : 'Aquí van los discos que buscas') + '</div></div>'
     + (readOnly ? '' : '<button type="button" class="btn pri" id="addWish">' + I.plus + 'Añadir</button>') + '</div>';
   if(!ds.length){
@@ -1212,7 +1236,7 @@ function paintWish(){
 /* Interpreta lo que escribes: 1987, Geffen, vinilo, España, 5 estrellas… */
 function buscarInteligente(q){
   var ds = coleccion();
-  var termino = plain(q);
+  var termino = plain(q);if(!termino)return [];
   var out = [], vistos = {};
   var mete = function(d, por){
     if(vistos[d.id]) return;
@@ -1250,12 +1274,12 @@ function buscarInteligente(q){
   return out;
 }
 function abrirPaleta(){
-  if(document.querySelector('.pal')) return;
+  if(document.querySelector('.pal,.tienda')) return;
   var origen = document.activeElement;
   var p = document.createElement('div');
   p.className = 'pal';
   var tactil = window.matchMedia && window.matchMedia('(hover: none)').matches;
-  p.innerHTML = '<div class="palbox"><div class="palin">' + I.search
+  p.innerHTML = '<div class="palbox" role="dialog" aria-modal="true" aria-label="Buscar en Discoteca"><div class="palin">' + I.search
     + '<input id="pq" role="combobox" aria-label="Buscar en la colección" aria-autocomplete="list" aria-expanded="true" aria-controls="pres" placeholder="Disco, artista, canción, 1987, Geffen…" autocomplete="off">'
     + '<button type="button" class="palx" id="palCerrar" aria-label="Cerrar">' + I.x + '</button></div>'
     + '<div class="palres" id="pres" role="listbox" aria-label="Resultados y acciones"></div>'
@@ -1274,9 +1298,14 @@ function abrirPaleta(){
     {t:'Completar fichas', s:'Rellena lo que esté incompleto', k:'Acción', i:I.spark, run:function(){ setView('col'); bulkRun(); }},
     {t:'Revisar y actualizar todo', s:'Repasa la colección entera', k:'Acción', i:I.refresh, run:pantallaRevision},
     {t:'Sorpréndeme', s:'Un disco al azar', k:'Acción', i:I.aleatorio, run:function(){ discoAlAzar(); }},
+    {t:'Seleccionar varios discos',s:'Acciones con confirmación y copia',k:'Acción',i:I.check,run:function(){setView('col');modoSeleccion(true);}},
+    {t:'Modo concentración',s:'Ocultar o mostrar resúmenes',k:'Acción',i:I.eye,run:alternarConcentracionF15},
     {t:'Estadísticas', s:'Gráficos de la colección', k:'Ir a', i:I.aguja, run:function(){ setView('stats'); }},
     {t:'Radar de la colección', s:'Lo que merece tu atención', k:'Acción', i:I.warn, run:radarColeccion},
     {t:'Qué escucho ahora', s:'Sesión por tiempo disponible', k:'Acción', i:I.playF, run:sesionEscucha},
+    {t:'Escucha Hi-Fi', s:'Portada y pistas del disco físico', k:'Acción', i:I.disc, run:seleccionarHifiF15},
+    {t:'Mapa musical', s:'Países de la colección', k:'Acción', i:I.globe, run:mapaMusicalF15},
+    {t:'Revista musical', s:'Colección local', k:'Acción', i:I.disc, run:revistaMusicalF15},
     {t:'El ADN de tu colección', s:'Perfil sacado de tus propios datos', k:'Acción', i:I.vinResumen, run:adnMusical},
     {t:'Tendencia de escucha', s:'Cómo ha cambiado mes a mes', k:'Acción', i:I.aguja, run:tendenciaEscucha},
     {t:'Ajustes', s:'Sincronía, copias, herramientas', k:'Ir a', i:I.db, run:function(){ setView('db'); }},
@@ -1287,41 +1316,9 @@ function abrirPaleta(){
     var q = inp.value.trim().toLowerCase();
     items = [];
     if(q){
-      var vistos = 0;
-      DB.discos.forEach(function(d){
-        if(vistos >= 8) return;
-        var enFicha = plain(d.titulo + ' ' + d.artista + ' ' + d.sello).indexOf(plain(q)) >= 0;
-        var cancion = enFicha ? null : d.tracklist.filter(function(t){ return plain(t.titulo).indexOf(plain(q)) >= 0; })[0];
-        if(enFicha || cancion){
-          items.push({
-            t: d.titulo,
-            s: d.artista + ' · ' + (d['año'] || '') + (cancion ? ' · ♪ ' + cancion.titulo : '')
-               + (d.lista === 'deseos' ? ' · deseos' : '') + (escuchadoHoy(d) ? ' · escuchado hoy' : ''),
-            img: d.portada, d: d, k: cancion ? 'Canción' : d.formato
-          });
-          if(!readOnly) items.push({
-            t: 'Marcar escucha: ' + d.titulo, s: 'Registra que lo has puesto hoy', k: '▶',
-            run: (function(x){ return function(){ marcarEscucha(x.id); renderAll(); }; })(d)
-          });
-          vistos++;
-        }
-      });
-      var arts = [];
-      DB.discos.forEach(function(d){ if(d.artista && arts.indexOf(d.artista) < 0 && plain(d.artista).indexOf(plain(q)) >= 0) arts.push(d.artista); });
-      arts.slice(0, 3).forEach(function(a){
-        items.push({t:a, s:'Ver todos sus discos', k:'Artista', run:function(){ fArt = a; grupo = 'none'; document.getElementById('selGroup').value = 'none'; setView('col'); paintCol(); }});
-      });
-      /* además de discos y canciones, entiende años, sellos, países y formatos */
-      if(items.length < 14){
-        buscarInteligente(inp.value.trim()).slice(0, 14 - items.length).forEach(function(x){
-          if(items.some(function(it){ return it.id === x.d.id; })) return;
-          items.push({id:x.d.id, t:x.d.titulo, s:x.d.artista + ' · ' + x.por, k:'Disco',
-            img:x.d.portada, run:function(){ openDetail(x.d.id); }});
-        });
-      }
-      acciones.forEach(function(a){ if(a.t.toLowerCase().indexOf(q) >= 0) items.push(a); });
+      items=resultadosPaleta(q,acciones);
     }else{
-      items = acciones.slice();
+      items=accionesPaletaDisponibles(acciones);
     }
     sel = 0;
     res.innerHTML = items.map(function(it, i){
@@ -1358,7 +1355,7 @@ function abrirPaleta(){
       (document.activeElement === inp ? p.querySelector('#palCerrar') : inp).focus();
     }
     else if(e.target !== inp) return;
-    else if(e.key === 'ArrowDown'){ e.preventDefault(); sel = Math.min(sel + 1, items.length - 1); marca(); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); sel = Math.max(0,Math.min(sel + 1, items.length - 1)); marca(); }
     else if(e.key === 'ArrowUp'){ e.preventDefault(); sel = Math.max(sel - 1, 0); marca(); }
     else if(e.key === 'Enter'){ e.preventDefault(); ejecutar(sel); }
   }
@@ -1412,6 +1409,7 @@ function sheet(title, bodyHtml, footHtml, ancho, alCerrar){
     )).filter(function(el){ return el.offsetParent !== null; });
   }
   function onKey(ev){
+    if(!s.isConnected||s!==Array.from(document.querySelectorAll('.scrim')).pop()||document.querySelector('.pal'))return;
     if(ev.key === 'Escape' && !document.querySelector('.pal')){ cerrar(); return; }
     /* Foco atrapado dentro de la hoja: Tab en el último elemento vuelve al
        primero, Shift+Tab en el primero va al último -no bloquea nada más. */
@@ -1726,14 +1724,14 @@ function openDetail(id, desde, volverSesion, contexto){
   var cambiandoFicha = false;
   var tracks = normTracks(d.tracklist), editing = false;
   var dups = dupSet();
-  var hermanos = DB.discos.filter(function(x){ return x.id !== d.id && key(x) === key(d); });
+  var hermanos = DB.discos.filter(function(x){ return Edition.fusionables(d,x); });
 
   var body =
     (d.prestadoA ? '<div class="warnb">' + I.hand + '<span>Prestado a <b>' + esc(d.prestadoA) + '</b>'
       + (d.prestadoDesde ? ' desde el ' + new Date(d.prestadoDesde).toLocaleDateString('es-ES') : '')
       + '. <a href="#" id="devolver" style="color:var(--blue)">Marcar como devuelto</a></span></div>' : '')
     + (hermanos.length && !readOnly ? '<div class="warnb">' + I.copy + '<span>Tienes ' + (hermanos.length + 1)
-      + ' fichas iguales de este disco. <a href="#" id="fusionar" style="color:var(--blue)">Fusionarlas en una</a></span></div>' : '')
+      + ' posibles registros del mismo ejemplar. <a href="#" id="fusionar" style="color:var(--blue)">Revisar antes de fusionar</a></span></div>' : '')
     + (d.confianza === 'baja' && !readOnly ? '<div class="warnb">' + I.warn
       + '<span>Estos datos se rellenaron con una coincidencia dudosa. Revísalos, '
       + '<a href="#" id="otraEd" style="color:var(--blue)">elige otra edición</a> '
@@ -1789,7 +1787,8 @@ function openDetail(id, desde, volverSesion, contexto){
     s.querySelector('[data-close]').click();
     openDetail(id2, null, volverSesion, contexto);
   }
-  var ids = contexto.ids.filter(function(id2){ return DB.discos.some(function(x){ return x.id === id2; }); });
+  var presentes = new Set(DB.discos.map(function(x){return x.id;}));
+  var ids = contexto.ids.filter(function(id2){ return presentes.has(id2); });
   var posicion = ids.indexOf(id);
   if(posicion >= 0){
     var nav = document.createElement('nav'); nav.className = 'detalle-nav'; nav.setAttribute('aria-label', 'Navegar por los resultados');
@@ -1800,6 +1799,7 @@ function openDetail(id, desde, volverSesion, contexto){
     });
     var indicador = document.createElement('span'); indicador.textContent = (posicion + 1) + ' de ' + ids.length; nav.appendChild(indicador);
     s.querySelector('.sheet-bd').prepend(nav);
+    if(ids[posicion+1])precargarArteAdyacente(DB.discos.find(function(x){return x.id===ids[posicion+1];}),s);
   }
   if(typeof volverSesion === 'function'){
     var retorno = document.createElement('button');
@@ -1811,7 +1811,7 @@ function openDetail(id, desde, volverSesion, contexto){
   s.classList.add('album-sheet');
   var $ = function(q){ return s.querySelector(q); };
 
-  var tint = d.color ? 'linear-gradient(180deg, rgba(' + d.color + ',.30), rgba(' + d.color + ',.05))' : 'var(--sunk)';
+  var rgb=colorAmbienteLocal(d),tint=rgb?'linear-gradient(180deg, rgba('+rgb+',.30), rgba('+rgb+',.05))':'var(--sunk)';
   $('.sheet-bd').insertAdjacentHTML('beforebegin',
     '<div class="dhero" style="--herobg:' + tint + '"><div class="covwrap">'
     + '<div class="cov' + (d.formato === 'Vinilo' ? ' vin' : '') + '" id="cov"><div class="caraA">' + coverHtml(d) + '</div></div>'
@@ -1860,7 +1860,7 @@ function openDetail(id, desde, volverSesion, contexto){
     + '</div></div></div>');
 
   aseguraColor(d).then(function(c){
-    if(c) { var h = s.querySelector('.dhero'); if(h) h.style.setProperty('--herobg', 'linear-gradient(180deg, rgba(' + c + ',.30), rgba(' + c + ',.05))'); }
+    if(c&&s.isConnected){var h=s.querySelector('.dhero');if(h)h.style.setProperty('--herobg','linear-gradient(180deg, rgba('+c+',.30), rgba('+c+',.05))');}
   });
 
   if(desde) volarPortada(desde, $('#cov'));
@@ -2522,7 +2522,7 @@ function detectiveEdiciones(d){
 /* ---------- formulario ---------- */
 function openForm(item, listaDestino, preset){
   var ed = !!item;
-  var d = item || normDisc(Object.assign({lista: listaDestino || 'coleccion'}, preset || {}));
+  var d = normDisc(item || Object.assign({lista: listaDestino || 'coleccion'}, preset || {})), auto={valores:{},fuentes:{}};
   var formato = d.formato || 'Vinilo';
   var tracks = normTracks(d.tracklist);
   var portada = d.portada || '';
@@ -2545,7 +2545,7 @@ function openForm(item, listaDestino, preset){
     + '<div class="group">' + fieldRow('Título', '<input id="fT" type="text" value="' + esc(d.titulo) + '" placeholder="Nombre del álbum">')
     + fieldRow('Artista', '<input id="fA" type="text" value="' + esc(d.artista) + '" placeholder="Nombre del artista">') + '</div>'
     + '<button type="button" class="btn pri wide" id="aiBtn" style="margin-bottom:14px">' + I.spark + 'Completar</button>'
-    + '<div class="group">' + fieldRow('URL MusicBrainz', '<input id="fU2" type="text" value="' + esc(d.mbid ? 'https://musicbrainz.org/release/' + d.mbid : d.discogs) + '" placeholder="Pega aquí si no lo encuentra">') + '</div>'
+    + '<div class="group">' + fieldRow('URL de edición', '<input id="fU2" type="text" value="' + esc(d.discogs || (d.mbid ? 'https://musicbrainz.org/release/' + d.mbid : '')) + '" placeholder="Pega aquí si no lo encuentra">') + '</div>'
     + '<div class="gtit">Identificación</div><div class="group">'
       + fieldRow('Género', '<select id="fG">' + genOpts(d.genero) + '</select>' + CHEV)
       + fieldRow('Año', '<input id="fY" type="text" value="' + esc(d['año']) + '" placeholder="1994">')
@@ -2668,41 +2668,28 @@ function openForm(item, listaDestino, preset){
     if(!t && !a && !u){ $('#ainote').innerHTML = '<div class="note err">Escribe al menos el título o el artista.</div>'; return; }
     var b = $('#aiBtn'); b.disabled = true; b.innerHTML = I.spark + 'Buscando…';
     $('#ainote').innerHTML = '<div class="note busy">Consultando Apple Music y MusicBrainz…</div>';
-    var vuelca = function(r){
-      if(!r) throw new Error('vacío');
-      if(r.portada){ portada = r.portada; $('#fU').value = r.portada; paintCover(); }
-      if(r.tracklist && r.tracklist.length){ tracks = normTracks(r.tracklist); paintTL(); }
-      if(r['año']) $('#fY').value = r['año'];
-      if(r.sello) $('#fL').value = r.sello;
-      if(r.numeroCatalogo) $('#fC').value = r.numeroCatalogo;
-      if(r.pais) $('#fP').value = r.pais;
-      if(r.formatoDetalle) $('#fF').value = r.formatoDetalle;
-      if(r.genero) $('#fG').value = r.genero;
-      if(r.mbid){ d.mbid = r.mbid; $('#fU2').value = 'https://musicbrainz.org/release/' + r.mbid; }
-      if(r.rgid) d.rgid = r.rgid;
-      if(r.notas && !$('#fN').value.trim()) $('#fN').value = r.notas;
-      $('#ainote').innerHTML = '<div class="note ok">Ficha completada</div>';
+    var f=formato, vuelca = function(r){
+      if(!s.isConnected || t!==$('#fT').value.trim() || a!==$('#fA').value.trim() || u!==$('#fU2').value.trim() || f!==formato)throw Error('Formulario cambiado');
+      var x=volcarFormularioEdicion(d,r,$,portada,tracks,auto);
+      portada=x.portada;tracks=x.tracks;paintCover();paintTL();
+      $('#ainote').innerHTML = '<div class="note ok">Datos consultados · revisa antes de guardar</div>';
     };
     var fin = function(){ b.disabled = false; b.innerHTML = I.spark + 'Completar'; };
     if(u && idDesdeUrl(u)){
-      var tmp = normDisc({id:d.id, titulo:t, artista:a, formato:formato});
+      var tmp = normDisc(Object.assign({},d,{titulo:t,artista:a,formato:formato}));
       porUrl(tmp, u, formato).then(function(){ vuelca(tmp); }).catch(function(){
         $('#ainote').innerHTML = '<div class="note err">No se pudo leer esa URL.</div>';
       }).then(fin);
       return;
     }
-    fetchInfo(t, a, formato, {sello:true, catalogo:true, pais:true, formato:true, 'año':true})
+    fetchInfo(t, a, formato, {sello:true, catalogo:true, pais:true, formato:true, 'año':true,noAI:true})
       .then(vuelca)
       .catch(function(){
+        if(!s.isConnected || t!==$('#fT').value.trim() || a!==$('#fA').value.trim() || u!==$('#fU2').value.trim() || f!==formato)return;
         $('#ainote').innerHTML = '<div class="note err">Sin coincidencia exacta. Te enseño lo más parecido…</div>';
         var tmp2 = normDisc({id:d.id, titulo:t, artista:a, formato:formato});
         elegirEdicionTemp(tmp2, function(){
-          portada = tmp2.portada; tracks = normTracks(tmp2.tracklist);
-          $('#fY').value = tmp2['año']; $('#fL').value = tmp2.sello; $('#fC').value = tmp2.numeroCatalogo;
-          $('#fP').value = tmp2.pais; $('#fF').value = tmp2.formatoDetalle;
-          if(tmp2.genero) $('#fG').value = tmp2.genero;
-          $('#fU').value = tmp2.portada; d.mbid = tmp2.mbid; d.rgid = tmp2.rgid;
-          paintCover(); paintTL();
+          try{vuelca(tmp2);}catch(e){toast(e.message,true);}
           $('#ainote').innerHTML = '<div class="note ok">Ficha completada</div>';
         });
       })
@@ -2711,7 +2698,7 @@ function openForm(item, listaDestino, preset){
 
   if(ed) $('#del').onclick = function(){
     if(confirm('¿Eliminar "' + (d.titulo || 'este disco') + '" de la colección?')){
-      if(DB.discos.length === 1 && !autorizarVaciadoExplicito())return;
+      if(DB.discos.length === 1){vaciarColeccionProtegido(true).then(function(ok){if(ok)s.remove();});return;}
       guardarDeshacer([d], 'eliminar disco');
       DB.discos = DB.discos.filter(function(x){ return x.id !== d.id; });
       persist(); s.remove(); toast('Disco eliminado');
@@ -2744,6 +2731,7 @@ function openForm(item, listaDestino, preset){
       discogs: (ref && ref.tipo === 'discogs') ? ref.url : d.discogs,
       fechaAlta: d.fechaAlta || nowISO(), editado: Object.assign({}, d.editado)
     }));
+    identidadFormularioDiscogs(n,d,ref);
     if(!n.titulo && !n.artista){ toast('Falta el título o el artista', true); return; }
     /* «faltan» es la foto de lo que le faltaba la última vez que pasó por
        "Revisar todo"; si el usuario acaba de rellenar aquí a mano uno de esos
@@ -2756,8 +2744,9 @@ function openForm(item, listaDestino, preset){
     CAMPOS_AUTO.forEach(function(f){
       var antes = d[f], ahora = n[f];
       var cambiado = Array.isArray(ahora) ? JSON.stringify(ahora) !== JSON.stringify(antes) : ahora !== antes;
-      if(cambiado && ahora){ n.editado[f] = true; }
+      if(cambiado && (ed || ahora)){ n.editado[f] = true; }
     });
+    finalizarFormularioEdicion(n,d,ref,auto);
     if(n.lista === 'deseos'){
       var yaTengo = equivalenteEn(n, 'coleccion');
       if(yaTengo.length && !confirm('Ya tienes «' + yaTengo[0].titulo + '» de ' + yaTengo[0].artista

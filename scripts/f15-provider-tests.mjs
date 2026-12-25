@@ -1,0 +1,28 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src=fs.readFileSync('js/core.js','utf8');
+let clock=100000,calls=[],response={value:1},status=200;
+const c=vm.createContext({URL,AbortController,console,Date:{now:()=>clock},setTimeout:(fn,ms)=>setTimeout(fn,ms===2600?0:ms),clearTimeout,
+  fetch:async(url)=>{calls.push(url);return {status,ok:status===200,json:async()=>structuredClone(response)};}});
+vm.runInContext(src.slice(src.indexOf('var IT = '),src.indexOf('function lucene(')),c);
+c.slot=()=>Promise.resolve();
+const publicURL='https://musicbrainz.org/ws/2/release/fixture?fmt=json';
+const [a,b]=await Promise.all([c.jget(publicURL,'mb',1150),c.jget(publicURL,'mb',1150)]);
+assert.equal(calls.length,1);a.value=77;assert.equal(b.value,1);
+assert.equal((await c.jget(publicURL,'mb',1150)).value,1);assert.equal(calls.length,1);
+clock+=c.TTL_PROVEEDOR+1;response={value:2};assert.equal((await c.jget(publicURL,'mb',1150)).value,2);assert.equal(calls.length,2);
+const secretURL='https://api.discogs.com/releases/1?token=fixture-only';
+await Promise.all([c.jget(secretURL,'dg',1100),c.jget(secretURL,'dg',1100)]);assert.equal(calls.length,3);
+await c.jget(secretURL,'dg',1100);assert.equal(calls.length,4);
+await c.jget(secretURL.replace('fixture-only','other-fixture'),'dg',1100);assert.equal(calls.length,5);
+assert(!Array.from(c.cacheProveedor.keys()).some(k=>k.includes('token')));
+assert.equal(c.peticionesProveedor.size,0);
+assert(!c.cachePublicaProveedor(publicURL+'&api_key=fixture','mb'));assert(!c.cachePublicaProveedor('https://musicbrainz.org.evil.test/api','mb'));assert(!c.cachePublicaProveedor('https://user:pass@musicbrainz.org/ws/2/','mb'));
+status=429;await assert.rejects(c.jget(publicURL+'&new=1','mb',1150),/http429/);assert.equal(calls.length,8);assert.equal(c.peticionesProveedor.size,0);
+status=200;await c.jget(publicURL+'&new=1','mb',1150);assert.equal(calls.length,9);
+for(let i=0;i<110;i++)await c.jget(publicURL+'&p='+i,'mb',1150);
+assert(c.cacheProveedor.size<=c.MAX_CACHE_PROVEEDOR);assert(c.bytesCacheProveedor<=c.MAX_BYTES_PROVEEDOR);
+response={huge:'x'.repeat(600000)};await c.jget(publicURL+'&huge=1','mb',1150);
+assert(!c.cacheProveedor.has('mb|'+publicURL+'&huge=1'));
+console.log('F15 W2 provider: concurrent dedup, clone isolation, TTL, auth/non-auth isolation, bounded retry, failure release, count/bytes limits OK');

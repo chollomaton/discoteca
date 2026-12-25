@@ -1687,3 +1687,93 @@ label.trk{cursor:pointer}
 .tienda .tbody>p{color:var(--txt2);line-height:1.5}
 .tienda button:focus-visible,.tienda input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.tienda *, .edition-status{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* F15 · preferencias locales, sin alterar la vista normal existente. */
+:root[data-densidad="compacta"] #board .grid{grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:22px 12px}
+:root[data-densidad="grande"] #board .grid{grid-template-columns:repeat(auto-fill,minmax(242px,1fr));gap:34px 22px}
+.f15-apariencia{margin-top:12px}
+.f15-apariencia .fila{gap:12px;flex-wrap:wrap}
+.f15-apariencia .seg button,.f15-apariencia #f15Estudio{min-height:44px}
+.f15-apariencia .seg{height:auto;max-width:100%}
+:root[data-estudio="si"] .album-sheet .dhero{isolation:isolate;padding:28px;gap:24px}
+:root[data-estudio="si"] .album-sheet .dhero::before{background:linear-gradient(120deg,var(--elev) 3%,transparent 75%),var(--herobg,var(--sunk))}
+:root[data-estudio="si"] .album-sheet .dhero .cov{box-shadow:0 20px 46px rgba(0,0,0,.24),0 0 0 1px var(--sep);border-radius:16px}
+:root[data-estudio="si"] .album-sheet .dhero h3{font-size:clamp(24px,3vw,34px);line-height:1.13;overflow-wrap:anywhere}
+:root[data-estudio="si"] .album-sheet .dhero .art2{font-weight:650;min-height:44px;max-width:100%;overflow-wrap:anywhere}
+:root[data-estudio="si"] .album-sheet .specs{border:1px solid var(--sep);border-radius:16px;padding:12px;background:var(--elev)}
+.palbox{max-height:calc(100dvh - 28px);display:flex;flex-direction:column}
+.palres{overflow:auto;min-height:0}
+.palrow{min-height:44px}
+.palin input{min-width:0}
+.palx:focus-visible,.palrow:focus-visible,.f15-apariencia button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(max-width:760px){
+  :root[data-densidad="compacta"] #board .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 9px}
+  :root[data-densidad="grande"] #board .grid{grid-template-columns:repeat(1,minmax(0,1fr));gap:24px}
+  :root[data-estudio="si"] .album-sheet .dhero{padding:18px 16px 22px}
+  :root[data-estudio="si"] .album-sheet .dhero .cov{width:min(82vw,345px);height:min(82vw,345px)}
+  :root[data-estudio="si"] .album-sheet .dhero .covwrap{width:min(82vw,345px)}
+  :root[data-estudio="si"] .album-sheet .dhero .linkrow button{min-height:44px}
+  .f15-apariencia .seg{flex-wrap:wrap}
+  .palin .palx{flex:0 0 44px;width:44px;height:44px}
+}
+@media(prefers-reduced-motion:reduce){:root[data-estudio="si"] .album-sheet .dhero *{animation:none!important;transition:none!important}}
+.f15-artist-actions{gap:8px;flex-wrap:wrap;margin:10px 0}
+.f15-artist-actions button,.f15-artist-pages button{min-height:44px}
+.f15-artist-filter{display:flex;flex-wrap:wrap;gap:12px;padding:12px 0}
+.f15-artist-filter label{flex:1 1 124px;min-width:0;font-size:12px;color:var(--txt2);display:grid;gap:4px}
+.f15-artist-filter select{width:100%;min-height:44px;background:var(--fill);color:var(--txt);border:1px solid var(--sep);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px}
+.f15-artist-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin:12px 0}
+.f15-artist-album{display:flex;align-items:center;text-align:left;gap:12px;width:100%;min-width:0;min-height:88px;border:1px solid var(--sep);border-radius:12px;background:var(--elev);color:var(--txt);padding:10px;cursor:pointer}
+.f15-artist-art{display:grid;place-items:center;flex:0 0 64px;width:64px;height:64px;overflow:hidden;border-radius:6px;background:var(--fill);color:var(--txt3)}
+.f15-artist-art img{width:100%;height:100%;object-fit:cover}
+.f15-artist-title{min-width:0;display:grid;gap:5px;line-height:1.3;overflow-wrap:anywhere}
+.f15-artist-title small{color:var(--txt2);font-size:12px}
+.f15-artist-album:hover{background:var(--fill)}
+.f15-artist-album:focus-visible,.f15-artist-filter select:focus-visible,.f15-artist-pages button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.f15-artist-pages{justify-content:space-between;gap:10px}
+
+/* F15 · experiencia musical, sin añadir dependencias externas */
+.f15-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.f15-filters label{display:flex;flex-direction:column;gap:6px;color:var(--txt2);font-size:13px;font-weight:600;min-width:0}
+.f15-filters select,.f15-local-list button,.f15-inline-check{min-height:44px}
+.f15-local-list{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.f15-local-list .trk{width:100%;text-align:left;white-space:normal;min-height:44px;background:var(--sunk);color:var(--txt);border:1px solid var(--sep);border-radius:10px;cursor:pointer}
+.f15-local-list .nm{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.f15-local-list small{display:block;color:var(--txt3);font-size:12px;line-height:1.45}
+.f15-local-list .trk[aria-pressed=true]{border:1px solid var(--blue);background:var(--blue-s)}
+.f15-mag-hero{position:relative;overflow:hidden;border-radius:20px;padding:24px;background:linear-gradient(145deg,#102338,#2c4b60);color:#eaf4f5;display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.f15-mag-hero strong{font-size:clamp(54px,10vw,94px);line-height:1;font-weight:750;letter-spacing:-.06em;color:#fff}
+.f15-inline-check{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.f15-inline-check input{width:20px;height:20px;flex:none}
+.f15-mag-section{margin:18px 0}
+.f15-mag-section h3{margin:0 0 10px;font-size:20px}
+.f15-mag-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.f15-mag-card{background:var(--elev);color:var(--txt);border:1px solid var(--sep);border-radius:14px;padding:9px;min-width:0;display:flex;flex-direction:column;text-align:left;gap:4px;overflow:hidden}
+.f15-mag-card b,.f15-mag-card small{overflow-wrap:anywhere;line-height:1.35}
+.f15-mag-card small{color:var(--txt3)}
+.f15-mag-art,.f15-hifi-cover{display:block;aspect-ratio:1;overflow:hidden;background:var(--fill);border-radius:10px;width:100%}
+.f15-mag-art img,.f15-hifi-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.f15-art-placeholder{height:100%;display:grid;place-items:center;color:var(--txt3)}
+.f15-art-placeholder svg{width:34%;height:34%}
+.f15-postal{display:block;width:min(100%,440px);height:auto;margin:12px auto;border-radius:16px}
+.f15-hifi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:center}
+.f15-hifi-cover{border-radius:18px;box-shadow:0 12px 30px #0002}
+.f15-hifi-info{min-width:0;overflow-wrap:anywhere}
+.f15-hifi-info h3{font-size:clamp(22px,4vw,36px);line-height:1.1;margin:0 0 7px}
+.f15-hifi-info p{font-size:17px;color:var(--txt2);margin:0 0 10px}
+.f15-hifi-current{font-size:18px;font-weight:600;min-height:56px;padding:12px 0}
+.f15-hifi-info .btn{min-height:44px}
+.sheet.f15-hifi-expandida{max-width:min(1120px,100%);width:100%}
+@media(max-width:600px){.f15-filters{grid-template-columns:1fr}.f15-mag-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.f15-hifi{grid-template-columns:1fr;gap:16px}.f15-hifi-cover{max-width:380px;margin:auto}.f15-hifi-info{text-align:center}.f15-hifi-info .rowb{justify-content:center}}
+
+/* F15 W7 · finishes. Never hide sync state or errors in focus mode. */
+[data-f15-open]:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:var(--r-xs)}
+.selbar[hidden]{display:none}
+body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
+:root[data-concentracion="si"] #v-col #musicHome,:root[data-concentracion="si"] #v-col #kpis,:root[data-concentracion="si"] #v-col #resumen,:root[data-concentracion="si"] #v-col #sugerencias{display:none!important}
+.f15-sin-coleccion #kpis,.f15-sin-coleccion #resumen{display:none}
+.f15-skeleton{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(100%,360px);margin:18px auto}
+.f15-skeleton i{aspect-ratio:1;border-radius:var(--r-sm);background:var(--fill);animation:f15-loading 1.4s ease-in-out infinite alternate}
+@keyframes f15-loading{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.f15-skeleton i{animation:none}}
+@media(max-width:760px){.selbar{width:calc(100% - 20px);max-width:400px;justify-content:space-between;gap:6px}.selbar .btn{min-height:44px;white-space:normal}.selbar .rowb{gap:4px}}

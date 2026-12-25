@@ -15,12 +15,30 @@ document.addEventListener('error', function(e){
 function montarEventos(){
   var byId = function(id){ return document.getElementById(id); };
   restaurarBiblioteca();
+  window.addEventListener('storage', function(e){
+    if(e.key !== LS_CFG || !e.newValue) return;
+    try{
+      var cfg = JSON.parse(e.newValue);
+      if(!cfg || !cfg.clavesBorradas || revisionCfg(cfg) < revisionCfg(CFG)) return;
+      CFG = configSinClaves(cfg);
+      try{ sessionStorage.removeItem(SS_CFG_UPDATE); }catch(ignored){}
+      clearTimeout(saveTimer); saveTimer = null;
+      remotoValidado = ''; SHA = ''; readOnly = true; cargaColeccion = 'auth_required';
+      document.body.classList.add('ro');
+      marcar('err', 'Conexión eliminada en otra pestaña');
+      renderAll();
+    }catch(ignored){}
+  });
   aplicarTema();
+  aplicarAparienciaF15();
   if(window.matchMedia){
     var mq = window.matchMedia('(prefers-color-scheme: dark)');
     if(mq.addEventListener) mq.addEventListener('change', function(){ if(temaActual() === 'auto') aplicarTema('auto'); });
   }
   montarAccesibilidad();
+  byId('q').setAttribute('aria-label','Buscar en la colección');
+  ['selGroup','sortBy','fGenre'].forEach(function(id,i){byId(id).setAttribute('aria-label',['Agrupar','Orden','Género'][i]);});
+  byId('btnSel').setAttribute('aria-pressed','false');
   setView(view);
   byId('btnAdd').onclick = function(){ openForm(null); };
   byId('btnAddMob').onclick = function(){ openForm(null); };
@@ -122,12 +140,16 @@ function montarEventos(){
   }, 60000);
 
   document.addEventListener('keydown', function(e){
-    var enCampo = /input|textarea|select/i.test((e.target.tagName || ''));
+    var enCampo = /input|textarea|select/i.test((e.target.tagName || '')) || e.target.isContentEditable;
+    if(e.isComposing || e.defaultPrevented || e.repeat || document.querySelector('.tienda,.lightbox'))return;
+    if(enCampo||document.querySelector('.scrim,.pal'))return;
+    if(e.altKey||e.shiftKey)return;
     if((e.metaKey || e.ctrlKey) && (e.key === 's' || e.key === 'S')){ e.preventDefault(); sincronizarAhora(); return; }
     if((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')){ e.preventDefault(); abrirPaleta(); return; }
-    if(enCampo || document.querySelector('.scrim') || document.querySelector('.pal')) return;
+    if(e.metaKey||e.ctrlKey)return;
+    if(e.key==='Escape'&&selMulti){e.preventDefault();modoSeleccion(false);return;}
     if(e.key === '/'){ e.preventDefault(); document.getElementById('q').focus(); }
-    else if(e.key === 'n'){ e.preventDefault(); openForm(null); }
+    else if(e.key === 'n' && !readOnly){ e.preventDefault(); openForm(null); }
     else if(e.key === 'r'){ e.preventDefault(); discoAlAzar(); }
     else if(e.key === '1'){ setView('col'); }
     else if(e.key === '2'){ setView('wish'); }

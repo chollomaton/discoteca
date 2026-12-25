@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readAppSource} from './app-source.mjs';
 const src=readAppSource();
@@ -7,7 +8,7 @@ const block=(a,b)=>{ const start=src.indexOf(a), end=src.indexOf(b,start); asser
 const clone=x=>JSON.parse(JSON.stringify(x));
 const storage=new Map(), records=new Map();
 let idbFails=false, localFails=false;
-const ctx=vm.createContext({document:{body:{classList:{add(){},remove(){}}}}, console, Date, Set, Number, JSON, Object, String, Array, Promise, Math,
+const ctx=vm.createContext({document:{body:{classList:{add(){},remove(){}}}}, console, Date, Set, Number, JSON, Object, String, Array, Promise, Math, crypto:webcrypto, TextEncoder, Uint8Array,
   CFG:{owner:'u',repo:'private-data',branch:'main',path:'datos.json',token:'example-secret-value',discogs:'discogs-secret',recordarClaves:false},
   DB:{version:4,discos:[],borrados:[],actualizado:''}, LS_CFG:'config-local', K_CFG:'config', K_FALLOS:'fallos',
   nowISO:()=> '2026-09-25T20:00:00.000Z', uid:()=> 'new-id',
@@ -17,6 +18,7 @@ const ctx=vm.createContext({document:{body:{classList:{add(){},remove(){}}}}, co
 });
 vm.runInContext(block('var CLAVES_CFG','/* ============================================================\n   4.'),ctx);
 vm.runInContext(block('function validarCopia(o){','function descargarCopia'),ctx);
+ctx.guardarCheckpointAtomico=async(k,v)=>{if(idbFails)throw Error('quota');records.set(k,clone(v));records.set(ctx.K_HISTORIAL,clone(ctx.limitarHistorial(records.get(ctx.K_HISTORIAL),v)));};
 vm.runInContext(block('function limpiaNombre','function hoyISO'),ctx);
 vm.runInContext(block('function fechaMasReciente','/* ---------- descarga ---------- */'),ctx);
 vm.runInContext(block('function fusionarCopiaRecuperacion','function importBackup'),ctx);

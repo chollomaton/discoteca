@@ -20,7 +20,7 @@ has(core,/if\(!resultado\) return resultado/,'fallo no entra en bucle de reinten
 // Offline prolongado y reconexión no destruyen el estado pendiente.
 has(core,/if\(e instanceof TypeError && ultimaColeccionValida\) cargaColeccion = 'offline_cached'/,'fallo de red se clasifica offline');
 has(core,/ultimaRevisionSubida = revisionEnviada/,'solo éxito avanza revisión subida');
-has(core,/if\(n && CFG\.token\)\{ syncState = 'pend'; programarPush\(\); \}/,'edición local queda pendiente');
+has(core,/if\(n && CFG\.token\) syncState = 'pend';[\s\S]*guardado\.then\(function\(\)\{[\s\S]*programarPush\(\)/,'edición local solo programa subida tras commit local');
 
 // Los escenarios dinámicos ya cubren concurrencia real simulada.
 has(sync,/tres push simultáneos/,'suite dinámica cubre ráfaga concurrente');

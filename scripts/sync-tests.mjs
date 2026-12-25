@@ -105,6 +105,16 @@ function baseDisc(){
   assert(m.editado.pais && m.editado.numeroCatalogo,'protecciones editado se combinan');
 }
 
+// A more recent automatic value must not erase a protected manual field.
+{
+ const l=baseDisc(),r=clone(l);l.pais='ES';l.editado={pais:true};l.mod=T1;l.modsCampos={pais:T1};
+ r.pais='JP';r.mod=T2;r.modsCampos={pais:T2};r.fuentesCampos={pais:{fuente:'discogs',release:'123'}};
+ const m=ctx.fusionar([l],[],[r],[]).discos[0];
+ assert(m.pais==='ES' && m.editado.pais,'manual dominates later automatic field');
+ assert(!m.fuentesCampos.pais,'provenance from discarded value not inherited');
+ const n=ctx.normDisc({id:'m',titulo:'Título',artista:'Banda (2)',sello:'A, B, C'});
+ assert(n.artista==='Banda (2)' && n.sello==='A, B, C','stored artist and label preserved verbatim');
+}
 /* 7. Escuchas: mismo calendario pero contador histórico diferente. */
 {
   const l=baseDisc(), r=clone(l);
@@ -198,6 +208,7 @@ function netContext(fetchImpl){
   vm.runInContext(sliceBetween('var cargaColeccion','function guardarLocal'),c);
   vm.runInContext(sliceBetween('function destinoConfig','function crearPuntoRecuperacion'),c);
   c.crearPuntoRecuperacion=()=>Promise.resolve();
+  c.verificarBaseAntesDeSubir=()=>Promise.resolve(true);
   c.aceptarColeccion(c.DB,'remote'); c.remotoValidado=c.destinoConfig(c.CFG)+'|'+c.CFG.token;
   vm.runInContext(syncBlock,c);
   return c;
@@ -274,6 +285,20 @@ function resOkJson(j,status=200){ return {status,ok:status>=200&&status<300,json
   assert(r===true && puts===2 && gets===1,'409 con pull correcto hace un único reintento exitoso');
 }
 
+// The merge must read the state after the asynchronous recovery checkpoint.
+{
+  const remote=Buffer.from(JSON.stringify({discos:[{id:'d1',titulo:'A',artista:''}],borrados:[]})).toString('base64');
+  const c=netContext(async()=>resOkJson({sha:'s1',content:remote}));
+  let release, persisted;
+  c.crearPuntoRecuperacion=()=>new Promise(r=>{release=r;});
+  c.guardarLocal=async()=>{persisted=c.DB.discos[0].titulo;};
+  const p=c.pull(true);
+  while(!release)await sleep(1);
+  c.DB.discos=[{id:'d1',titulo:'Edited while checkpoint awaited',artista:''}];
+  release();assert(await p===true,'pull after an edit during checkpoint');
+  assert(persisted==='Edited while checkpoint awaited','edit preserved after checkpoint');
+  console.log('✓ edición durante checkpoint se incluye en fusión posterior');
+}
 if(process.exitCode){
   console.error('\nPruebas de sincronización FALLIDAS.');
   process.exit(process.exitCode);

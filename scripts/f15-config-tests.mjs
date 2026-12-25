@@ -1,0 +1,30 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src=fs.readFileSync('js/core.js','utf8');
+const code=src.slice(src.indexOf('var CLAVES_CFG'),src.indexOf('function validarConfig'));
+let idb=null, failIdb=false, failLocal=false;
+const mem=new Map();
+const storage=(map,canFail=false)=>({getItem:k=>map.get(k)||null,setItem:(k,v)=>{if(canFail&&failLocal)throw Error('quota');map.set(k,v);},removeItem:k=>map.delete(k)});
+function tab(update=false,session=new Map()){
+  const c=vm.createContext({CFG:{},localStorage:storage(mem,true),sessionStorage:storage(session),LS_CFG:'cfg',K_CFG:'cfg',URL,location:{href:'https://test.local/'+(update?'?app-update=1':'')},idbGet:async()=>{if(failIdb)throw Error('IDB');return structuredClone(idb);},idbSet:async(k,v)=>{if(failIdb)throw Error('IDB');idb=structuredClone(v);}});
+  vm.runInContext(code,c);return c;
+}
+const a=tab();a.CFG={owner:'fixture',repo:'fixture',token:'fixture-A',discogs:'fixture-B'};
+await a.guardarCfg(false,true);
+const b=tab(),session=new Map();b.CFG=b.restaurarCfg(idb);const saved=structuredClone(b.CFG);
+const updater=tab(false,session);updater.CFG=saved;updater.prepararCfgActualizacion();
+await a.guardarCfg(true);
+assert.equal(idb.token,'');assert.equal(idb.clavesBorradas,true);
+await b.guardarCfg();assert.equal(idb.token,'');assert.equal(b.CFG.token,'');
+assert.equal(tab(true,session).restaurarCfg(saved).token,'');
+b.CFG=saved;await assert.rejects(b.guardarCfg(false,true),/otra pestaña/);
+const c=tab();c.CFG=c.restaurarCfg(idb);c.CFG.token='fixture-reconnect';await c.guardarCfg(false,true);assert.equal(c.CFG.token,'fixture-reconnect');
+await b.guardarCfg();assert.equal(idb.token,'fixture-reconnect');
+const previous=structuredClone(idb);
+failLocal=true;await assert.rejects(c.guardarCfg(true),/borrar todas/);failLocal=false;
+assert.equal(tab().restaurarCfg(idb).token,'','new IDB tombstone wins over old local copy');
+assert.equal(tab().restaurarCfg(previous).token,'fixture-reconnect','unavailable newer IDB cannot be inferred');
+const d=tab();d.CFG=d.restaurarCfg(idb);d.CFG.token='new-connection';failIdb=true;await d.guardarCfg(false,true).catch(e=>{throw e});failIdb=false;
+assert.equal(tab().restaurarCfg(idb).token,'new-connection','new local reconnect wins over old IDB tombstone');
+console.log('F15 W1 config revisions: stale tab, stale update stash, explicit reconnect, asymmetric storage failures OK');

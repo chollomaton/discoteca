@@ -1,6 +1,43 @@
 /* ============================================================
    13. ARCHIVO Y SINCRONIZACIÓN
    ============================================================ */
+var K_APARIENCIA_F15='discoteca.apariencia.f15';
+function aparienciaF15(){
+  var a={};try{a=JSON.parse(localStorage.getItem(K_APARIENCIA_F15)||'{}')||{};}catch(e){}
+  return {densidad:['compacta','equilibrada','grande'].includes(a.densidad)?a.densidad:'equilibrada',estudio:a.estudio===true,concentracion:a.concentracion===true};
+}
+function aplicarAparienciaF15(cambio){
+  var a=aparienciaF15();if(cambio){
+    a=Object.assign(a,cambio);
+    if(!['compacta','equilibrada','grande'].includes(a.densidad))a.densidad='equilibrada';
+    a.estudio=a.estudio===true;a.concentracion=a.concentracion===true;
+    try{localStorage.setItem(K_APARIENCIA_F15,JSON.stringify(a));}catch(e){}
+  }
+  document.documentElement.dataset.densidad=a.densidad;
+  document.documentElement.dataset.estudio=a.estudio?'si':'no';
+  document.documentElement.dataset.concentracion=a.concentracion?'si':'no';
+  return a;
+}
+function controlesAparienciaF15(){
+  var a=aparienciaF15();
+  return '<div class="card f15-apariencia"><div class="fila"><div><div class="ft">Tamaño de las portadas</div><div class="fs">Preferencia de este dispositivo</div></div><div class="seg" id="f15Densidad" aria-label="Tamaño de portadas">'
+    +[['compacta','Compacta'],['equilibrada','Normal'],['grande','Grande']].map(function(x){return '<button type="button" data-density="'+x[0]+'" aria-pressed="'+(x[0]===a.densidad)+'" class="'+(x[0]===a.densidad?'on':'')+'">'+x[1]+'</button>';}).join('')
+    +'</div></div><div class="fila"><div><div class="ft">Ficha estudio</div><div class="fs">Portada protagonista y ambiente de color. Sin cambiar tus datos.</div></div><button type="button" class="btn sm" id="f15Estudio" aria-pressed="'+a.estudio+'">'+(a.estudio?'Activada':'Activar')+'</button></div><div class="fila"><div><div class="ft">Modo concentración</div><div class="fs">Oculta resúmenes y sugerencias, no los avisos de sincronización.</div></div><button type="button" class="btn sm" id="f15Concentracion" aria-pressed="'+a.concentracion+'">'+(a.concentracion?'Activado':'Activar')+'</button></div><div class="fila"><button type="button" class="btn sm" id="f15ResetVista">Restablecer filtros y vista</button></div></div>';
+}
+function alternarConcentracionF15(){
+  var a=aplicarAparienciaF15({concentracion:!aparienciaF15().concentracion}),b=document.getElementById('f15Concentracion');
+  if(b){b.setAttribute('aria-pressed',String(a.concentracion));b.textContent=a.concentracion?'Activado':'Activar';}
+  return a;
+}
+function enlazarAparienciaF15(box){
+  var foco=box.querySelector('#f15Concentracion');if(foco)foco.onclick = alternarConcentracionF15;
+  var reset=box.querySelector('#f15ResetVista');if(reset)reset.onclick = function(){aplicarFiltros({});};
+  box.querySelectorAll('[data-density]').forEach(function(b){b.onclick = function(){
+    aplicarAparienciaF15({densidad:b.dataset.density});
+    box.querySelectorAll('[data-density]').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
+  };});
+  var est=box.querySelector('#f15Estudio');if(est)est.onclick = function(){var a=aplicarAparienciaF15({estudio:est.getAttribute('aria-pressed')!=='true'});est.setAttribute('aria-pressed',String(a.estudio));est.textContent=a.estudio?'Activada':'Activar';};
+}
 function paintDb(){
   var box = document.getElementById('dbBody');
   if(!box) return;
@@ -54,6 +91,7 @@ function paintDb(){
     + '<div class="fila"><div><div class="ft">' + 'Claves guardadas en este dispositivo' + '</div>'
     + '<div class="fs">Desconectar borra las claves guardadas aquí. Revoca el token en GitHub si pierdes el dispositivo.</div></div></div></div>'
     + '<div class="dbact">' + accion(I.save, 'Proteger almacenamiento local', 'Solicita al navegador que conserve los datos sin conexión. No sustituye una copia descargada.', 'almacen', '', 'Proteger') + '</div>'
+    + '<div class="dbact">' + accion(I.aguja, 'Rendimiento local', 'Medidas de esta sesión, sin enviar información a nadie.', 'rendimientoLocal', '', 'Consultar') + '</div>'
 
     /* ---- apariencia ---- */
     + seccion(I.eye, 'Apariencia')
@@ -64,7 +102,7 @@ function paintDb(){
             var q = o.split(':');
             return '<button type="button" data-t="' + q[0] + '"' + (tema === q[0] ? ' class="on"' : '') + '>' + q[1] + '</button>';
           }).join('')
-      + '</div></div></div>'
+      + '</div></div></div>' + controlesAparienciaF15()
 
     /* ---- copias ---- */
     + seccion(I.save, 'Copias de seguridad', diasCopia === null
@@ -76,7 +114,10 @@ function paintDb(){
           + 'Tus datos están en GitHub con su historial, pero una copia local no está de más.</span></div>' : '')
     + '<div class="dbact">'
       + accion(I.search, 'Diagnóstico de colección', 'Revisa duplicados y datos incompletos sin modificar fichas.', 'calidad', '', 'Revisar')
+      + (leerBorradorConflicto() ? accion(I.warn, 'Borrador de conflicto local', 'Exporta los cambios de esta pestaña. No se fusionan automáticamente.', 'borradorConflicto', '', 'Descargar') : '')
       + accion(I.down, 'Descargar copia', 'Un JSON con toda la colección. En el iPhone se abre la hoja de compartir.', 'bak', '', 'Descargar')
+      + accion(I.key, 'Copia cifrada de credenciales', 'Opcional, independiente de los discos. Protegida mediante contraseña.', 'copiaCred', '', 'Abrir')
+      + accion(I.save, 'Historial de recuperación', 'Hasta seis puntos locales verificados. Descarga una versión anterior sin modificar la colección.', 'historialRec', '', 'Consultar')
       + accion(I.down, 'Copia anterior a la última operación', 'Descarga el estado previo a una restauración, cambio de conexión o vaciado.', 'recuperacion', '', 'Descargar anterior')
       + accion(I.save, 'Deshacer la última restauración', 'Recupera el checkpoint previo. También guarda el estado actual.', 'deshacerCopia', '', 'Recuperar')
       + '<p id="checkpointFecha"></p>'
@@ -110,6 +151,14 @@ function paintDb(){
     /* ---- lo que hacen las apps de streaming, adaptado a una colección física ---- */
     + seccion(I.aguja, 'Más allá del catálogo')
     + '<div class="dbact">'
+      + accion(I.layers, 'Colecciones inteligentes', 'Vistas locales y pendientes de escucha.', 'smartF15', '', 'Ver')
+      + accion(I.calDisco, 'Cronología de adquisiciones', 'Fechas reales de compra, sin confundirlas con el alta.', 'cronoF15', '', 'Ver')
+      + accion(I.copy, 'Comparar ediciones', 'Compara tus fichas sin fusionar ejemplares.', 'compareF15', '', 'Ver')
+      + accion(I.globe, 'Mapa de mi colección', 'Países de edición, artistas y escuchas sin geolocalización.', 'mapaF15', '', 'Ver')
+      + accion(I.personas, 'Créditos relacionados', 'Nombres, funciones y procedencia registrada.', 'creditosF15', '', 'Ver')
+      + accion(I.disc, 'Revista musical', 'Tus adquisiciones, pendientes y favoritos.', 'revistaF15', '', 'Ver')
+      + accion(I.img, 'Postal de colección', 'Exportación visual local sin secretos.', 'postalF15', '', 'Ver')
+      + accion(I.playF, 'Escucha Hi-Fi', 'Portada y pistas para acompañar tu escucha física.', 'hifiF15', '', 'Ver')
       + accion(I.playF, 'Tu año en un vistazo', 'Un resumen de tu año en formato de historias, para compartir. No necesita ninguna clave.', 'anorepaso', '', 'Ver')
       + (hayTicketmaster() ? accion(I.globe, 'Conciertos cerca de ti', 'Mira si tus artistas con más discos tocan cerca en los próximos meses.', 'conciertos', '', 'Buscar') : '')
       + accion(I.calDisco, 'Discos nuevos de tus artistas', 'Busca si algún artista tuyo ha sacado algo después de lo último que tienes suyo.', 'novedades', '', 'Buscar')
@@ -184,7 +233,11 @@ function paintDb(){
     navigator.storage.persist().then(function(ok){ toast(ok ? 'Almacenamiento persistente activado' : 'El navegador no lo ha concedido; conserva una copia descargada'); }).catch(function(){ toast('No se pudo solicitar almacenamiento persistente', true); });
   });
   on('bak', exportBackup);
+  on('rendimientoLocal', abrirRendimientoLocal);
+  on('borradorConflicto', exportarBorradorConflicto);
   on('recuperacion', exportarRecuperacion);
+  on('historialRec', abrirHistorialRecuperacion);
+  on('copiaCred', pantallaCopiaCredenciales);
   on('calidad', abrirDiagnostico);
   on('deshacerCopia', restaurarCheckpoint);
   leerPuntoRecuperacion().then(function(copia){
@@ -205,6 +258,14 @@ function paintDb(){
   on('sesion', sesionEscucha);
   on('maquina', maquinaDelTiempo);
   on('anorepaso', tuAnoEnUnVistazo);
+  on('smartF15', coleccionesInteligentes);
+  on('cronoF15', cronologiaAdquisiciones);
+  on('compareF15', compararEdicionesF15);
+  on('mapaF15', mapaMusicalF15);
+  on('creditosF15', explorarCreditosF15);
+  on('revistaF15', revistaMusicalF15);
+  on('postalF15', postalColeccionF15);
+  on('hifiF15', seleccionarHifiF15);
   on('conciertos', conciertosCerca);
   on('novedades', buscarNovedades);
   on('sonando', queEstaSonando);
@@ -215,8 +276,9 @@ function paintDb(){
     fType = 'dup';
     document.querySelectorAll('#segType button').forEach(function(x){ x.className = x.dataset.f === 'dup' ? 'on' : ''; });
     setView('col'); paintCol();
-    toast(n + ' fichas repetidas · ábrelas para fusionarlas');
+    toast(n + ' fichas relacionadas · comprueba Release y ejemplares');
   });
+  enlazarAparienciaF15(box);
   box.querySelectorAll('#segTema button').forEach(function(b){
     b.onclick = function(){
       aplicarTema(b.dataset.t);
@@ -227,10 +289,7 @@ function paintDb(){
   if(w) w.onclick = function(){
     if(readOnly || configuracionEnCurso || pullPromiseActual || pushPromiseActual){ toast('Conecta y espera a que termine la sincronización', true); return; }
     if(confirm('¿Eliminar los ' + DB.discos.length + ' discos?')){
-      crearPuntoRecuperacion('Antes de vaciar la colección').then(function(){
-        guardarDeshacer(DB.discos.slice(), 'vaciar la colección');
-        DB.discos = []; persist(); toast('Colección vaciada');
-      }).catch(function(){ toast('No se ha vaciado: no se pudo guardar la copia previa', true); });
+      w.disabled=true;vaciarColeccionProtegido(true).finally(function(){w.disabled=false;});
     }
   };
   var cf = box.querySelector('#copiarFallos');
@@ -250,3 +309,47 @@ function paintDb(){
   montarAyudas(box);
 }
 
+
+function abrirRendimientoLocal(){
+  var etiquetas={inicio:'Inicio local',biblioteca:'Biblioteca',busqueda:'Búsqueda',orden:'Ordenación',guardado:'Guardado local'};
+  var filas=resumenMedidasLocales().map(function(m){
+    return '<div class="fila"><div><div class="ft">'+etiquetas[m.nombre]+'</div><div class="fs">'+m.n+' muestras</div></div><b>'+(m.mediana===null?'—':m.mediana.toFixed(1)+' ms')+'</b></div>';
+  }).join('');
+  return sheet('Rendimiento local','<p>Mediana de hasta 30 operaciones por tipo, solo de esta sesión. No incluye datos de discos ni credenciales.</p>'+filas,null,true);
+}
+
+/* Búsqueda universal: ranking determinista y acotado, exclusivamente datos locales. */
+function accionesPaletaDisponibles(acciones){
+  if(!readOnly)return acciones.slice();
+  return acciones.filter(function(a){return !['Añadir disco','Añadir a deseos','Escanear código de barras','Completar fichas','Revisar y actualizar todo','Seleccionar varios discos'].includes(a.t);});
+}
+function resultadosPaleta(q,acciones){
+  var term=plain(q);if(!term)return [];
+  var ranked=[],artistas=new Map(),vistos=new Set(),out=[];
+  var ref=Edition.releaseUrl(q),numero=/^\d+$/.test(q)?q:'';
+  DB.discos.forEach(function(d){
+    var t=plain(d.titulo),a=plain(d.artista),pista=null,s=0,por='';
+    if(ref&&Edition.release(d)===ref || numero&&String(Edition.release(d))===numero){s=120;por='Release';}
+    else if(numero&&plain(d.codigoBarras)===numero){s=115;por='Código de barras';}
+    else if(t===term){s=100;por=d.formato;}
+    else if(a===term){s=95;por=d.formato;}
+    else if(t.startsWith(term)||a.startsWith(term)){s=85;por=d.formato;}
+    else if(t.indexOf(term)>=0||a.indexOf(term)>=0||plain(d.artista+' '+d.titulo).indexOf(term)>=0){s=75;por=d.formato;}
+    else if(plain(d.numeroCatalogo).indexOf(term)>=0){s=70;por='Catálogo';}
+    else if((pista=(d.tracklist||[]).find(function(x){return plain(x.titulo).indexOf(term)>=0;}))){s=60;por='Canción';}
+    else if(plain(d.sello).indexOf(term)>=0||plain(d.notas).indexOf(term)>=0){s=50;por='Ficha';}
+    if(s)ranked.push({d:d,score:s,por:por,pista:pista});
+    if(d.artista&&a.indexOf(term)>=0&&!artistas.has(a))artistas.set(a,d.artista);
+  });
+  ranked.sort(function(a,b){return b.score-a.score || String(a.d.titulo).localeCompare(String(b.d.titulo),'es') || String(a.d.id).localeCompare(String(b.d.id));});
+  function mete(d,por,pista){if(vistos.has(d.id))return;vistos.add(d.id);out.push({id:d.id,d:d,t:d.titulo,s:d.artista+' · '+(d['año']||'')+(pista?' · ♪ '+pista.titulo:'')+(d.lista==='deseos'?' · deseos':''),img:d.portada,k:por});}
+  ranked.slice(0,10).forEach(function(x){mete(x.d,x.por,x.pista);});
+  Array.from(artistas.values()).slice(0,3).forEach(function(a){out.push({t:a,s:'Colección y deseos · sin conexión',k:'Artista',run:function(){verArtista(a);}});});
+  buscarInteligente(q).forEach(function(x){if(out.length<14)mete(x.d,x.por);});
+  if(!readOnly && ranked.length && ranked[0].score>=85 && ranked[0].d.lista!=='deseos' && (ranked.length===1 || ranked[0].score>ranked[1].score)){
+    var mejor=ranked[0].d;
+    out.push({t:(escuchadoHoy(mejor)?'Quitar escucha: ':'Marcar escucha: ')+mejor.titulo,s:'Registro de hoy',k:'Escucha',run:function(){marcarEscucha(mejor.id);renderAll();}});
+  }
+  accionesPaletaDisponibles(acciones).filter(function(a){return plain(a.t+' '+a.s).indexOf(term)>=0;}).slice(0,6).forEach(function(a){out.push(a);});
+  return out;
+}

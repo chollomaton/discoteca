@@ -33,11 +33,8 @@ for(const remember of [true,false]){
 }
 console.log('✓ app-update one-shot; recordar=false también persiste en reload normal');
 c.CFG={...secrets,recordarClaves:true};await c.guardarCfg();c.prepararCfgActualizacion();
-// Execute the credential-clearing portion of the real disconnect handler.
-c.SHA='';c.toast=()=>{};
-const off=core.indexOf('    CFG = configSinClaves(CFG);',core.indexOf("if($('#sOff'))"));
-vm.runInContext(core.slice(off,core.indexOf('    readOnly = true;',off)),c);
-await new Promise(r=>setTimeout(r,0));
+// Execute the same awaited helper as the real disconnect handler.
+c.SHA='';await c.desconectarCfg();
 for(const k of c.CLAVES_CFG){assert.equal(record[k],'');assert.equal(JSON.parse(local.get('cfg'))[k],'');}
 assert.equal(session.size,0);
 assert.deepEqual(fs.readFileSync('datos.json'),execFileSync('git',['show','HEAD:datos.json'],{maxBuffer:20*1024*1024}));

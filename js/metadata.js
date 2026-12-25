@@ -1,12 +1,10 @@
 /* Metadata externa y enriquecimiento. APIs globales conservadas; carga antes de bootstrap. */
 /* ---------- Wikipedia en español ---------- */
-var wikiCache = {};
 function wikiBuscar(termino){
-  if(wikiCache[termino]) return Promise.resolve(wikiCache[termino]);
   var api = 'https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=extracts|pageimages'
     + '&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=300&redirects=1&generator=search&gsrlimit=1&gsrsearch='
     + encodeURIComponent(termino);
-  return fetch(api).then(function(r){ return r.json(); }).then(function(j){
+  return jget(api,'wiki',350).then(function(j){
     var pages = j && j.query && j.query.pages;
     if(!pages) throw new Error('sin resultados');
     var k = Object.keys(pages)[0], p = pages[k];
@@ -17,7 +15,6 @@ function wikiBuscar(termino){
       img: p.thumbnail ? p.thumbnail.source : '',
       url: 'https://es.wikipedia.org/wiki/' + encodeURIComponent(p.title.replace(/ /g, '_'))
     };
-    wikiCache[termino] = res;
     return res;
   });
 }
@@ -99,8 +96,10 @@ function duracionTotal(d){
 }
 function cargarExtra(d, sinGuardar){
   if(!d.mbid) return Promise.reject(new Error('sin mbid'));
-  return mbGet('release/' + d.mbid + '?inc=artist-rels+label-rels+release-groups+genres+ratings+recordings')
+  var solicitado=d.mbid,g=guardiaConsultaEdicion(d);
+  return mbGet('release/' + solicitado + '?inc=artist-rels+label-rels+release-groups+genres+ratings+recordings')
     .then(function(r){
+      g.comprobar();if(String(r.id||'').toLowerCase()!==String(solicitado).toLowerCase())throw Error('Release MusicBrainz distinto');
       var rg = r['release-group'] || {};
       var creditos = {};
       (r.relations || []).forEach(function(rel){
@@ -127,10 +126,11 @@ function cargarExtra(d, sinGuardar){
         votos: (rg.rating && rg.rating['votes-count']) || 0,
         tags: tags,
         creditos: creditos,
+        releaseId:String(solicitado),
         cargado: nowISO()
       };
+      var antes=d.extra&&Object.assign({},d.extra),nuevo=Object.assign({},ex);if(antes){delete antes.cargado;delete nuevo.cargado;if(JSON.stringify(antes)===JSON.stringify(nuevo))return d.extra;}
       d.extra = ex;
-      if(!d.codigoBarras && ex.barcode) d.codigoBarras = ex.barcode;
       if(!sinGuardar) persist(true);
       return ex;
     });
@@ -191,8 +191,10 @@ var CREDITOS_DG = {
 };
 function cargarDiscogs(d, sinGuardar){
   if(!hayDiscogs()) return Promise.reject(new Error('sin token'));
-  var busca = resolverDiscogs(d);
-  return busca.then(function(r){
+  var g=guardiaConsultaEdicion(d);
+  return resolverDiscogs(d).then(function(r){
+    g.comprobar();
+    var antes=JSON.stringify(d), prev=d.tecnica;
     var comp = {}, cred = {};
     (r.companies || []).forEach(function(c){
       var k = COMPANIAS[c.entity_type_name] || null;
@@ -228,34 +230,18 @@ function cargarDiscogs(d, sinGuardar){
       quieren: (r.community && r.community.want) || 0,
       companias: comp, creditos: cred, ids: ids, cargado: nowISO()
     };
-    /* posiciones de corte (A1, B2…), muy útiles en vinilo */
-    var pistas = (r.tracklist || []).filter(function(t){ return !t.type_ || t.type_ === 'track'; });
-    if(pistas.length && d.tracklist.length && !protegido(d, 'tracklist')){
-      var cambio = false;
-      d.tracklist.forEach(function(t, i){
-        var p = pistas[i];
-        if(p && p.position && plain(p.title).slice(0, 8) === plain(t.titulo).slice(0, 8) && !t.pos){
-          t.pos = p.position;
-          var mm = String(p.position).match(/^(\d+)-/);
-          if(mm) t.disco = +mm[1];
-          cambio = true;
-        }
-      });
-      if(cambio) d.tracklist = d.tracklist.slice();
+    // La misma aplicación autoritativa que Completar, sin cambiar campos manuales.
+    aplicarDiscogsExacto(d,r);
+    tec.releaseId=String(r.id);
+    // El precio consultado expresamente no se pierde al actualizar los créditos.
+    if(prev && (!prev.releaseId || prev.releaseId===tec.releaseId)){
+      if(prev.precio){tec.precio=prev.precio;tec.precioFecha=prev.precioFecha;tec.valor=prev.valor;}
+      var antesTec=Object.assign({},prev), despuesTec=Object.assign({},tec);
+      delete antesTec.cargado;delete despuesTec.cargado;
+      if(JSON.stringify(antesTec)===JSON.stringify(despuesTec))tec.cargado=prev.cargado || tec.cargado;
     }
-    if(!d.discogs && tec.url) d.discogs = tec.url;
-    /* Si no tenías país guardado, se rellena con el de Discogs. Si ya tenías
-       uno y no coincide, NO se sustituye en silencio -eso perdería el aviso
-       de discrepancia sin que nadie lo revisara-: se deja tal cual y es
-       consistenciaIdentificadores() quien avisa de la diferencia en la ficha. */
-    if(tec.pais && !d.pais && !protegido(d, 'pais')){
-      var codigo = codigoDePaisDiscogs(tec.pais);
-      if(codigo) d.pais = codigo;
-    }
-    d.discogsReleaseId = String(r.id); d.discogsMasterId = String(r.master_id || '');
-    d.editionStatus = 'verified'; d.metadataSource = 'discogs';
-    d.tecnica = tec;
-    if(!sinGuardar) persist(true);
+    d.tecnica=tec;
+    if(g.real && !sinGuardar && JSON.stringify(d)!==antes)persist(true);
     return tec;
   });
 }
@@ -306,13 +292,73 @@ function pintaConsistencia(caja, d){
   if(!caja) return;
   var aviso = consistenciaIdentificadores(d);
   var fotoVieja = fotoDiscoDesactualizada(d);
-  if(!aviso.length && !fotoVieja){ caja.innerHTML = ''; return; }
+  var campos={sello:'Sello',numeroCatalogo:'Catálogo',pais:'País',formatoDetalle:'Formato',codigoBarras:'Código de barras',anioEdicion:'Año de edición',portada:'Portada',tracklist:'Tracklist',titulo:'Título',artista:'Artista',año:'Año',genero:'Género'};
+  var fuentes=Object.keys(campos).filter(function(k){return protegido(d,k) || d.fuentesCampos && d.fuentesCampos[k];}).map(function(k){
+    var f=d.fuentesCampos && d.fuentesCampos[k];
+    var fuente=protegido(d,k)?'Manual':f.fuente==='discogs'?'Discogs · Release '+String(f.release||''):String(f.fuente||'');
+    if(f && k==='portada' && f.ancho && f.alto && !protegido(d,k))fuente+=' · '+f.ancho+' × '+f.alto;
+    return '<div class="fila"><span>'+esc(campos[k])+'</span><b>'+esc(fuente)+'</b></div>';
+  }).join('');
+  var equivalencias={catalog:'Catálogo',country:'País',year:'Año de edición',format:'Formato',artistId:'Identificador de artista',master:'Master',release:'Release',obra:'Obra'};
+  var conflictos=(d.conflictosEdicion||[]).map(function(k){return campos[k]||equivalencias[k]||k;});
   var partes = [];
+  var sinDatos=Edition.ausencias(d);
+  if(sinDatos.length)partes.push('Discogs no publica para este Release: '+esc(sinDatos.map(function(k){return campos[k]||k;}).join(', '))+'. Puedes completar estos datos a mano; no se consideran errores pendientes.');
+  if(conflictos.length)partes.push('Edición por revisar: '+esc(conflictos.join(', '))+'. Los campos manuales permanecen intactos.');
   if(aviso.length) partes.push(aviso.map(function(x){ return x.campo + ': tú tienes ' + esc(x.tuyo) + ', Discogs dice ' + esc(x.discogs); }).join('. ')
     + '. Puede que esta no sea exactamente tu edición, o que uno de los dos esté equivocado. Tú, con el disco en la mano, lo sabes mejor.');
   if(fotoVieja) partes.push('La fotografía del soporte pertenece a otro MusicBrainz Release: se guardó antes de elegir esta edición. '
     + 'Puede que ya no corresponda exactamente a este disco.');
-  caja.innerHTML = '<div class="warnb" style="margin-bottom:14px">' + I.warn + '<span>' + partes.join('<br><br>') + '</span></div>';
+  caja.innerHTML = (partes.length?'<div class="warnb" style="margin-bottom:14px">'+I.warn+'<span>'+partes.join('<br><br>')+'</span></div>':'')+(fuentes?'<details class="plega"><summary>Procedencia de los campos</summary>'+fuentes+'</details>':'');
+}
+/* El formulario trabaja sobre borrador: nunca convierte automáticamente los
+   datos de proveedor en "manuales", ni altera una ficha antes de Guardar. */
+function volcarFormularioEdicion(d,r,$,portada,tracks,auto){
+  if(!r || r.confianza==='baja')throw Error('Coincidencia incierta');
+  var exacto=r.editionStatus==='verified' && Edition.release(r), fuente=r.metadataSource||'complementaria';
+  var salida={portada:portada,tracks:tracks};
+  function aplicarCampo(k,actual,v,escribir){
+    var base=Object.prototype.hasOwnProperty.call(auto.valores,k)?auto.valores[k]:d[k];
+    if(k==='tracklist'){actual=normTracks(actual);v=normTracks(v);base=normTracks(base);}
+    if(!v || Array.isArray(v)&&!v.length || protegido(d,k) || !valoresIguales(actual,base))return;
+    var f=r.fuentesCampos && r.fuentesCampos[k];
+    if(exacto && (!f || f.fuente!=='discogs' || String(f.release)!==String(exacto)))return;
+    if(!exacto && (Array.isArray(actual)?actual.length:!!actual))return;
+    if(k==='portada' && exacto && v!==actual && actual && !(r.fuentesCampos && r.fuentesCampos.portada))return;
+    escribir(v);auto.valores[k]=v;
+    auto.fuentes[k]=f?Object.assign({},f):{fuente:fuente};
+  }
+  var inputs={'año':'#fY',sello:'#fL',numeroCatalogo:'#fC',pais:'#fP',formatoDetalle:'#fF',genero:'#fG'};
+  Object.keys(inputs).forEach(function(k){var el=$(inputs[k]);aplicarCampo(k,el.value,r[k],function(v){el.value=v;});});
+  aplicarCampo('portada',portada,r.portada,function(v){salida.portada=v;$('#fU').value=v;});
+  aplicarCampo('tracklist',tracks,conservarFavoritas(normTracks(r.tracklist),tracks),function(v){salida.tracks=v;});
+  if(exacto)auto.edicion=r;
+  else if(r.mbid && !Edition.release(d)){d.mbid=r.mbid;$('#fU2').value='https://musicbrainz.org/release/'+r.mbid;}
+  if(r.rgid && !d.rgid)d.rgid=r.rgid;
+  return salida;
+}
+function finalizarFormularioEdicion(n,d,ref,auto){
+  var r=auto.edicion;
+  if(r && ref && ref.tipo==='discogs' && ref.id===Edition.release(r)){
+    n.discogsReleaseId=ref.id;n.discogsMasterId=r.discogsMasterId;n.discogsArtistId=r.discogsArtistId;
+    n.editionStatus='verified';n.metadataSource='discogs';n.confianza='';
+    n.anioEdicion=r.anioEdicion || n.anioEdicion;n.ausenciasDiscogs=Edition.limpiarAusencias(r.ausenciasDiscogs);
+    n.conflictosEdicion=(r.conflictosEdicion||[]).slice();
+    if(r.codigoBarras && r.fuentesCampos.codigoBarras && !protegido(d,'codigoBarras')){n.codigoBarras=r.codigoBarras;n.fuentesCampos.codigoBarras=r.fuentesCampos.codigoBarras;}
+    ['numeroCatalogo','pais','sello','formatoDetalle','tracklist','portada'].forEach(function(k){
+      var f=r.fuentesCampos[k];if(!f || f.release!==ref.id || !protegido(n,k) || valoresIguales(n[k],r[k]))return;
+      if(n.conflictosEdicion.indexOf(k)<0)n.conflictosEdicion.push(k);
+      if(k==='numeroCatalogo' || k==='pais')n.editionStatus='review';
+    });
+  }
+  Object.keys(auto.valores).forEach(function(k){
+    if(protegido(d,k) || !valoresIguales(n[k],auto.valores[k]))return;
+    var f=auto.fuentes[k];
+    if(f && f.fuente==='discogs' && (!ref || ref.tipo!=='discogs' || String(f.release)!==ref.id))return;
+    delete n.editado[k];if(f)n.fuentesCampos[k]=f;
+  });
+  Object.keys(n.fuentesCampos).forEach(function(k){if(protegido(n,k))delete n.fuentesCampos[k];});
+  refrescarFaltan(n);
 }
 function pintaTecnica(caja, d){
   if(!caja) return;
@@ -336,17 +382,10 @@ function pintaTecnica(caja, d){
   Object.keys(t.creditos).forEach(function(k){ f(k, t.creditos[k], true); });
   if(t.nota) f('Nota en Discogs', t.nota.toFixed(2) + ' / 5 (' + t.votos + ' votos)');
   if(t.tienen) f('En Discogs', t.tienen + ' lo tienen · ' + t.quieren + ' lo buscan');
-  if(t.precio && t.precio.tipo === 'suerte'){
-    var s2 = t.precio.moneda === 'EUR' ? '€' : (t.precio.moneda || 'EUR');
-    var niveles = [
-      t.precio.bajo != null ? t.precio.bajo.toFixed(0) + ' ' + s2 : null,
-      t.precio.media != null ? t.precio.media.toFixed(0) + ' ' + s2 : null,
-      t.precio.alto != null ? t.precio.alto.toFixed(0) + ' ' + s2 : null
-    ].filter(Boolean);
-    f('Precio bajo / medio / alto', niveles.join(' · '));
-  }else if(t.valor != null && t.valor > 0){
-    f('Desde', t.valor.toFixed(2) + ' €');
-  }
+  var precio=precioF15(d);
+  if(precio){
+    f('Precio Discogs',precio.valor.toFixed(2)+' '+precio.moneda+' · '+precio.fecha.slice(0,10)+(precio.caducado?' · caducado':'')+(precio.tipo==='suerte'?' · sugerido':' · anunciado'));
+  }else if(t.precio || t.valor){f('Precio anterior','Sin Release, moneda o fecha verificable; excluido de los totales');}
   if(!filas.length){ caja.innerHTML = ''; return; }
   caja.innerHTML = '<details class="plega"><summary>Ficha técnica'
     + '<svg class="ic ch" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></summary>'
@@ -383,7 +422,8 @@ function marcarRevisado(d, faltan){
    Lo demás se intenta, pero si no existe no deja el disco pendiente para siempre. */
 function faltaEsencial(d){
   var f = [];
-  if(!d.mbid) f.push('identificador');
+  if(!d.mbid && !(typeof Edition!=='undefined' && Edition.release(d) && !Edition.contradiccionRelease(d) && d.editionStatus==='verified')) f.push('identificador');
+  if(typeof Edition!=='undefined' && Edition.esenciales) return f.concat(Edition.esenciales(d).map(function(k){return k==='genero'?'género':k;}));
   if(!d.portada) f.push('portada');
   if(!d.tracklist.length) f.push('tracklist');
   if(!d['año']) f.push('año');
@@ -450,7 +490,7 @@ function pantallaRevision(){
   var est = estadoRevision();
   var body =
     '<div class="warnb info">' + I.info + '<span>Recorre tus ' + ds.length + ' discos y rellena '
-    + '<b>solo lo que esté vacío</b>: identificadores, tracklist con sus caras, sello, catálogo, país, '
+    + (hayDiscogs() ? '<b>los datos que falten y corrige campos físicos automáticos de un Release verificado</b>' : '<b>solo lo que esté vacío</b>') + ': identificadores, tracklist con sus caras, sello, catálogo, país, '
     + 'créditos, enlace de Apple Music y foto del disco. '
     + '<b>No toca nada de lo que hayas escrito tú</b>, ni tus estrellas, escuchas, etiquetas, notas o precios.</span></div>'
     + '<div class="kpis" style="margin-bottom:16px">'
@@ -546,7 +586,7 @@ async function revisarTodo(s, lista){
 function listaPendientes(lista){
   var s = sheet('Discos con algo pendiente',
     '<p style="font-size:14px;color:var(--txt2);line-height:1.5;margin:0 0 14px">'
-    + 'Los que <b style="color:var(--txt)">no están en ninguna base</b> no tienen arreglo automático. '
+    + 'Una ausencia confirmada por Discogs no se considera un error pendiente. '
     + 'Los que <b style="color:var(--txt)">no se encontraron</b> se resuelven pegando su enlace de MusicBrainz '
     + 'en la ficha, o eligiendo la edición correcta.</p>'
     + '<div class="tl">' + lista.map(function(d){
@@ -573,7 +613,7 @@ function resumenImposibles(){
   });
   var ks = Object.keys(m);
   if(!ks.length) return '';
-  return '<div class="tl-hd" style="margin-top:18px"><h4>Lo que no está en ninguna base</h4></div>'
+  return '<div class="tl-hd" style="margin-top:18px"><h4>Datos todavía no disponibles</h4></div>'
     + '<div class="creds">' + ks.sort(function(a, b){ return m[b] - m[a]; }).map(function(k){
         return '<div class="cred"><span class="k">Sin ' + esc(k) + '</span><span class="v">'
           + m[k] + ' de ' + ds.length + '</span></div>';
@@ -621,14 +661,7 @@ async function revisarDisco(d, res){
       }
     }
   }
-  /* 3. Apple Music y portada (solo si falta alguna de las dos) */
-  if(!d.appleUrl || !d.portada){
-    var hit = await itBuscar(d.titulo, d.artista).catch(function(){ return null; });
-    if(hit){
-      if(!d.appleUrl && !protegido(d, 'appleUrl') && hit.c.collectionViewUrl){ d.appleUrl = hit.c.collectionViewUrl; res.apple++; }
-      if(!d.portada && !protegido(d, 'portada') && hit.c.artworkUrl100) d.portada = artBig(hit.c.artworkUrl100, 600);
-    }
-  }
+  /* 3. Apple Music y portada: enrich ya intentó el complemento con confianza suficiente. */
   /* 4. foto del disco físico */
   if(!d.fotoDisco && !protegido(d, 'fotoDisco') && !d.sinFoto && d.mbid){
     var url = await fotoDelSoporte(d.mbid, d.rgid).catch(function(){ return ''; });
@@ -652,3 +685,47 @@ async function revisarDisco(d, res){
   }
 }
 
+
+/* ---------- carátulas públicas adyacentes (solo memoria) ---------- */
+var arteAdyacente=new Map(), bytesArteAdyacente=0, cargaArteAdyacente=false;
+function urlArtePublico(u){
+  try{
+    var url=new URL(u);
+    if(url.protocol!=='https:' || url.username || url.password || url.port || url.search || url.hash)return '';
+    if(!['coverartarchive.org','i.discogs.com'].includes(url.hostname) && !/^is[0-9]+\.mzstatic\.com$/.test(url.hostname))return '';
+    return url.href;
+  }catch(e){return '';}
+}
+function atributosArtePrecargado(u){return arteAdyacente.has(urlArtePublico(u))?' crossorigin="anonymous" referrerpolicy="no-referrer"':'';}
+function precargarArteAdyacente(ficha,modal){
+  var u=urlArtePublico(ficha && ficha.portada);
+  if(!u || navigator.onLine===false || navigator.connection && navigator.connection.saveData)return;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-data: reduce)').matches)return;
+  if(arteAdyacente.has(u)){
+    var previo=arteAdyacente.get(u);arteAdyacente.delete(u);arteAdyacente.set(u,previo);return;
+  }
+  // No descargar portadas que ya están visibles/cargadas, ni más de una a la vez.
+  if(Array.from(document.images).some(function(img){return img.complete && img.naturalWidth && img.src===u;}))return;
+  setTimeout(function(){
+    if(!modal.isConnected || cargaArteAdyacente || arteAdyacente.has(u) || navigator.onLine===false)return;
+    cargaArteAdyacente=true;
+    var img=new Image(),timeout;
+    function terminar(){
+      clearTimeout(timeout);img.onload = null;img.onerror = null;cargaArteAdyacente=false;
+    }
+    img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
+    img.onload = function(){
+      var bytes=img.naturalWidth*img.naturalHeight*4;
+      if(bytes>0 && bytes<=8*1024*1024){
+        arteAdyacente.set(u,{img:img,bytes:bytes});bytesArteAdyacente+=bytes;
+        while(arteAdyacente.size>6 || bytesArteAdyacente>8*1024*1024){
+          var k=arteAdyacente.keys().next().value;bytesArteAdyacente-=arteAdyacente.get(k).bytes;arteAdyacente.delete(k);
+        }
+      }
+      terminar();
+    };
+    img.onerror = terminar;
+    timeout=setTimeout(function(){terminar();img.removeAttribute('src');},8000);
+    img.src=u;
+  },350);
+}

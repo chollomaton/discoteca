@@ -1,0 +1,17 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const c=vm.createContext({console,URL,URLSearchParams,localStorage:{getItem:()=>null},navigator:{},document:{addEventListener(){}},window:{addEventListener(){}},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0});
+for(const f of ['edition','core','library','transfer','features','metadata','insights','stats','settings','quality'])vm.runInContext(fs.readFileSync('js/'+f+'.js','utf8'),c,{filename:f});
+const fecha='2026-12-25T10:00:00Z',dia='2026-12-25',fixture=(id,extras={})=>c.normDisc({id,artista:'Fixture',titulo:'Disco '+id,formato:'CD',lista:'coleccion',notas:'private',discogsReleaseId:'10',...extras});
+const doc={version:4,discos:[fixture('a',{genero:'Rock',etiquetas:['old']}),fixture('b',{escuchas:1,escuchasFechas:[dia]}),fixture('c'),fixture('w',{lista:'deseos'})],borrados:[]};
+const before=JSON.stringify(doc),one=JSON.stringify(doc.discos[2]);
+let r=c.construirLoteF15(doc,['a','b'],'editar',{genero:'Jazz',etiqueta:'old,new,new'},fecha,dia);
+assert.equal(r.previos.length,2);assert.equal(r.doc.discos[0].editado.genero,true);assert.equal(r.doc.discos[0].modsCampos.genero,fecha);assert.equal(r.doc.discos[0].notas,'private');assert.equal(r.doc.discos[0].discogsReleaseId,'10');
+assert.equal(JSON.stringify(r.doc.discos[2]),one);assert.equal(JSON.stringify(doc),before);
+assert.deepEqual([...r.doc.discos[0].etiquetas],['old','new']);
+assert.equal(c.construirLoteF15(r.doc,['a','b'],'editar',{genero:'Jazz',etiqueta:'new'},fecha,dia).previos.length,0);
+r=c.construirLoteF15(doc,['a','b'],'oir',null,fecha,dia);assert.equal(r.previos.length,1);assert.equal(r.doc.discos[1].escuchas,1);assert.equal(r.doc.discos[0].escuchas,1);
+r=c.construirLoteF15(doc,['a'],'wish',null,fecha,dia);assert.equal(r.doc.discos[0].wishScope,'release');assert.equal(r.doc.discos[0].notas,'private');
+r=c.construirLoteF15(doc,['a','b'],'del',null,fecha,dia);assert.equal(r.doc.discos.length,2);assert.deepEqual([...r.doc.borrados.map(x=>x.id)],['a','b']);
+assert.throws(()=>c.construirLoteF15(doc,['w'],'del',null,fecha,dia),/selección/);
+assert.throws(()=>c.construirLoteF15({...doc,borrados:Array.from({length:400},(_,i)=>({id:'old'+i,fecha}))},['a'],'del',null,fecha,dia),/Demasiados/);
+assert.equal(JSON.stringify(doc),before);console.log('F15 W7 batch: clone, no-op, field stamps/manual, exact scope, wish, listening, tombstone cap and no original mutation PASS');

@@ -201,6 +201,16 @@ function normTracks(tl){
     return o;
   }).filter(function(t){ return t.titulo; });
 }
+function normalizarFuentesCampos(x){
+  var out={};
+  if(!x || typeof x!=='object' || Array.isArray(x))return out;
+  ['titulo','artista','año','sello','numeroCatalogo','pais','formatoDetalle','genero','codigoBarras','portada','tracklist','anioEdicion','appleUrl','mbid','rgid','fotoDisco'].forEach(function(k){
+    var f=x[k];if(!f || typeof f!=='object' || !['discogs','musicbrainz','apple','complementaria'].includes(f.fuente))return;
+    var o={fuente:f.fuente};if(f.fuente==='discogs' && /^[1-9]\d*$/.test(String(f.release||'')))o.release=String(f.release);
+    if(k==='portada' && Number.isFinite(f.ancho) && Number.isFinite(f.alto) && f.ancho>0 && f.alto>0 && f.ancho<=20000 && f.alto<=20000){o.ancho=f.ancho;o.alto=f.alto;}
+    out[k]=o;
+  });return out;
+}
 function normDisc(d){
   d = d || {};
   var y = String(d['año'] || d.anio || d.year || '').trim();
@@ -210,13 +220,13 @@ function normDisc(d){
   return {
     id: d.id || uid(),
     lista: d.lista === 'deseos' ? 'deseos' : 'coleccion',
-    artista: limpiaNombre(d.artista || d.artist || ''),
+    artista: typeof d.artista==='string' ? d.artista : limpiaNombre(d.artist || ''),
     titulo: d.titulo || d.title || '',
     'año': y,
     formato: fmt,
     formatoDetalle: d.formatoDetalle || (d.formato && d.formato !== 'CD' && d.formato !== 'Vinilo' ? d.formato : ''),
     genero: d.genero || d.genre || '',
-    sello: limpiaSello(d.sello || d.label || ''),
+    sello: typeof d.sello==='string' ? d.sello : limpiaSello(d.label || ''),
     numeroCatalogo: d.numeroCatalogo || d.catalogNumber || '',
     pais: d.pais || d.country || '',
     estado: d.estado || d.condition || '',
@@ -232,6 +242,9 @@ function normDisc(d){
     mbid: d.mbid || '', rgid: d.rgid || '', discogs: d.discogs || '',
     discogsArtistId: d.discogsArtistId || '', discogsReleaseId: d.discogsReleaseId || '', discogsMasterId: d.discogsMasterId || '',
     editionStatus: d.editionStatus || '', metadataSource: d.metadataSource || '',
+    fuentesCampos: normalizarFuentesCampos(d.fuentesCampos),
+    conflictosEdicion: Array.isArray(d.conflictosEdicion) ? d.conflictosEdicion.slice(0,12) : [],
+    ausenciasDiscogs: typeof Edition!=='undefined'?Edition.limpiarAusencias(d.ausenciasDiscogs):{},
     wishScope: d.wishScope || (d.lista === 'deseos' ? (d.discogsReleaseId || /release\/\d+/.test(d.discogs || '') ? 'release' : 'work') : ''), anioEdicion: d.anioEdicion || '',
     codigoBarras: d.codigoBarras || '',
     confianza: d.confianza || '',
@@ -350,7 +363,7 @@ var CAMPOS_LIGEROS = ['estadoFunda', 'fechaCompra', 'precioCompra', 'valorMercad
   'etiquetas', 'ubicacion', 'valoracion', 'escuchas', 'escuchasFechas', 'ultimaEscucha',
   'prestadoA', 'prestadoDesde', 'enlazado', 'editado', 'sinFoto', 'ejemplares',
   'revisado', 'confianza', 'color', 'appleUrl', 'fotoDiscoMbid', 'faltan',
-  'modsBase', 'modsCampos', 'discogsArtistId','discogsReleaseId','discogsMasterId','editionStatus','metadataSource','wishScope','anioEdicion'];
+  'modsBase', 'modsCampos', 'discogsArtistId','discogsReleaseId','discogsMasterId','editionStatus','metadataSource','wishScope','anioEdicion','fuentesCampos','conflictosEdicion','ausenciasDiscogs'];
 function esDefectoReconstruible(campo, valor){
   if(campo === 'ejemplares') return !valor || valor === 1;
   if(Array.isArray(valor)) return valor.length === 0;
@@ -402,7 +415,7 @@ function deseos(){ return DB.discos.filter(function(d){ return d.lista === 'dese
 function dupSet(){
   return Edition.duplicates(coleccion());
 }
-function incompleto(d){ return !d.portada || d.tracklist.length === 0 || !d.genero || !d['año'] || !d.sello; }
+function incompleto(d){ return typeof Edition!=='undefined'?Edition.status(d).incomplete:!d.portada || d.tracklist.length === 0 || !d.genero || !d['año'] || !d.sello; }
 function todasEtiquetas(){
   var m = {};
   DB.discos.forEach(function(d){ d.etiquetas.forEach(function(t){ m[t] = (m[t] || 0) + 1; }); });
@@ -518,6 +531,7 @@ function anunciarEstado(canal, msg){
 function montarAccesibilidad(){
   function actualizar(){
     montarAyudas(document);
+    document.querySelectorAll('svg.ic:not([aria-hidden])').forEach(function(ic){ic.setAttribute('aria-hidden','true');ic.setAttribute('focusable','false');});
     document.querySelectorAll('.seg button').forEach(function(b){
       b.setAttribute('aria-pressed', String(b.classList.contains('on')));
     });
@@ -597,17 +611,32 @@ function idbOpen(){
   });
   return idbConexion;
 }
-function idbSet(k, val){
+function idbSetMany(entries, comprobar){
   return idbOpen().then(function(db){
     return new Promise(function(res, rej){
-      var tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(val, k);
+      var tx = db.transaction(IDB_STORE, 'readwrite'), falloComprobacion = null;
       tx.oncomplete = function(){ res(true); };
       tx.onerror = function(){ rej(tx.error); };
-      tx.onabort = function(){ rej(tx.error || new Error('Escritura cancelada')); };
+      tx.onabort = function(){ rej(falloComprobacion || tx.error || new Error('Escritura cancelada')); };
+      try{
+        var store = tx.objectStore(IDB_STORE);
+        function escribir(){ entries.forEach(function(entry){ store.put(entry[1], entry[0]); }); }
+        if(comprobar){
+          var q = store.get(K_DATOS), respaldo = store.get('lastKnownGood');
+          respaldo.onsuccess = function(){
+            try{ comprobar(q.result,respaldo.result); escribir(); }
+            catch(e){ falloComprobacion = e; tx.abort(); }
+          };
+        }else escribir();
+      }catch(e){
+        // Una excepción síncrona también debe cancelar las escrituras ya encoladas.
+        try{ tx.abort(); }catch(ignored){}
+        rej(e);
+      }
     });
   });
 }
+function idbSet(k, val){ return idbSetMany([[k, val]]); }
 function idbGet(k){
   return idbOpen().then(function(db){
     return new Promise(function(res, rej){
@@ -640,15 +669,6 @@ function escrituraSegura(remota){
   if(remota && (!configurado() || remotoValidado !== destinoConfig(CFG) + '|' + CFG.token)) return false;
   try{ validarColeccionSegura(DB); return true; }catch(e){ return false; }
 }
-function autorizarVaciadoExplicito(){
-  if(readOnly || !escrituraSegura(true))return false;
-  try{
-    var backup=JSON.parse(JSON.stringify(validarCopia(DB)));backup.motivo='Antes del vaciado confirmado';backup.creado=nowISO();
-    localStorage.setItem('discoteca.antesDeVaciar',JSON.stringify(backup));
-    localStorage.setItem('discoteca.recuperacion',JSON.stringify(backup));
-    vaciadoAutorizado=true;return true;
-  }catch(e){toast('No se pudo guardar el backup; vaciado cancelado',true);return false;}
-}
 function falloCarga(e){
   remotoValidado = '';
   readOnly = true;
@@ -667,12 +687,144 @@ function fetchColeccion(url, opciones){
     return {ok:r.ok,status:r.status,json:function(){return r.json().finally(function(){clearTimeout(timer);});},text:function(){return r.text().finally(function(){clearTimeout(timer);});}};
   }, function(e){ clearTimeout(timer); throw e; });
 }
-function guardarLocal(){
-  if(!escrituraSegura(false)) return Promise.reject(new Error('Guardado bloqueado: colección no validada'));
-  var payload = { actualizado: DB.actualizado, discos: DB.discos, borrados: DB.borrados, sha: SHA, lastSync: lastSync };
-  return idbSet('lastKnownGood', JSON.parse(JSON.stringify(payload))).then(function(){ return idbSet(K_DATOS, payload); }).then(function(){ aceptarColeccion(payload, origenColeccion); }).catch(function(){
-    try{ localStorage.setItem('discoteca.lastKnownGood', JSON.stringify(payload)); localStorage.setItem(LS_KEY, JSON.stringify(payload)); aceptarColeccion(payload, origenColeccion); }catch(e){ toast('No se pueden guardar los cambios en este dispositivo. Exporta una copia antes de cerrar.', true); throw e; }
+// Marca local de orden, no se exporta ni se sincroniza a GitHub.
+var ultimoGuardadoLocal = 0;
+function marcaCache(doc){
+  return doc && Number.isSafeInteger(doc.cacheSavedAt) && doc.cacheSavedAt >= 0 ? doc.cacheSavedAt : 0;
+}
+function candidatosCache(idb, local){
+  return [idb, local].filter(Boolean).sort(function(a,b){ return marcaCache(b) - marcaCache(a); });
+}
+var baseCache = null, colaGuardadoLocal = Promise.resolve(), conflictoLocalActivo = false, borradorConflicto = null;
+function registrarBaseCache(doc){
+  baseCache = doc ? {huella:huellaEstadoLocal(doc), marca:marcaCache(doc)} : null;
+}
+function leerCacheLS(){
+  try{return JSON.parse(localStorage.getItem(LS_KEY));}catch(e){return null;}
+}
+function comprobarBaseCache(actual, payload, respaldo){
+  var vigente = candidatosCache(actual,leerCacheLS()).find(function(doc){
+    try{validarCopia(doc);return true;}catch(e){return false;}
   });
+  // Solo reparar desde LKG si coincide con la base realmente leída al arrancar.
+  if(!vigente){
+    var lkgLS=null;
+    try{lkgLS=JSON.parse(localStorage.getItem('discoteca.lastKnownGood'));}catch(e){}
+    vigente=candidatosCache(respaldo,lkgLS).find(function(doc){try{validarCopia(doc);return true;}catch(e){return false;}});
+    if(!vigente && baseCache)throw errorConflictoLocal();
+  }
+  if(vigente && (!baseCache || huellaEstadoLocal(vigente)!==baseCache.huella)
+      && (!payload || huellaEstadoLocal(vigente)!==huellaEstadoLocal(payload))) throw errorConflictoLocal();
+}
+function errorConflictoLocal(){
+  var e=new Error('La colección cambió en otra pestaña. Exporta el borrador antes de recargar.');
+  e.code='CACHE_CONFLICT';return e;
+}
+function bloquearConflictoLocal(payload){
+  conflictoLocalActivo=true;remotoValidado='';readOnly=true;
+  clearTimeout(saveTimer);saveTimer=null;
+  document.body.classList.add('ro');
+  cargaColeccion='load_error';
+  // Borrador por pestaña, no sustituye ni la colección ni el último checkpoint.
+  try{borradorConflicto=validarCopia(DB);}catch(e){borradorConflicto=validarCopia(payload);}
+  borradorConflicto=JSON.parse(JSON.stringify(borradorConflicto));
+  try{sessionStorage.setItem('discoteca.conflicto.v1',JSON.stringify(borradorConflicto));}catch(e){}
+  marcar('err','Conflicto local: exporta tu borrador antes de recargar');
+  renderAll();
+}
+function leerBorradorConflicto(){
+  if(borradorConflicto)return borradorConflicto;
+  try{return validarCopia(JSON.parse(sessionStorage.getItem('discoteca.conflicto.v1')));}catch(e){return null;}
+}
+function exportarBorradorConflicto(){
+  var copia=leerBorradorConflicto();
+  if(copia)return descargarCopia(copia,'discoteca-borrador-conflicto');
+}
+function esperarGuardadoLocal(){return colaGuardadoLocal.then(function(){return !conflictoLocalActivo;});}
+function verificarBaseAntesDeSubir(){
+  var revision=revisionDatos;
+  return esperarGuardadoLocal().then(function(ok){
+    if(!ok || readOnly)return false;
+    return idbGet(K_DATOS).then(function(actual){
+      if(revision!==revisionDatos)return false;
+      try{comprobarBaseCache(actual);return true;}
+      catch(e){bloquearConflictoLocal(DB);return false;}
+    }).catch(function(){return false;});
+  });
+}
+function guardarLocal(){
+  var inicio=inicioMedida();
+  if(!escrituraSegura(false) || conflictoLocalActivo) return Promise.reject(new Error('Guardado bloqueado: colección no validada'));
+  // Captura inmutable y cola por pestaña; CAS dentro de la transacción compartida.
+  ultimoGuardadoLocal = Math.max(Date.now(), ultimoGuardadoLocal + 1);
+  var payload = JSON.parse(JSON.stringify({version:4, actualizado: DB.actualizado, discos: DB.discos, borrados: DB.borrados, sha: SHA, lastSync: lastSync, cacheSavedAt: ultimoGuardadoLocal}));
+  var origen = origenColeccion;
+  var tarea=colaGuardadoLocal.then(function(){
+    if(conflictoLocalActivo)throw errorConflictoLocal();
+    function escribir(){
+      function comprobar(actual,respaldo){
+        comprobarBaseCache(actual,payload,respaldo);
+        ultimoGuardadoLocal=Math.max(ultimoGuardadoLocal,marcaCache(actual)+1,marcaCache(respaldo)+1,marcaCache(leerCacheLS())+1);
+        payload.cacheSavedAt=ultimoGuardadoLocal;
+      }
+      return idbSetMany([['lastKnownGood', payload], [K_DATOS, payload]],comprobar).catch(function(e){
+        if(e.code==='CACHE_CONFLICT' || !navigator.locks)throw e;
+        // No degradar a una escritura ciega si el estado compartido no es legible.
+        return Promise.all([idbGet(K_DATOS),idbGet('lastKnownGood')]).then(function(docs){
+          comprobar(docs[0],docs[1]);
+          var texto=JSON.stringify(payload);
+          localStorage.setItem(LS_KEY, texto);
+          try{localStorage.setItem('discoteca.lastKnownGood',texto);}catch(e){}
+        });
+      });
+    }
+    return typeof navigator!=='undefined' && navigator.locks ?
+      navigator.locks.request('discoteca.coleccion.v1',escribir) : escribir();
+  }).then(function(){
+    registrarBaseCache(payload);aceptarColeccion(payload,origen);
+  }).catch(function(e){
+    if(e.code==='CACHE_CONFLICT')bloquearConflictoLocal(payload);
+    else toast('No se pueden guardar los cambios en este dispositivo. Exporta una copia antes de cerrar.', true);
+    throw e;
+  });
+  tarea.then(function(){finMedida('guardado',inicio);},function(){finMedida('guardado',inicio);});
+  colaGuardadoLocal=tarea.catch(function(){});
+  return tarea;
+}
+// Compare-and-swap local para operaciones de recuperación: no se degrada a
+// una escritura ciega si IndexedDB está inaccesible o cambió otra pestaña.
+function huellaEstadoLocal(doc){
+  return JSON.stringify({discos:Array.isArray(doc)?doc:doc.discos,borrados:doc.borrados || []});
+}
+function guardarLocalProtegido(esperado, siguiente){
+  try{validarCopia(siguiente);if(!siguiente.discos.length&&maxDiscosValidos>0&&!vaciadoAutorizado)throw new Error('Vaciado sin confirmar');}
+  catch(e){return Promise.reject(e);}
+  var payload = JSON.parse(JSON.stringify(siguiente));
+  ultimoGuardadoLocal = Math.max(Date.now(), ultimoGuardadoLocal + 1);
+  payload.cacheSavedAt = ultimoGuardadoLocal;
+  payload.sha = SHA; payload.lastSync = lastSync;
+  function escribir(){return idbOpen().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction(IDB_STORE,'readwrite'), store=tx.objectStore(IDB_STORE);
+      var conflicto=false;
+      tx.oncomplete=function(){registrarBaseCache(payload);res(payload);};
+      tx.onerror = function(){rej(tx.error);};
+      tx.onabort=function(){rej(new Error(conflicto?'La colección cambió en otra pestaña. Recarga antes de recuperar.':'No se pudo guardar la recuperación'));};
+      var req=store.get(K_DATOS);
+      req.onsuccess=function(){
+        try{
+          var actual=req.result, local=null;
+          try{local=JSON.parse(localStorage.getItem(LS_KEY));}catch(e){}
+          if(!actual || marcaCache(local)>marcaCache(actual) || huellaEstadoLocal(actual)!==esperado || huellaEstadoLocal(DB)!==esperado || !escrituraSegura(true)){
+            conflicto=true;tx.abort();return;
+          }
+          ultimoGuardadoLocal=Math.max(ultimoGuardadoLocal,marcaCache(actual)+1);payload.cacheSavedAt=ultimoGuardadoLocal;
+          store.put(payload,K_DATOS);store.put(payload,'lastKnownGood');
+        }catch(e){try{tx.abort();}catch(ignored){}rej(e);}
+      };
+    });
+  });}
+  return typeof navigator!=='undefined' && navigator.locks ? navigator.locks.request('discoteca.coleccion.v1',escribir) : escribir();
 }
 /* Claves locales redundantes solo con consentimiento; nunca en la colección. */
 var CLAVES_CFG = ['token', 'discogs', 'anthropic', 'lastfm', 'ticketmaster', 'audd'];
@@ -699,6 +851,20 @@ function combinarCfg(base, extra){
   });
   return copia;
 }
+// Una revisión explícita distingue un estado guardado de una pestaña obsoleta.
+// Los datos de conexión heredados no tienen revisión y se tratan como 0.
+function revisionCfg(cfg){ return Math.max(0, Number(cfg && cfg.revisionCfg) || 0); }
+function combinarCfgPersistida(idb, local){
+  var ri = revisionCfg(idb), rl = revisionCfg(local);
+  if(ri > rl) local = null;
+  if(rl > ri) idb = null;
+  var copia = combinarCfg(idb, local);
+  copia.revisionCfg = Math.max(ri, rl);
+  if((idb && idb.clavesBorradas) || (local && local.clavesBorradas)){
+    copia = configSinClaves(copia); copia.clavesBorradas = true;
+  }
+  return copia;
+}
 function restaurarCfg(cfg){
   var local = null, temporal = null;
   try{ local = JSON.parse(localStorage.getItem(LS_CFG)); }catch(e){}
@@ -707,30 +873,55 @@ function restaurarCfg(cfg){
     sessionStorage.removeItem(SS_CFG_UPDATE);
     if(raw && new URL(location.href).searchParams.has('app-update')) temporal = JSON.parse(raw);
   }catch(e){}
-  if(local && local.clavesBorradas) cfg = configSinClaves(cfg);
-  var copia = combinarCfg(cfg, local);
+  var copia = combinarCfgPersistida(cfg, local);
   copia.recordarClaves = true;
-  return combinarCfg(copia, temporal);
+  // El respaldo de sesión no debe reactivar claves desconectadas.
+  if(!copia.clavesBorradas && temporal && revisionCfg(temporal) >= revisionCfg(copia)) copia = combinarCfg(copia, temporal);
+  return copia;
 }
 function prepararCfgActualizacion(){
   try{ sessionStorage.setItem(SS_CFG_UPDATE, JSON.stringify(CFG)); }catch(e){}
 }
-function guardarCfg(borrar){
+function guardarCfg(borrar, explicito){
   var actual = Object.assign({}, CFG);
-  return idbGet(K_CFG).catch(function(){ return null; }).then(function(anterior){
-    var local = null;
-    try{ local = JSON.parse(localStorage.getItem(LS_CFG)); }catch(e){}
-    var persistida = borrar ? configSinClaves(actual) : combinarCfg(combinarCfg(local && local.clavesBorradas ? configSinClaves(anterior) : anterior, local), actual);
-    persistida.clavesBorradas = borrar === true || !!(local && local.clavesBorradas && !CLAVES_CFG.some(function(k){ return actual[k]; }));
-    persistida.recordarClaves = true;
-    CFG = Object.assign({}, persistida);
-    var localOk = false;
-    try{ sessionStorage.removeItem(SS_CFG_UPDATE); }catch(e){}
-    try{ localStorage.setItem(LS_CFG, JSON.stringify(persistida)); localOk = true; }catch(e){}
-    return idbSet(K_CFG, persistida).catch(function(){
-      if(!localOk) throw new Error('No se pudo guardar la configuración en este dispositivo');
+  var escribir = function(){
+    return idbGet(K_CFG).catch(function(){ return null; }).then(function(anterior){
+      var local = null;
+      try{ local = JSON.parse(localStorage.getItem(LS_CFG)); }catch(e){}
+      var previo = combinarCfgPersistida(anterior, local);
+      var rev = revisionCfg(previo), obsoleta = revisionCfg(actual) < rev;
+      if(explicito && obsoleta && !borrar) throw new Error('Los ajustes cambiaron en otra pestaña; vuelve a abrir la configuración');
+      var persistida;
+      if(borrar){
+        persistida = configSinClaves(combinarCfg(previo, actual));
+        persistida.revisionCfg = rev + 1; persistida.clavesBorradas = true;
+      }else if(!explicito && (previo.clavesBorradas || obsoleta)){
+        persistida = previo;
+      }else{
+        persistida = combinarCfg(previo, actual);
+        persistida.revisionCfg = Math.max(rev, revisionCfg(actual)) + (explicito ? 1 : 0);
+        persistida.clavesBorradas = false;
+      }
+      persistida.recordarClaves = true;
+      CFG = Object.assign({}, persistida);
+      var localOk=false,sesionOk=false;
+      try{sessionStorage.removeItem(SS_CFG_UPDATE);sesionOk=true;}catch(e){}
+      try{ localStorage.setItem(LS_CFG, JSON.stringify(persistida)); localOk = true; }catch(e){}
+      return idbSet(K_CFG,persistida).then(function(){
+        if(borrar && (!localOk || !sesionOk))throw Error('No se pudieron borrar todas las claves guardadas');
+      },function(){
+        if(borrar || !localOk)throw Error('No se pudo guardar la configuración en este dispositivo');
+      });
     });
-  });
+  };
+  // Serializa el read-modify-write en pestañas cooperantes donde Web Locks existe.
+  if(typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request)
+    return navigator.locks.request('discoteca-config', escribir);
+  return escribir();
+}
+function desconectarCfg(){
+  CFG=configSinClaves(CFG);CFG.recordarClaves=false;SHA='';if(typeof cuentaDiscogsF15!=='undefined')cuentaDiscogsF15=null;
+  return guardarCfg(true);
 }
 function validarConfig(cfg){
   if(!/^[a-zA-Z0-9-]+$/.test(cfg.owner) || !/^[a-zA-Z0-9_.-]+$/.test(cfg.repo))
@@ -742,19 +933,97 @@ function validarConfig(cfg){
   if(!cfg.token || /\s/.test(cfg.token)) throw new Error('Revisa el token');
 }
 function destinoConfig(cfg){ return [cfg.owner, cfg.repo, cfg.branch, cfg.path].join('/'); }
+// F15: historial local acotado y hash de integridad; nunca contiene CFG.
+var K_HISTORIAL = 'recuperacion.historial.v1', MAX_HISTORIAL = 6, MAX_BYTES_HISTORIAL = 8 * 1024 * 1024;
+function contenidoCheckpoint(copia){
+  return JSON.stringify({version:4, actualizado:copia.actualizado || '', discos:copia.discos,
+    borrados:copia.borrados || [], motivo:copia.motivo || '', creado:copia.creado || ''});
+}
+async function hashCheckpoint(copia){
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(contenidoCheckpoint(copia))).then(function(buf){
+    return Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
+  });
+}
+function comprobarCheckpoint(copia){
+  if(!copia) return Promise.resolve(null);
+  try{ validarCopia(copia); }catch(e){ return Promise.reject(e); }
+  if(!copia.hash && copia.checkpointVersion == null) return Promise.resolve(copia); // formato anterior a F15
+  if(copia.checkpointVersion != null && copia.checkpointVersion !== 1) return Promise.reject(new Error('Versión de checkpoint incompatible'));
+  if(!/^[a-f0-9]{64}$/.test(copia.hash)) return Promise.reject(new Error('Hash de copia inválido'));
+  return hashCheckpoint(copia).then(function(hash){
+    if(hash !== copia.hash) throw new Error('Copia de recuperación alterada');
+    return copia;
+  });
+}
+function limitarHistorial(anteriores, copia){
+  // Los checkpoints grandes se conservan como último punto, sin duplicarlos en el historial.
+  var candidatos = [copia].concat(Array.isArray(anteriores) ? anteriores.filter(function(x){
+    return x && x.hash !== copia.hash;
+  }) : []), total = 0, lista = [];
+  candidatos.some(function(x){
+    var bytes = new TextEncoder().encode(JSON.stringify(x)).length;
+    if(lista.length >= MAX_HISTORIAL) return true;
+    if(total + bytes > MAX_BYTES_HISTORIAL) return false;
+    total += bytes; lista.push(x); return false;
+  });
+  return lista;
+}
+function guardarCheckpointAtomico(clave, copia){
+  return idbOpen().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(IDB_STORE, 'readwrite'), store = tx.objectStore(IDB_STORE);
+      tx.oncomplete = function(){ res(true); };
+      tx.onerror = function(){ rej(tx.error); };
+      tx.onabort = function(){ rej(tx.error || new Error('Checkpoint cancelado')); };
+      function cancelar(e){ try{ tx.abort(); }catch(ignored){} rej(e); }
+      try{
+        store.put(copia, clave);
+        var q = store.get(K_HISTORIAL);
+        q.onsuccess = function(){
+          try{ store.put(limitarHistorial(q.result, copia), K_HISTORIAL); }
+          catch(e){ cancelar(e); }
+        };
+      }catch(e){ cancelar(e); }
+    });
+  });
+}
 function crearPuntoRecuperacion(motivo){
   var copia = {version:4, actualizado:DB.actualizado, discos:JSON.parse(JSON.stringify(DB.discos)),
     borrados:JSON.parse(JSON.stringify(DB.borrados || [])), motivo:motivo, creado:nowISO()};
   var clave = motivo === 'Antes de sincronizar' ? 'recuperacion.sync' : 'recuperacion';
-  return idbSet(clave, copia).catch(function(){
+  // Sincronizaciones ordinarias no llenan el historial de operaciones.
+  if(clave === 'recuperacion.sync') return idbSet(clave, copia).catch(function(){
     localStorage.setItem('discoteca.' + clave, JSON.stringify(copia));
+  });
+  copia.checkpointVersion = 1;
+  return hashCheckpoint(copia).then(function(hash){
+    copia.hash = hash;
+    return guardarCheckpointAtomico(clave, copia).catch(function(){
+      localStorage.setItem('discoteca.' + clave, JSON.stringify(copia));
+    });
   });
 }
 function leerPuntoRecuperacion(){
   return idbGet('recuperacion').catch(function(){ return null; }).then(function(copia){
     var alternativa = null;
     try{ alternativa = JSON.parse(localStorage.getItem('discoteca.recuperacion') || 'null'); }catch(e){}
-    return alternativa && (!copia || alternativa.creado > copia.creado) ? alternativa : copia;
+    var candidatas = [copia, alternativa].filter(Boolean).sort(function(a,b){
+      return String(b.creado || '').localeCompare(String(a.creado || ''));
+    });
+    function siguiente(){
+      if(!candidatas.length) return Promise.resolve(null);
+      return comprobarCheckpoint(candidatas.shift()).catch(siguiente);
+    }
+    return siguiente();
+  });
+}
+function leerHistorialRecuperacion(){
+  return Promise.all([idbGet(K_HISTORIAL).catch(function(){ return []; }), leerPuntoRecuperacion()]).then(function(r){
+    var lista = (Array.isArray(r[0]) ? r[0] : []).slice(0,MAX_HISTORIAL);
+    if(r[1] && !lista.some(function(x){ return x && x.hash && x.hash === r[1].hash; })) lista.unshift(r[1]);
+    return Promise.all(lista.slice(0,MAX_HISTORIAL).map(function(x){
+      return comprobarCheckpoint(x).catch(function(){ return null; });
+    })).then(function(xs){ return xs.filter(Boolean); });
   });
 }
 
@@ -822,8 +1091,24 @@ function persist(silencioso){
   if(readOnly || !escrituraSegura(false)) return;
   var n = sellarCambios();
   if(n){ DB.actualizado = nowISO(); revisionDatos++; }
-  guardarLocal().catch(function(){ marcar('err', 'Almacenamiento local lleno: exporta una copia'); });
-  if(n && CFG.token){ syncState = 'pend'; programarPush(); }
+  // No tocar la persistencia ni el temporizador si no hay cambio y la copia
+  // local validada coincide exactamente. No omitir escrituras nuevas/importadas.
+  if(!n && baseCache && huellaEstadoLocal(DB)===baseCache.huella){
+    if(!silencioso)renderAll();else pintarSync();
+    return;
+  }
+  clearTimeout(saveTimer); saveTimer=null;
+  var guardado = guardarLocal();
+  if(typeof pilaDeshacer !== 'undefined' && pilaDeshacer && !pilaDeshacer.despues){
+    pilaDeshacer.despues = huellaEstadoLocal(DB); pilaDeshacer.guardado = guardado;
+  }
+  if(n && CFG.token) syncState = 'pend';
+  guardado.then(function(){
+    if(CFG.token && !conflictoLocalActivo && !readOnly && syncState==='pend') programarPush();
+  },function(){
+    if(!conflictoLocalActivo){readOnly=true;remotoValidado='';document.body.classList.add('ro');marcar('err','Guardado local fallido: exporta una copia');}
+    clearTimeout(saveTimer);saveTimer=null;
+  });
   if(!silencioso) renderAll(); else pintarSync();
 }
 function programarPush(){
@@ -933,18 +1218,27 @@ function fusionar(locales, borrLoc, remotos, borrRem){
     });
 
     var especiales = {id:1, mod:1, modsBase:1, modsCampos:1, etiquetas:1, editado:1,
-      escuchasFechas:1, escuchas:1, ultimaEscucha:1};
+      escuchasFechas:1, escuchas:1, ultimaEscucha:1, fuentesCampos:1};
     var claves = {};
     Object.keys(l).concat(Object.keys(r)).forEach(function(k){ if(!especiales[k]) claves[k] = 1; });
     Object.keys(claves).forEach(function(k){
       if(valoresIguales(l[k], r[k])){ elegido[k] = l[k]; return; }
       var cmp = compararMarca(marcaCampo(l, k), marcaCampo(r, k));
-      if(cmp > 0) elegido[k] = l[k];
+      if(!!(l.editado && l.editado[k]) !== !!(r.editado && r.editado[k])) elegido[k]=(l.editado && l.editado[k])?l[k]:r[k];
+      else if(cmp > 0) elegido[k] = l[k];
       else if(cmp < 0) elegido[k] = r[k];
       else elegido[k] = base[k]; /* empate real: conserva el desempate histórico por mod */
       mods[k] = marcaMasReciente(marcaCampo(l, k), marcaCampo(r, k));
     });
 
+    elegido.fuentesCampos={};
+    Object.keys(Object.assign({},normalizarFuentesCampos(l.fuentesCampos),normalizarFuentesCampos(r.fuentesCampos))).forEach(function(k){
+      if(!Object.prototype.hasOwnProperty.call(elegido,k))return;
+      var fl=valoresIguales(elegido[k],l[k]) && l.fuentesCampos && l.fuentesCampos[k];
+      var fr=valoresIguales(elegido[k],r[k]) && r.fuentesCampos && r.fuentesCampos[k];
+      var f=fl && fr ? (fl.fuente==='discogs'?fl:fr.fuente==='discogs'?fr:fechaMasReciente(marcaCampo(l,k),marcaCampo(r,k))?fl:fr) : fl || fr;
+      if(f && typeof f==='object')elegido.fuentesCampos[k]=f;
+    });
     /* Etiquetas son acumulativas: nunca tiene sentido perder una porque otro
        dispositivo añadió otra distinta. */
     var etq = {};
@@ -1020,8 +1314,8 @@ var pullPromiseActual = null;
    promesa en vez de encolar una segunda petición idéntica */
 function pull(silencioso){
   if(pullPromiseActual) return pullPromiseActual;
-  if(configuracionEnCurso || !configurado()) return Promise.resolve(false);
-  pullPromiseActual = encolarSync(function(){ return pullReal(silencioso); })
+  if(configuracionEnCurso || !configurado() || conflictoLocalActivo) return Promise.resolve(false);
+  pullPromiseActual = encolarSync(function(){ return esperarGuardadoLocal().then(function(ok){return ok ? pullReal(silencioso) : false;}); })
     .then(function(resultado){ pullPromiseActual = null; return resultado; });
   return pullPromiseActual;
 }
@@ -1034,6 +1328,7 @@ function pull(silencioso){
 function pullReal(silencioso){
   remotoValidado = '';
   if(!configurado()){ cargaColeccion = 'auth_required'; marcar('err', 'Conecta GitHub para cargar tu colección'); return Promise.resolve(false); }
+  var destinoInicial = destinoConfig(CFG), tokenInicial = CFG.token;
   marcar('busy');
   return fetchColeccion(ghUrl() + '?ref=' + encodeURIComponent(CFG.branch) + '&t=' + Date.now(), {headers: ghHeaders(), cache:'no-store'})
     .then(function(r){
@@ -1047,11 +1342,14 @@ function pullReal(silencioso){
       if(!j || typeof j.sha !== 'string' || !j.sha) throw new Error('Respuesta inesperada');
       var texto = j.content ? b64dec(j.content) : null;
       var seguir = function(txt){
+        if(conflictoLocalActivo || destinoConfig(CFG) !== destinoInicial || CFG.token !== tokenInicial) throw new Error('Conexión modificada');
         var remoto = validarColeccionSegura(JSON.parse(txt));
-        SHA = j.sha;
-        var res = fusionar(DB.discos, DB.borrados, remoto.discos || [], remoto.borrados || []);
-        validarColeccionSegura({discos:res.discos, borrados:res.borrados});
-        return (origenColeccion ? crearPuntoRecuperacion('Antes de sincronizar') : Promise.resolve()).then(function(){
+        return (origenColeccion ? crearPuntoRecuperacion('Antes de sincronizar') : Promise.resolve()).then(esperarGuardadoLocal).then(function(localOk){
+        if(!localOk || conflictoLocalActivo || destinoConfig(CFG) !== destinoInicial || CFG.token !== tokenInicial) throw new Error('Conexión modificada');
+        // Una edición local puede haber llegado mientras se guardaba el checkpoint.
+        var res=fusionar(DB.discos,DB.borrados,remoto.discos || [],remoto.borrados || []);
+        validarColeccionSegura({discos:res.discos,borrados:res.borrados});
+        SHA=j.sha;
         DB.discos = res.discos.map(normDisc);
         DB.borrados = res.borrados;
         indexarFirmas();
@@ -1086,7 +1384,7 @@ function pullReal(silencioso){
       }).then(function(r2){ if(!r2.ok) throw new Error('http' + r2.status); return r2.text(); }).then(seguir);
     })
     .catch(function(e){
-      falloCarga(e);
+      if(!conflictoLocalActivo)falloCarga(e);
       return false;
     });
 }
@@ -1109,7 +1407,9 @@ var revisionEnviada = -1;
    sincronización anterior. */
 var MAX_REINTENTOS_PUSH = 3;
 function pushInterno(intento){
-  if(!escrituraSegura(true)) return Promise.resolve(false);
+  if(!escrituraSegura(true) || conflictoLocalActivo) return Promise.resolve(false);
+  return verificarBaseAntesDeSubir().then(function(ok){
+  if(!ok || !escrituraSegura(true))return false;
   intento = intento || 0;
   marcar('busy');
   revisionEnviada = revisionDatos;
@@ -1148,15 +1448,14 @@ function pushInterno(intento){
         SHA = j.content && j.content.sha ? j.content.sha : SHA;
         DB.actualizado = doc.actualizado;
         lastSync = nowISO();
-        guardarLocal();
-        marcar('ok');
-        return true;
+        return guardarLocal().then(function(){marcar('ok');return true;});
       });
     })
     .catch(function(e){
-      falloCarga(e);
+      if(!conflictoLocalActivo)falloCarga(e);
       return false;
     });
+  });
 }
 var pushPromiseActual = null, ultimaRevisionSubida = -1;
 function push(){
@@ -1202,14 +1501,31 @@ function sincronizarAhora(){
   });
 }
 
+// Métricas locales de esta sesión: solo etiquetas fijas y milisegundos.
+var medidasLocales=Object.create(null), nombresMedidas=['inicio','biblioteca','busqueda','orden','guardado'];
+function inicioMedida(){return typeof performance!=='undefined' ? performance.now() : 0;}
+function finMedida(nombre,inicio){
+  if(nombresMedidas.indexOf(nombre)<0 || typeof performance==='undefined')return;
+  var lista=medidasLocales[nombre] || (medidasLocales[nombre]=[]);
+  lista.push(Math.max(0,performance.now()-inicio));if(lista.length>30)lista.shift();
+}
+function medirLocal(nombre,fn){
+  var inicio=inicioMedida();
+  try{return fn();}finally{finMedida(nombre,inicio);}
+}
+function resumenMedidasLocales(){
+  return nombresMedidas.map(function(n){
+    var lista=(medidasLocales[n]||[]).slice().sort(function(a,b){return a-b;});
+    return {nombre:n,n:lista.length,mediana:lista.length?lista[Math.floor(lista.length/2)]:null,max:lista.length?lista[lista.length-1]:null};
+  });
+}
 /* ---------- arranque ---------- */
 function boot(){
+  var inicio=inicioMedida();
   Promise.all([idbGet(K_CFG).catch(function(){ return null; }), idbGet(K_DATOS).catch(function(){ return null; })])
     .then(function(res){
-      var cfg = restaurarCfg(res[0]), loc = res[1];
-      if(!loc){
-        try{ var raw = localStorage.getItem(LS_KEY); if(raw) loc = JSON.parse(raw); }catch(e){}
-      }
+      var cfg = restaurarCfg(res[0]), locIDB = res[1], locLS = null;
+      try{ var raw = localStorage.getItem(LS_KEY); if(raw) locLS = JSON.parse(raw); }catch(e){}
       if(cfg){
         CFG = Object.assign(CFG, cfg);
         /* Migración compatible: conservar el consentimiento de configuraciones antiguas. */
@@ -1220,19 +1536,28 @@ function boot(){
       readOnly = true;
       document.body.classList.toggle('ro', readOnly);
       return idbGet('lastKnownGood').catch(function(){ return null; }).then(function(lkg){
-        if(!lkg){ try{ lkg = JSON.parse(localStorage.getItem('discoteca.lastKnownGood')); }catch(e){} }
-        var valida = null;
-        try{ if(lkg){ validarCopia(lkg); maxDiscosValidos = lkg.discos.length; } }catch(e){ lkg = null; }
-        try{ if(loc) valida = aceptarColeccion(loc, 'cache'); }catch(e){ cargaColeccion = 'corrupt'; }
-        if(!valida && lkg){ try{ valida = aceptarColeccion(lkg, 'lastKnownGood'); }catch(e){} }
+        var lkgLS = null;
+        try{ lkgLS = JSON.parse(localStorage.getItem('discoteca.lastKnownGood')); }catch(e){}
+        var valida = null, loc = null, respaldo = null;
+        candidatosCache(lkg, lkgLS).some(function(copia){
+          try{ var doc = validarCopia(copia); maxDiscosValidos = doc.discos.length; respaldo = copia; return true; }catch(e){ return false; }
+        });
+        // Si un guardado IDB falló, un fallback local más nuevo no debe perderse al recargar.
+        candidatosCache(locIDB, locLS).some(function(copia){
+          try{ valida = aceptarColeccion(copia, 'cache'); loc = copia; return true; }
+          catch(e){ cargaColeccion = 'corrupt'; return false; }
+        });
+        if(!valida && respaldo){ try{ valida = aceptarColeccion(respaldo, 'lastKnownGood'); loc = respaldo; }catch(e){} }
+        registrarBaseCache(loc);
         if(valida){
           DB.discos = valida.discos.map(normDisc); DB.borrados = valida.borrados;
+          ultimoGuardadoLocal = Math.max(marcaCache(loc), marcaCache(respaldo));
           DB.actualizado = valida.actualizado; SHA = loc && loc.sha || ''; lastSync = loc && loc.lastSync || '';
           indexarFirmas();
         }
         if(!configurado()) cargaColeccion = 'auth_required';
         marcar(configurado() ? 'off' : 'err', configurado() ? 'Comprobando colección…' : 'Conecta GitHub para cargar tu colección');
-        montarEventos(); renderAll();
+        montarEventos(); renderAll();finMedida('inicio',inicio);
         if(configurado()) return pull(true);
       });
     })
@@ -1318,7 +1643,87 @@ function probarClave(fn, valor, elBoton, elResultado){
     elBoton.disabled = false;
   });
 }
-function pantallaSync(){
+/* F15: exportación opcional, cifrada, separada de datos.json. */
+var V_CRED = 1, ITER_CRED = 600000, LIM_CRED = 65536;
+function camposCopiaCredenciales(cfg){
+  var out = {};
+  ['owner','repo','branch','path'].concat(CLAVES_CFG).forEach(function(k){
+    if(typeof cfg[k] !== 'string' && cfg[k] != null) throw new Error('Configuración inválida');
+    out[k] = cfg[k] || '';
+    if(out[k].length > 4096) throw new Error('Campo demasiado largo');
+  });
+  validarConfig(out);
+  return out;
+}
+function bytesB64(arr){ return btoa(String.fromCharCode.apply(null, new Uint8Array(arr))); }
+function b64Bytes(texto){
+  if(typeof texto !== 'string' || texto.length > LIM_CRED || !/^[A-Za-z0-9+/]+={0,2}$/.test(texto)) throw new Error('Copia inválida');
+  return Uint8Array.from(atob(texto), function(c){ return c.charCodeAt(0); });
+}
+function claveCopiaCredencial(password, salt){
+  if(typeof password !== 'string' || password.length < 12 || password.length > 256) return Promise.reject(new Error('Usa una contraseña de 12 a 256 caracteres'));
+  return crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']).then(function(k){
+    return crypto.subtle.deriveKey({name:'PBKDF2', hash:'SHA-256', salt:salt, iterations:ITER_CRED}, k,
+      {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+  });
+}
+async function cifrarCopiaCredenciales(cfg,password){
+  var plano = new TextEncoder().encode(JSON.stringify(camposCopiaCredenciales(cfg)));
+  if(plano.length > 48000) throw new Error('Configuración demasiado grande');
+  var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  try{
+    var llave = await claveCopiaCredencial(password,salt);
+    var cifrado = await crypto.subtle.encrypt({name:'AES-GCM',iv:iv,additionalData:new TextEncoder().encode('Discoteca-Credenciales-v1')},llave,plano);
+    return {tipo:'discoteca-credenciales',version:V_CRED,kdf:'PBKDF2-SHA256',iteraciones:ITER_CRED,cifrado:'AES-256-GCM',salt:bytesB64(salt),iv:bytesB64(iv),datos:bytesB64(cifrado)};
+  }finally{ plano.fill(0); }
+}
+async function descifrarCopiaCredenciales(archivo,password){
+  if(typeof archivo !== 'string' || archivo.length > LIM_CRED) throw new Error('Copia inválida o demasiado grande');
+  var c = JSON.parse(archivo);
+  if(!c || c.tipo !== 'discoteca-credenciales' || c.version !== V_CRED || c.kdf !== 'PBKDF2-SHA256' || c.iteraciones !== ITER_CRED || c.cifrado !== 'AES-256-GCM') throw new Error('Formato de copia no compatible');
+  var salt=b64Bytes(c.salt), iv=b64Bytes(c.iv), datos=b64Bytes(c.datos);
+  if(salt.length!==16 || iv.length!==12 || datos.length<16 || datos.length>48016) throw new Error('Copia inválida');
+  var llave=await claveCopiaCredencial(password,salt);
+  var plano=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:iv,additionalData:new TextEncoder().encode('Discoteca-Credenciales-v1')},llave,datos));
+  try{ return camposCopiaCredenciales(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plano))); }
+  finally{ plano.fill(0); }
+}
+function pantallaCopiaCredenciales(){
+  if(!window.crypto || !crypto.subtle){ toast('El navegador no admite cifrado seguro', true); return; }
+  var s=sheet('Copia cifrada de credenciales','<div class="note">Archivo separado de tu colección. La contraseña no se guarda. Sin ella no podrás abrir la copia.</div>'
+    + '<label for="f15Pass">Contraseña de la copia</label><input id="f15Pass" type="password" autocomplete="off">'
+    + '<label for="f15Pass2">Repetir contraseña (solo para exportar)</label><input id="f15Pass2" type="password" autocomplete="off">'
+    + '<div class="rowb"><button type="button" class="btn pri" id="f15ExportCred">Descargar cifrada</button></div>'
+    + '<label for="f15CredFile">Restaurar desde archivo cifrado</label><input id="f15CredFile" type="file" accept=".json,application/json">'
+    + '<div class="rowb"><button type="button" class="btn" id="f15ImportCred">Descifrar y revisar</button></div>'
+    + '<p id="f15CredMsg" role="status" aria-live="polite"></p>');
+  var pass=s.querySelector('#f15Pass'), rep=s.querySelector('#f15Pass2'), archivo=s.querySelector('#f15CredFile'), msg=s.querySelector('#f15CredMsg');
+  var exp=s.querySelector('#f15ExportCred'), imp=s.querySelector('#f15ImportCred');
+  function ocupado(v){exp.disabled=v;imp.disabled=v;}
+  exp.onclick = async function(){
+    if(pass.value!==rep.value){msg.textContent='Las contraseñas no coinciden';return;}
+    ocupado(true);
+    try{
+      var copia=await cifrarCopiaCredenciales(CFG,pass.value);
+      download('discoteca-credenciales-cifradas.json',JSON.stringify(copia),'application/json');
+      msg.textContent='Copia cifrada preparada. Guarda el archivo en un lugar seguro.';
+    }catch(e){msg.textContent='No se pudo crear la copia. Revisa la conexión y la contraseña (12 caracteres mínimo).';}
+    finally{pass.value='';rep.value='';ocupado(false);}
+  };
+  imp.onclick = async function(){
+    var file=archivo.files[0]; if(!file || file.size>LIM_CRED){msg.textContent='Selecciona una copia válida (hasta 64 KiB)';return;}
+    ocupado(true);
+    try{
+      var cfg=await descifrarCopiaCredenciales(await file.text(),pass.value);
+      pass.value='';rep.value='';archivo.value='';
+      var cerrar=s.querySelector('[data-close]'); if(cerrar) cerrar.click(); else s.remove();
+      pantallaSync(cfg); // solo rellena el formulario: nunca guarda ni sincroniza automáticamente.
+    }catch(e){msg.textContent='No se pudo descifrar. Contraseña incorrecta o archivo inválido.';}
+    finally{pass.value='';rep.value='';ocupado(false);}
+  };
+}
+function pantallaSync(precarga){
+  var revisionApertura = revisionCfg(CFG);
   var body =
     '<div class="warnb info">' + I.cloud + '<span>Tu colección se guarda en un archivo <b>' + esc(CFG.path)
     + '</b> dentro de tu repositorio de GitHub. Cada dispositivo la baja al abrir y sube lo que cambies. '
@@ -1378,6 +1783,10 @@ function pantallaSync(){
   var s = sheet('Sincronización', body, pie);
   var $ = function(q){ return s.querySelector(q); };
   [['sToken','token'],['sDisc','discogs'],['sAntropic','anthropic'],['sLastfm','lastfm'],['sTM','ticketmaster'],['sAudd','audd']].forEach(function(p){ $('#' + p[0]).value = CFG[p[1]] || ''; });
+  if(precarga){
+    [['sOwner','owner'],['sRepo','repo'],['sBranch','branch'],['sPath','path'],['sToken','token'],['sDisc','discogs'],['sAntropic','anthropic'],['sLastfm','lastfm'],['sTM','ticketmaster'],['sAudd','audd']].forEach(function(p){ $('#' + p[0]).value = precarga[p[1]] || ''; });
+    $('#snote').textContent = 'Copia descifrada. Revisa los datos antes de guardar y sincronizar.';
+  }
   var leer = function(){
     return {
       owner: $('#sOwner').value.trim(), repo: $('#sRepo').value.trim(),
@@ -1385,7 +1794,7 @@ function pantallaSync(){
       token: $('#sToken').value.trim(), discogs: $('#sDisc').value.trim(),
       anthropic: $('#sAntropic').value.trim(), lastfm: $('#sLastfm').value.trim(),
       ticketmaster: $('#sTM').value.trim(), audd: $('#sAudd').value.trim(),
-      recordarClaves: true, subirADiscogs: $('#sSubir') ? $('#sSubir').checked : false, auto: true
+      revisionCfg: revisionApertura, recordarClaves: true, subirADiscogs: $('#sSubir') ? $('#sSubir').checked : false, auto: true
     };
   };
   /* Diagnóstico por etapas: primero repositorio, luego rama y solo al final
@@ -1459,7 +1868,7 @@ function pantallaSync(){
       if(pullPromiseActual || pushPromiseActual) throw new Error('Espera a que termine la sincronización');
       var anterior = CFG;
       CFG = combinarCfg(CFG, cfg);
-      return guardarCfg().catch(function(e){ CFG = anterior; throw new Error('No se han podido guardar los ajustes'); });
+      return guardarCfg(false, true).catch(function(e){ CFG = anterior; throw new Error('No se han podido guardar los ajustes'); });
     }).then(function(){
       configuracionEnCurso = false;
       SHA = ''; ultimaRevisionSubida = -1; revisionDatos++;
@@ -1482,16 +1891,17 @@ function pantallaSync(){
     if(pullPromiseActual || pushPromiseActual){ toast('Espera a que termine la sincronización', true); return; }
     clearTimeout(saveTimer); saveTimer = null;
     try{ localStorage.setItem(K_FALLOS, JSON.stringify(fallosGuardados())); }catch(e){}
-    CFG = configSinClaves(CFG);
-    CFG.recordarClaves = false;
-    SHA = '';
-    guardarCfg(true).catch(function(){ toast('No se pudieron borrar las claves guardadas. Revócalas en su proveedor.', true); });
-    readOnly = true;
-    document.body.classList.add('ro');
-    marcar('local');
-    s.remove();
-    renderAll();
-    toast('Desconectado');
+    configuracionEnCurso=true;
+    var boton=$('#sOff');boton.disabled=true;boton.textContent='Desconectando…';
+    readOnly=true;remotoValidado='';document.body.classList.add('ro');
+    var borrado=desconectarCfg();marcar('local');renderAll();
+    borrado.then(function(){
+      configuracionEnCurso=false;s.remove();renderAll();toast('Desconectado');
+    }).catch(function(){
+      configuracionEnCurso=false;boton.disabled=false;boton.textContent='Reintentar desconexión';
+      $('#snote').innerHTML='<div class="note err">No se pudieron borrar todas las claves guardadas. Revócalas en su proveedor.</div>';
+      renderAll();
+    });
   };
 }
 
@@ -1503,26 +1913,66 @@ function pantallaSync(){
    ============================================================ */
 var IT = 'https://itunes.apple.com/';
 var MB = 'https://musicbrainz.org/ws/2/';
-var itNext = 0, mbNext = 0, dgNext = 0;
-var artistNat = {}, artistMbid = {};
+var itNext = 0, mbNext = 0, dgNext = 0, wikiNext = 0;
 var cancelBulk = false;
 
 function slot(kind, gap){
   var now = Date.now();
-  var next = kind === 'it' ? itNext : (kind === 'dg' ? dgNext : mbNext);
+  var next = kind === 'it' ? itNext : kind === 'dg' ? dgNext : kind === 'wiki' ? wikiNext : mbNext;
   var wait = Math.max(0, next - now);
   var t = now + wait + gap;
-  if(kind === 'it') itNext = t; else if(kind === 'dg') dgNext = t; else mbNext = t;
+  if(kind === 'it') itNext = t; else if(kind === 'dg') dgNext = t; else if(kind==='wiki')wikiNext=t;else mbNext = t;
   return new Promise(function(r){ setTimeout(r, wait); });
 }
-function jget(url, kind, gap, retry){
-  return slot(kind, gap).then(function(){ return fetch(url); }).then(function(r){
-    if((r.status === 503 || r.status === 429) && (retry || 0) < 2){
-      return new Promise(function(res){ setTimeout(res, 2600); }).then(function(){ return jget(url, kind, gap, (retry || 0) + 1); });
-    }
-    if(!r.ok) throw new Error('http' + r.status);
-    return r.json();
+// Solo JSON GET de proveedores públicos en memoria. Nunca GitHub, claves, ni audio.
+var peticionesProveedor = new Map(), cacheProveedor = new Map(), bytesCacheProveedor=0;
+var MAX_CACHE_PROVEEDOR=96, MAX_BYTES_PROVEEDOR=2*1024*1024, TTL_PROVEEDOR=15*60*1000;
+function cachePublicaProveedor(url, kind){
+  try{
+    var u=new URL(url);
+    if(u.protocol!=='https:' || u.username || u.password || u.port || Array.from(u.searchParams.keys()).some(function(k){return /token|key|auth|secret|password/i.test(k);}))return false;
+    return kind==='it' && u.hostname==='itunes.apple.com' || kind==='mb' && ['musicbrainz.org','coverartarchive.org'].indexOf(u.hostname)>=0 || kind==='wiki' && u.hostname==='es.wikipedia.org';
+  }catch(e){return false;}
+}
+function borrarCacheProveedor(k){
+  var e=cacheProveedor.get(k);if(e){bytesCacheProveedor-=e.bytes;cacheProveedor.delete(k);}
+}
+function cachearProveedor(k,texto){
+  var bytes=texto.length*2;
+  if(bytes>MAX_BYTES_PROVEEDOR/2)return;
+  borrarCacheProveedor(k);
+  cacheProveedor.set(k,{texto:texto,bytes:bytes,hasta:Date.now()+TTL_PROVEEDOR});bytesCacheProveedor+=bytes;
+  while(cacheProveedor.size>MAX_CACHE_PROVEEDOR || bytesCacheProveedor>MAX_BYTES_PROVEEDOR)borrarCacheProveedor(cacheProveedor.keys().next().value);
+}
+function jgetRed(url,kind,gap,retry){
+  return slot(kind,gap).then(function(){
+    var c=new AbortController(),timer=setTimeout(function(){c.abort();},15000);
+    return fetch(url,{signal:c.signal}).then(function(r){
+      if((r.status===503 || r.status===429) && retry<2)return {retry:true};
+      if(!r.ok)throw new Error('http'+r.status);
+      return r.json().then(function(j){return {texto:JSON.stringify(j)};});
+    }).finally(function(){clearTimeout(timer);});
+  }).then(function(r){
+    if(r.retry)return new Promise(function(res){setTimeout(res,2600);}).then(function(){return jgetRed(url,kind,gap,retry+1);});
+    return r.texto;
   });
+}
+function jget(url,kind,gap){
+  var k=kind+'|'+url, publico=cachePublicaProveedor(url,kind), anterior=publico && cacheProveedor.get(k);
+  if(anterior){
+    if(anterior.hasta>Date.now()){cacheProveedor.delete(k);cacheProveedor.set(k,anterior);return Promise.resolve(JSON.parse(anterior.texto));}
+    borrarCacheProveedor(k);
+  }
+  var vuelo=peticionesProveedor.get(k);
+  if(vuelo)return vuelo.then(JSON.parse);
+  // Discogs se agrupa solo durante una petición idéntica (incluye la conexión);
+  // éxitos autenticados no se conservan en caché ni se escriben en disco.
+  vuelo=jgetRed(url,kind,gap,0).then(function(texto){if(publico)cachearProveedor(k,texto);return texto;});
+  if(peticionesProveedor.size<64){
+    peticionesProveedor.set(k,vuelo);
+    vuelo.then(function(){peticionesProveedor.delete(k);},function(){peticionesProveedor.delete(k);});
+  }
+  return vuelo.then(JSON.parse);
 }
 function itGet(path){ return jget(IT + path, 'it', 340); }
 function mbGet(path){ return jget(MB + path + (path.indexOf('?') >= 0 ? '&' : '?') + 'fmt=json', 'mb', 1150); }
@@ -1597,35 +2047,28 @@ function itTracks(id){
 function mbArtistaId(nombre){
   var k = (nombre || '').trim().toLowerCase();
   if(!k) return Promise.resolve('');
-  if(artistMbid[k] !== undefined) return Promise.resolve(artistMbid[k]);
   return mbGet('artist?query=' + encodeURIComponent('artist:"' + lucene(nombre) + '"') + '&limit=3').then(function(j){
     var exactos = (j.artists || []).filter(function(a){ return plain(a.name) === plain(nombre); });
     if(exactos.length !== 1) throw new Error('Artista ambiguo');
     var a = exactos[0];
-    artistMbid[k] = a ? a.id : '';
-    if(a) artistNat[k] = !!(a.country === 'ES' || (a.area && /spain|españa/i.test(a.area.name || '')));
-    return artistMbid[k];
-  }).catch(function(){ artistMbid[k] = ''; return ''; });
+    return a ? a.id : '';
+  }).catch(function(){ return ''; });
 }
 function esArtistaEspanol(artista, generoRaw){
   var k = (artista || '').trim().toLowerCase();
   if(!k) return Promise.resolve(false);
-  if(artistNat[k] !== undefined) return Promise.resolve(artistNat[k]);
   var prev = DB.discos.filter(function(d){
     return (d.artista || '').trim().toLowerCase() === k && /Nacional|Internacional/.test(d.genero || '');
   })[0];
-  if(prev){ artistNat[k] = /Nacional/.test(prev.genero); return Promise.resolve(artistNat[k]); }
+  if(prev)return Promise.resolve(/Nacional/.test(prev.genero));
   return mbGet('artist?query=' + encodeURIComponent('artist:"' + lucene(artista) + '"') + '&limit=3').then(function(j){
     var a = (j.artists || [])[0];
     var es = !!a && (a.country === 'ES'
       || (a.area && /spain|españa/i.test(a.area.name || ''))
       || (a['begin-area'] && /spain|españa/i.test(a['begin-area'].name || '')));
-    artistNat[k] = es;
-    if(a) artistMbid[k] = a.id;
     return es;
   }).catch(function(){
     var es = /español|espanol/i.test(generoRaw || '');
-    artistNat[k] = es;
     return es;
   });
 }
@@ -1797,7 +2240,7 @@ function fetchInfo(titulo, artista, formato, faltan){
     if(!hit.exacto) conf = 'baja';
     var year = String(al.releaseDate || '').slice(0, 4);
     out = {
-      portada: artBig(al.artworkUrl100, 600),
+      metadataSource:'apple', portada: artBig(al.artworkUrl100, 600),
       'año': /^\d{4}$/.test(year) ? year : '',
       sello: selloDeCopyright(al.copyright),
       generoRaw: al.primaryGenreName || '',
@@ -1820,7 +2263,7 @@ function fetchInfo(titulo, artista, formato, faltan){
       || faltan['año'] || !out.tracklist.length || !out.genero;
     if(!necesitaMB) return out;
     return mbRelease(titulo, artista, formato).then(function(mb){
-      out.mbid = mb.id; out.rgid = mb.rgId;
+      out.metadataSource='complementaria';out.mbid = mb.id; out.rgid = mb.rgId;
       if(!out.sello) out.sello = mb.sello;
       if(!out.numeroCatalogo) out.numeroCatalogo = mb.numeroCatalogo;
       if(!out.pais) out.pais = mb.pais;
@@ -1851,10 +2294,10 @@ function fetchInfo(titulo, artista, formato, faltan){
     }).then(function(gen){
       return coverArchive(res.id, res.rgId).then(function(cov){
         return {
-          portada: cov, tracklist: res.tracklist, 'año': res.anioOriginal || res['año'], sello: res.sello,
+          metadataSource:'musicbrainz', portada: cov, tracklist: res.tracklist, 'año': res.anioOriginal || res['año'], sello: res.sello,
           numeroCatalogo: res.numeroCatalogo, pais: res.pais, formatoDetalle: res.formatoDetalle,
           codigoBarras: res.codigoBarras, mbid: res.id, rgid: res.rgId, genero: gen, notas: '',
-          confianza: plain(res.titulo) === plain(titulo) ? 'alta' : 'baja'
+          confianza: plain(res.titulo) === plain(titulo) && plain(res.artista || '') === plain(artista) ? 'alta' : 'baja'
         };
       });
     });
@@ -1873,7 +2316,7 @@ function fetchInfo(titulo, artista, formato, faltan){
         };
       });
     });
-  }).catch(function(){ return askAI(titulo, artista, formato, ''); });
+  }).catch(function(e){if(faltan.noAI)throw e;return askAI(titulo, artista, formato, ''); });
 }
 
 /* Campos que rellenan automáticamente Apple Music, MusicBrainz y Discogs.
@@ -1886,112 +2329,163 @@ function protegido(d, campo){ return !!(d.editado && d.editado[campo]); }
    posición, que puede cambiar si aparece o desaparece una pista extra. */
 function conservarFavoritas(nuevas, viejas){
   if(!viejas || !viejas.length) return nuevas;
-  var favPorTitulo = {};
+  var favPorTitulo = Object.create(null);
   viejas.forEach(function(t){ if(t.fav) favPorTitulo[plain(t.titulo)] = true; });
   if(!Object.keys(favPorTitulo).length) return nuevas;
   return nuevas.map(function(t){
-    if(favPorTitulo[plain(t.titulo)]) return Object.assign({}, t, {fav: true});
+    if(favPorTitulo[plain(t.titulo)]) return Object.assign({}, t, {fav: 1});
     return t;
   });
 }
 function aplicar(d, r, force){
   if(!r) return false;
   var cambios = false;
-  var identidadDiscogs = !!(d.discogsReleaseId || /release\/\d+/.test(d.discogs || ''));
+  function anotar(k){if(['apple','musicbrainz','complementaria'].includes(r.metadataSource)){d.fuentesCampos=d.fuentesCampos || {};d.fuentesCampos[k]={fuente:r.metadataSource};}}
+  var identidadDiscogs = !!Edition.release(d);
   var complemento = identidadDiscogs && r.metadataSource !== 'discogs';
-  if(r.portada && r.portada !== d.portada && !protegido(d, 'portada') && (force || !d.portada)){ d.portada = r.portada; d.color = ''; cambios = true; }
+  if(r.portada && r.portada !== d.portada && !protegido(d, 'portada') && (force && !complemento || !d.portada)){ d.portada = r.portada; d.color = '';anotar('portada'); cambios = true; }
   if(!complemento && r.tracklist && r.tracklist.length && JSON.stringify(normTracks(r.tracklist)) !== JSON.stringify(d.tracklist) && !protegido(d, 'tracklist') && (force || d.tracklist.length === 0)){
-    d.tracklist = conservarFavoritas(normTracks(r.tracklist), d.tracklist); cambios = true;
+    d.tracklist = conservarFavoritas(normTracks(r.tracklist), d.tracklist);anotar('tracklist'); cambios = true;
   }
   ['año','sello','numeroCatalogo','pais','formatoDetalle','genero','mbid','rgid','codigoBarras','appleUrl'].forEach(function(f){
     if(protegido(d, f) || complemento && ['sello','numeroCatalogo','pais','formatoDetalle','codigoBarras','mbid'].indexOf(f)>=0) return;
-    if(r[f] && r[f] !== d[f] && (force || !d[f])){ d[f] = r[f]; cambios = true; }
+    if(r[f] && r[f] !== d[f] && (force && !complemento || !d[f])){ d[f] = r[f];anotar(f); cambios = true; }
   });
   if(r.notas && !d.notas && !protegido(d, 'notas')){ d.notas = r.notas; cambios = true; }
   if(cambios){ d.confianza = r.confianza === 'baja' ? 'baja' : ''; refrescarFaltan(d); }
   return cambios;
 }
-function enrich(id, force, agrupado){
-  var d = DB.discos.filter(function(x){ return x.id === id; })[0];
-  if(!d || (!d.titulo && !d.artista)) return Promise.resolve(false);
-  var antes = JSON.stringify(d);
-  var trabajo = hayDiscogs() ? resolverDiscogs(d).then(function(raw){
-    var r = dgNormaliza(raw); aplicar(d, r, false);
-    d.discogsArtistId = raw.artists && raw.artists[0] ? String(raw.artists[0].id || '') : '';
-    d.discogsReleaseId = String(raw.id); d.discogsMasterId = String(raw.master_id || '');
-    d.discogs = raw.uri || 'https://www.discogs.com/release/' + raw.id;
-    d.editionStatus = 'verified'; d.metadataSource = 'discogs';
-  }).catch(function(){ d.editionStatus = 'review'; }) : Promise.resolve();
-  return trabajo.then(function(){
-    return fetchInfo(d.titulo, d.artista, d.formato, {}).then(function(r){
-      /* Complemento bibliográfico: nunca asigna una edición física por similitud. */
-      var complemento = {}; ['portada','genero','año','appleUrl'].forEach(function(k){ complemento[k] = r[k]; });
-      aplicar(d, complemento, false);
-    }).catch(function(){});
-  }).then(function(){ var cambio = JSON.stringify(d) !== antes; if(cambio && !agrupado) persist(); return cambio; });
+function fuenteDiscogsCampo(d,campo,raw){
+  if(!d.fuentesCampos)d.fuentesCampos={};
+  if(protegido(d,campo))return;
+  var f={fuente:'discogs',release:String(raw.id)};
+  if(campo==='portada'){
+    var img=(raw.images||[]).find(function(i){return i.type==='primary';}) || (raw.images||[])[0];
+    if(img && Number(img.width)>0 && Number(img.height)>0){f.ancho=Number(img.width);f.alto=Number(img.height);}
+  }
+  d.fuentesCampos[campo]=f;
 }
-
+function aplicarDiscogsExacto(d,raw){
+  var r=dgNormaliza(raw), noPisar=['titulo','artista','año','genero'], conflictos=[];
+  ['sello','numeroCatalogo','pais','formatoDetalle','codigoBarras','anioEdicion','portada','tracklist'].forEach(function(k){
+    var v=k==='anioEdicion'?r['año']:r[k];
+    if(!v || Array.isArray(v)&&!v.length || k==='anioEdicion'&&!/^\d{4}$/.test(String(v)))return;
+    if(k==='tracklist')v=conservarFavoritas(normTracks(v),d.tracklist||[]);
+    if(protegido(d,k)){
+      var mismo=k==='pais'?Edition.normalize({pais:d[k]}).country===Edition.normalize({pais:v}).country:k==='numeroCatalogo'?Edition.code(d[k])===Edition.code(v):JSON.stringify(k==='tracklist'?normTracks(d[k]):d[k])===JSON.stringify(v);
+      if(!mismo)conflictos.push(k);
+      return;
+    }
+    if(k==='portada' && d.portada && d.portada!==v){
+      var img=(raw.images||[]).find(function(i){return i.type==='primary';}) || (raw.images||[])[0];
+      if(!img || Number(img.width)<400 || Number(img.height)<400 || !Number(img.width) || !Number(img.height))return;
+      d.color='';
+    }
+    if(k==='tracklist' && JSON.stringify(normTracks(d.tracklist))===JSON.stringify(normTracks(v)))v=d.tracklist;
+    d[k]=v;fuenteDiscogsCampo(d,k,raw);
+  });
+  noPisar.forEach(function(k){if(!d[k] && r[k] && !protegido(d,k)){d[k]=r[k];fuenteDiscogsCampo(d,k,raw);}});
+  if(raw.artists && raw.artists[0] && Number(raw.artists[0].id)>0)d.discogsArtistId=String(raw.artists[0].id);
+  d.discogsReleaseId=String(raw.id);if(Number(raw.master_id)>0)d.discogsMasterId=String(raw.master_id);
+  d.discogs=Edition.releaseUrl(raw.uri)===String(raw.id)?raw.uri:'https://www.discogs.com/release/'+raw.id;
+  d.editionStatus='verified';d.metadataSource='discogs';d.confianza='';
+  // Solo una respuesta exacta satisfactoria puede acreditar ausencia. Una respuesta
+  // parcial sin el array no demuestra que el dato no exista en el catálogo.
+  var sinDatos=[];
+  if(Array.isArray(raw.tracklist) && !r.tracklist.length)sinDatos.push('tracklist');
+  if(Array.isArray(raw.labels) && !r.sello)sinDatos.push('sello');
+  if(Array.isArray(raw.images) && !r.portada)sinDatos.push('portada');
+  d.ausenciasDiscogs=Edition.limpiarAusencias({release:String(raw.id),campos:sinDatos});
+  d.conflictosEdicion=conflictos;
+  refrescarFaltan(d);
+}
+function enrich(id, force, agrupado){
+  var d=DB.discos.filter(function(x){return x.id===id;})[0];
+  if(!d || (typeof readOnly!=='undefined' && readOnly) || (!d.titulo && !d.artista))return Promise.resolve(false);
+  var antes=JSON.stringify(d), identidad=JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs]);
+  function vigente(){return (typeof readOnly==='undefined' || !readOnly) && DB.discos.indexOf(d)>=0 && identidad===JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs]);}
+  var trabajo=hayDiscogs()?resolverDiscogs(d).then(function(raw){
+    if(!vigente())return;
+    aplicarDiscogsExacto(d,raw);
+    identidad=JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs]);
+  }).catch(function(e){
+    if(vigente() && e.code==='EDICION_INCIERTA'){d.editionStatus='review';d.conflictosEdicion=e.campos||[];}
+  }):Promise.resolve();
+  return trabajo.then(function(){
+    if(!vigente() || ['portada','genero','año','appleUrl'].every(function(k){return d[k] || protegido(d,k);}))return;
+    return fetchInfo(d.titulo,d.artista,d.formato,{noAI:true}).then(function(r){
+      if(!vigente() || !r || r.confianza==='baja')return;
+      var complemento={metadataSource:r.metadataSource||'complementaria'};['portada','genero','año','appleUrl'].forEach(function(k){complemento[k]=r[k];});
+      aplicar(d,complemento,false);
+    }).catch(function(){});
+  }).then(function(){
+    var cambio=DB.discos.indexOf(d)>=0 && JSON.stringify(d)!==antes;
+    if(cambio&&!agrupado)persist();return cambio;
+  });
+}
 /* ---------- edición concreta por identificador ---------- */
 function idDesdeUrl(url){
-  var s = String(url || '').trim();
-  var m = s.match(/musicbrainz\.org\/release\/([0-9a-f\-]{36})/i);
-  if(m) return {tipo:'release', id:m[1]};
-  m = s.match(/musicbrainz\.org\/release-group\/([0-9a-f\-]{36})/i);
-  if(m) return {tipo:'rg', id:m[1]};
-  m = s.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-  if(m) return {tipo:'release', id:m[1]};
-  m = s.match(/discogs\.com\/(?:[a-z]{2}\/)?release\/(\d+)/i);
-  if(m) return {tipo:'discogs', id:m[1], url:s};
-  return null;
+  var s=String(url||'').trim();
+  var m=s.match(/^(?:https?:\/\/)?(?:www\.)?musicbrainz\.org\/(release|release-group)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i);
+  if(m)return {tipo:m[1].toLowerCase()==='release'?'release':'rg',id:m[2].toLowerCase()};
+  if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s))return {tipo:'release',id:s.toLowerCase()};
+  var rid=Edition.releaseUrl(s);return rid?{tipo:'discogs',id:rid,url:s}:null;
+}
+function guardiaConsultaEdicion(d){
+  var real=DB.discos.indexOf(d)>=0;
+  function huella(){return JSON.stringify([d.titulo,d.artista,d.formato,Edition.release(d),d.discogs,d.mbid,d.rgid]);}
+  var identidad=huella();
+  return {real:real,comprobar:function(){
+    if(real && (readOnly || DB.discos.indexOf(d)<0 || identidad!==huella()))throw Error('La ficha cambió durante la consulta');
+  }};
+}
+function identidadFormularioDiscogs(n,d,ref){
+  if(!ref || ref.tipo!=='discogs')return;
+  n.discogsReleaseId=ref.id;
+  if(Edition.release(d)!==ref.id || Edition.contradiccionRelease(d)){
+    n.discogsMasterId='';n.discogsArtistId='';n.editionStatus='review';
+    n.metadataSource='';n.conflictosEdicion=[];n.ausenciasDiscogs={};
+    Object.keys(n.fuentesCampos||{}).forEach(function(k){if(n.fuentesCampos[k].fuente==='discogs')delete n.fuentesCampos[k];});
+  }
 }
 function porMbid(d, relId, force){
+  var g=guardiaConsultaEdicion(d);
   return mbDetalle(relId).then(function(mb){
-    return coverArchive(mb.id, mb.rgId).then(function(cov){
-      var texto = mb.tags + ' ' + mb.sec;
-      var pre = clasificar(texto, false, d.artista);
-      var seguir = function(gen){
-        var r = {
-          portada: cov || '', tracklist: mb.tracklist, 'año': mb.anioOriginal || mb['año'], sello: mb.sello,
-          numeroCatalogo: mb.numeroCatalogo, pais: mb.pais, formatoDetalle: mb.formatoDetalle,
-          codigoBarras: mb.codigoBarras, mbid: mb.id, rgid: mb.rgId, genero: gen, confianza: 'alta'
-        };
-        var c = aplicar(d, r, force);
-        d.mbid = mb.id; d.rgid = mb.rgId; d.confianza = '';
-        persist();
-        return true;
-      };
-      if(!necesitaNacionalidad(pre)) return seguir(pre);
-      return esArtistaEspanol(d.artista, texto).then(function(es){ return seguir(clasificar(texto, es, d.artista)); });
+    g.comprobar();
+    if(!mb.id || String(mb.id).toLowerCase()!==String(relId).toLowerCase())throw Error('Identificador MusicBrainz distinto');
+    return coverArchive(mb.id,mb.rgId).then(function(cov){
+      var texto=mb.tags+' '+mb.sec,pre=clasificar(texto,false,d.artista);
+      function seguir(gen){
+        g.comprobar();var antes=JSON.stringify(d);
+        aplicar(d,{metadataSource:'musicbrainz',portada:cov||'',tracklist:mb.tracklist,'año':mb.anioOriginal||mb['año'],
+          sello:mb.sello,numeroCatalogo:mb.numeroCatalogo,pais:mb.pais,formatoDetalle:mb.formatoDetalle,codigoBarras:mb.codigoBarras,
+          mbid:mb.id,rgid:mb.rgId,genero:gen,confianza:'alta'},force);
+        // Enlace explícito a MB secundario; jamás reemplaza el Release Discogs.
+        d.mbid=mb.id;d.rgid=mb.rgId;d.confianza='';
+        if(g.real && JSON.stringify(d)!==antes)persist();return true;
+      }
+      if(!necesitaNacionalidad(pre))return seguir(pre);
+      return esArtistaEspanol(d.artista,texto).then(function(es){return seguir(clasificar(texto,es,d.artista));});
     });
   });
 }
-function porUrl(d, url, formato){
-  var ref = idDesdeUrl(url);
-  if(!ref) return Promise.reject(new Error('url'));
-  if(ref.tipo === 'release') return porMbid(d, ref.id, true);
-  if(ref.tipo === 'rg'){
-    return mbGet('release?release-group=' + ref.id + '&inc=media&limit=50').then(function(j){
-      var rel = j.releases || [];
-      var quiereCD = (formato || d.formato) === 'CD';
-      rel.sort(function(a, b){
-        var fa = ((a.media && a.media[0] && a.media[0].format) || '').toLowerCase();
-        var fb = ((b.media && b.media[0] && b.media[0].format) || '').toLowerCase();
-        var ma = (quiereCD ? fa.indexOf('cd') >= 0 : fa.indexOf('vinyl') >= 0) ? 1 : 0;
-        var mb2 = (quiereCD ? fb.indexOf('cd') >= 0 : fb.indexOf('vinyl') >= 0) ? 1 : 0;
-        if(ma !== mb2) return mb2 - ma;
-        return String(a.date || '9999').localeCompare(String(b.date || '9999'));
-      });
-      if(!rel.length) throw new Error('vacío');
-      return porMbid(d, rel[0].id, true);
+function porUrl(d,url,formato){
+  var ref=idDesdeUrl(url);if(!ref)return Promise.reject(Error('url'));
+  if(ref.tipo==='release')return porMbid(d,ref.id,true);
+  var g=guardiaConsultaEdicion(d);
+  if(ref.tipo==='rg'){
+    // Un Release Group identifica una obra, no una edición física.
+    return mbGet('release-group/'+ref.id+'?inc=artist-credits+genres').then(function(r){
+      g.comprobar();if(!r.id || String(r.id).toLowerCase()!==ref.id)throw Error('Identificador MusicBrainz distinto');
+      var antes=JSON.stringify(d),year=String(r['first-release-date']||'').slice(0,4);
+      aplicar(d,{metadataSource:'musicbrainz','año':/^\d{4}$/.test(year)?year:'',rgid:ref.id},false);
+      d.rgid=ref.id;if(g.real && JSON.stringify(d)!==antes)persist();return true;
     });
   }
-  return dgGet('releases/' + ref.id).then(function(raw){
-    var comparison = Edition.compare(d, Edition.fromDiscogs(raw));
-    if(comparison.conflicts.length) throw new Error('Edición contradictoria: revisa país, catálogo y formato');
-    aplicar(d, dgNormaliza(raw), false);
-    d.discogs = ref.url; d.discogsArtistId = raw.artists && raw.artists[0] ? String(raw.artists[0].id || '') : '';
-    d.discogsReleaseId = String(raw.id); d.discogsMasterId = String(raw.master_id || '');
-    d.editionStatus = 'verified'; d.metadataSource = 'discogs'; persist(); return true;
+  return dgGet('releases/'+ref.id).then(function(raw){
+    g.comprobar();validarRespuestaDiscogs(d,raw,ref.id);
+    var antes=JSON.stringify(d);aplicarDiscogsExacto(d,raw);
+    if(g.real && JSON.stringify(d)!==antes)persist();return true;
   });
 }
 
@@ -2022,17 +2516,14 @@ function candidatos(titulo, artista, formato){
     return out;
   });
 }
-function aplicarCandidato(d, cand){
-  if(cand.origen === 'mb') return porMbid(d, cand.id, true);
+function aplicarCandidato(d,cand){
+  if(cand.origen==='mb')return porMbid(d,cand.id,true);
+  var g=guardiaConsultaEdicion(d);
   return itTracks(cand.id).then(function(tr){
-    d.portada = artBig(String(cand.portada).replace('200x200bb', '100x100bb'), 600);
-    if(tr.length) d.tracklist = conservarFavoritas(tr, d.tracklist);
-    if(cand['año']) d['año'] = cand['año'];
-    d.confianza = '';
-    d.color = '';
-    refrescarFaltan(d);
-    persist();
-    return true;
+    g.comprobar();var antes=JSON.stringify(d);
+    aplicar(d,{metadataSource:'apple',portada:artBig(String(cand.portada).replace('200x200bb','100x100bb'),600),
+      tracklist:tr,'año':cand['año'],confianza:'alta'},true);
+    if(g.real && JSON.stringify(d)!==antes)persist();return true;
   });
 }
 
@@ -2231,145 +2722,6 @@ function compartirSlide(sl, grad){
 }
 
 
-/* ============================================================
-   CONCIERTOS CERCA DE TI (Ticketmaster Discovery API)
-   ============================================================ */
-function tmBuscarArtista(nombre, lat, lon){
-  var u = 'https://app.ticketmaster.com/discovery/v2/events.json?apikey=' + encodeURIComponent(CFG.ticketmaster)
-    + '&keyword=' + encodeURIComponent(nombre) + '&classificationName=music&size=5&sort=date,asc';
-  if(lat != null) u += '&latlong=' + lat + ',' + lon + '&radius=150&unit=km';
-  return fetch(u).then(function(r){
-    if(!r.ok) throw new Error('http' + r.status);
-    return r.json();
-  }).then(function(j){
-    var eventos = (j._embedded && j._embedded.events) || [];
-    /* Ticketmaster no filtra por artista exacto: nos quedamos con los que
-       de verdad mencionan a este artista en el cartel. */
-    return eventos.filter(function(ev){
-      var artistas = ((ev._embedded && ev._embedded.attractions) || []).map(function(a){ return plain(a.name); });
-      return artistas.indexOf(plain(nombre)) >= 0;
-    }).map(function(ev){
-      var venue = ((ev._embedded && ev._embedded.venues) || [])[0] || {};
-      return {
-        artista: nombre, nombre: ev.name,
-        fecha: ev.dates && ev.dates.start && ev.dates.start.localDate,
-        ciudad: venue.city && venue.city.name, sala: venue.name,
-        url: ev.url
-      };
-    });
-  }).catch(function(){ return []; });
-}
-async function conciertosCerca(){
-  if(!hayTicketmaster()){ toast('Configura antes tu clave de Ticketmaster en Ajustes', true); return; }
-  var m = {};
-  coleccion().forEach(function(d){ if(d.artista) m[d.artista] = (m[d.artista] || 0) + 1; });
-  var artistas = Object.keys(m).sort(function(a, b){ return m[b] - m[a]; }).slice(0, 25);
-  var s = sheet('Conciertos cerca de ti',
-    '<div class="warnb info">' + I.info + '<span>Se comprueban tus ' + artistas.length
-    + ' artistas con más discos. Puede tardar medio minuto.</span></div>'
-    + '<div class="note busy" id="cnote">Pidiendo tu ubicación…</div><div id="cres"></div>', null, true);
-  var lat = null, lon = null;
-  try{
-    var pos = await new Promise(function(res, rej){
-      if(!navigator.geolocation) return rej(new Error('sin geolocalización'));
-      navigator.geolocation.getCurrentPosition(res, rej, {timeout: 6000});
-    });
-    lat = pos.coords.latitude; lon = pos.coords.longitude;
-  }catch(e){ /* seguimos sin ubicación: Ticketmaster también acepta buscar solo por nombre */ }
-  var nota = s.querySelector('#cnote');
-  var out = [];
-  for(var i = 0; i < artistas.length; i++){
-    nota.textContent = 'Comprobando ' + artistas[i] + '… (' + (i + 1) + '/' + artistas.length + ')';
-    var eventos = await tmBuscarArtista(artistas[i], lat, lon);
-    out = out.concat(eventos);
-    await new Promise(function(r){ setTimeout(r, 120); });
-  }
-  nota.style.display = 'none';
-  var caja = s.querySelector('#cres');
-  if(!out.length){
-    caja.innerHTML = '<div class="tl-empty">' + (lat != null
-      ? 'Ninguno de tus artistas tiene conciertos anunciados cerca en los próximos meses.'
-      : 'Ninguno tiene conciertos anunciados. No se pudo usar tu ubicación, así que la búsqueda ha sido más amplia.') + '</div>';
-    return;
-  }
-  out.sort(function(a, b){ return (a.fecha || '').localeCompare(b.fecha || ''); });
-  caja.innerHTML = '<div class="tl">' + out.map(function(ev){
-    return '<a class="trk" href="' + esc(urlSegura(ev.url)) + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">'
-      + '<span class="nm">' + esc(ev.artista) + '<span style="color:var(--txt3)"> · ' + esc(ev.sala || '') + ', ' + esc(ev.ciudad || '') + '</span></span>'
-      + '<span class="dur">' + (ev.fecha ? fdate(ev.fecha).split(',')[0] : '') + '</span></a>';
-  }).join('') + '</div>';
-}
-
-/* ============================================================
-   AVISO DE DISCOS NUEVOS DE ARTISTAS QUE YA TIENES
-   ============================================================ */
-var K_NOVEDADES = 'discoteca.novedades';
-function estadoNovedades(){
-  try{ return JSON.parse(localStorage.getItem(K_NOVEDADES) || '{}'); }catch(e){ return {}; }
-}
-function guardarNovedades(o){ try{ localStorage.setItem(K_NOVEDADES, JSON.stringify(o)); }catch(e){} }
-async function buscarNovedades(){
-  var m = {};
-  coleccion().forEach(function(d){
-    if(!d.artista || !parseInt(d['año'])) return;
-    var y = parseInt(d['año']);
-    if(!m[d.artista] || y > m[d.artista]) m[d.artista] = y;
-  });
-  var artistas = Object.keys(m);
-  var s = sheet('Discos nuevos de tus artistas',
-    '<div class="warnb info">' + I.info + '<span>Mira, artista por artista, si hay algo publicado después del año '
-    + 'más reciente que ya tienes suyo. Con ' + artistas.length + ' artistas, tarda unos minutos; se puede cerrar '
-    + 'y seguirá donde iba la próxima vez.</span></div>'
-    + '<div id="nProg"></div><div id="nRes"></div>',
-    '<span></span><button type="button" class="btn destr" id="nStop">Parar</button>', true);
-  var parar = false;
-  s.querySelector('#nStop').onclick = function(){ parar = true; };
-  var progreso = s.querySelector('#nProg'), caja = s.querySelector('#nRes');
-  var est = estadoNovedades(), encontrados = [], saltados = 0;
-  for(var i = 0; i < artistas.length; i++){
-    if(parar) break;
-    var art = artistas[i];
-    progreso.innerHTML = '<div class="revbar"><div class="revt">' + esc(art) + '</div>'
-      + '<div class="bar" style="width:100%"><div style="width:' + Math.round(i / artistas.length * 100) + '%"></div></div>'
-      + '<div class="revs">' + (i + 1) + ' de ' + artistas.length + '</div></div>';
-    try{
-      var j = await jget('https://musicbrainz.org/ws/2/artist/?query=' + encodeURIComponent('artist:"' + lucene(art) + '"') + '&fmt=json&limit=1', 'mb', 1100);
-      var a = (j.artists || [])[0];
-      /* si el grupo se disolvió o la persona falleció, MusicBrainz ya lo dice en
-         esta misma respuesta (life-span.ended): no tiene sentido preguntarle por
-         discos nuevos, así que se salta sin gastar la consulta siguiente */
-      if(a && a['life-span'] && a['life-span'].ended){ saltados++; est[art] = nowISO(); continue; }
-      if(a){
-        var rgj = await jget('https://musicbrainz.org/ws/2/release-group?artist=' + a.id
-          + '&type=album&limit=25&fmt=json', 'mb', 1100);
-        var nuevos = (rgj['release-groups'] || []).filter(function(rg){
-          var y = parseInt((rg['first-release-date'] || '').slice(0, 4));
-          return y && y > m[art];
-        });
-        if(nuevos.length){
-          nuevos.sort(function(x, y2){ return (y2['first-release-date'] || '').localeCompare(x['first-release-date'] || ''); });
-          encontrados.push({artista: art, tienes: m[art], titulo: nuevos[0].title, año: nuevos[0]['first-release-date'].slice(0, 4)});
-        }
-      }
-    }catch(e){}
-    est[art] = nowISO();
-  }
-  guardarNovedades(est);
-  progreso.innerHTML = '';
-  if(!encontrados.length){
-    caja.innerHTML = '<div class="tl-empty">Nada nuevo por ahora en los ' + (parar ? i : artistas.length) + ' artistas revisados'
-      + (saltados ? ' · ' + saltados + ' ya no están en activo, no se les pregunta' : '') + '.</div>';
-  }else{
-    caja.innerHTML = '<div class="tl-hd"><h4>Novedades encontradas'
-      + (saltados ? '<span class="n"> · ' + saltados + ' artistas ya no activos, saltados</span>' : '') + '</h4></div><div class="tl">' + encontrados.map(function(x){
-      return '<div class="trk"><span class="nm">' + esc(x.titulo) + '<span style="color:var(--txt3)"> · ' + esc(x.artista) + '</span></span>'
-        + '<span class="dur">' + x.año + ' · tenías hasta ' + x.tienes + '</span></div>';
-    }).join('') + '</div>';
-  }
-  s.querySelector('.sheet-ft').innerHTML = '<span></span><button type="button" class="btn pri" data-nx>Cerrar</button>';
-  s.querySelector('[data-nx]').onclick = function(){ s.remove(); };
-}
-
 /* Respaldo de Wikipedia: la biografía de Last.fm, casi siempre en inglés y
    escrita por la comunidad, pero mejor que nada cuando no hay artículo. */
 function lastfmBio(artista){
@@ -2449,8 +2801,9 @@ function identificarPortada(file){
     var texto = ((j.content || [])[0] || {}).text || '{}';
     var m = texto.match(/\{[\s\S]*\}/);
     var obj = JSON.parse(m ? m[0] : texto);
-    if(!obj.artista && !obj.titulo) throw new Error('no se distingue la portada');
-    return obj;
+    var artista=typeof obj.artista==='string'?obj.artista.trim().slice(0,200):'',titulo=typeof obj.titulo==='string'?obj.titulo.trim().slice(0,200):'';
+    if(!artista && !titulo) throw new Error('no se distingue la portada');
+    return {artista:artista,titulo:titulo};
   });
 }
 
@@ -2458,20 +2811,35 @@ function dgGet(path){
   return jget('https://api.discogs.com/' + path + (path.indexOf('?') >= 0 ? '&' : '?')
     + 'token=' + encodeURIComponent(CFG.discogs), 'dg', 1100);
 }
+function errorEdicion(tipo,campos){
+  var e=new Error('Revisar edición: '+tipo);e.code='EDICION_INCIERTA';e.campos=campos || [];return e;
+}
+function validarRespuestaDiscogs(d,raw,esperado){
+  if(!raw || !raw.id || !raw.title || String(raw.id)!==String(esperado))throw errorEdicion('Release distinto al solicitado',['release']);
+  var candidato=Edition.fromDiscogs(raw), c=Edition.compare(d,candidato);
+  var equivalencias={catalog:'numeroCatalogo',country:'pais',year:'anioEdicion',format:'formato',artistId:'discogsArtistId'};
+  var graves=c.conflicts.filter(function(k){return k==='format' || k==='artistId' || protegido(d,equivalencias[k]);});
+  if(Edition.master(d) && Edition.master(candidato) && Edition.master(d)!==Edition.master(candidato))graves.push('master');
+  if(d.artista && d.titulo && candidato.artista && candidato.titulo && Edition.code(d.artista)!==Edition.code(candidato.artista) && Edition.code(d.titulo)!==Edition.code(candidato.titulo) && !c.sameWork)graves.push('obra');
+  if(graves.length)throw errorEdicion('edición contradictoria',graves);
+  return raw;
+}
 function resolverDiscogs(d){
   if(!hayDiscogs()) return Promise.reject(new Error('Conecta Discogs'));
-  var rid = Edition.release(d);
-  var busca = rid ? dgGet('releases/' + rid) : dgGet('database/search?type=release&per_page=50&q=' + encodeURIComponent((d.artista || '') + ' ' + (d.titulo || '')) + (d.numeroCatalogo ? '&catno=' + encodeURIComponent(d.numeroCatalogo) : '')).then(function(j){
-    var resolution = Edition.resolve(d, (j.results || []).map(Edition.fromDiscogs));
-    if(resolution.status !== 'clear') throw new Error('Revisar edición: ' + resolution.status);
-    return dgGet('releases/' + Edition.release(resolution.candidate));
+  if(Edition.contradiccionRelease(d))return Promise.reject(errorEdicion('identificadores contradictorios',['release']));
+  var rid=Edition.release(d);
+  var idPromesa=rid?Promise.resolve(rid):Promise.resolve().then(function(){
+    if(d.lista==='deseos'||!d.artista||!d.titulo||typeof CFG==='undefined'||!CFG.discogs)return '';
+    return leerCuentaDiscogsF15(false).then(function(c){return releasePreferidoCuentaF15(d,c.todos);},function(){throw errorEdicion('No se pudo consultar tu cuenta Discogs; no se elige otra edición',['release']);});
+  }).then(function(preferido){
+    if(preferido)return preferido;
+    return dgGet('database/search?type=release&per_page=50&q='+encodeURIComponent((d.artista || '')+' '+(d.titulo || ''))+(d.numeroCatalogo?'&catno='+encodeURIComponent(d.numeroCatalogo):'')).then(function(j){
+      var r=Edition.resolve(d,(j.results||[]).map(Edition.fromDiscogs));
+      if(r.status!=='clear')throw errorEdicion(r.status,[]);
+      return Edition.release(r.candidate);
+    });
   });
-  return busca.then(function(raw){
-    if(!raw || !raw.id || !raw.title) throw new Error('Respuesta Discogs inválida');
-    var c = Edition.compare(d, Edition.fromDiscogs(raw));
-    if(c.conflicts.length) throw new Error('Edición contradictoria');
-    return raw;
-  });
+  return idPromesa.then(function(id){return dgGet('releases/'+id).then(function(raw){return validarRespuestaDiscogs(d,raw,id);});});
 }
 function dgPorBarcode(codigo){
   return dgGet('database/search?barcode=' + encodeURIComponent(codigo) + '&type=release&per_page=50').then(function(j){
@@ -2479,10 +2847,10 @@ function dgPorBarcode(codigo){
     /* Incluso un único resultado por barcode requiere verificar la edición. */
     var resolution = Edition.resolve({codigoBarras:codigo}, results.map(Edition.fromDiscogs));
     if(resolution.status !== 'clear') throw new Error('Código compartido o edición incierta: elige la edición');
-    return dgGet('releases/' + Edition.release(resolution.candidate));
+    var id=Edition.release(resolution.candidate);return dgGet('releases/'+id).then(function(raw){return validarRespuestaDiscogs({},raw,id);});
   }).then(dgNormaliza);
 }
-function dgPorId(id){ return dgGet('releases/' + id).then(dgNormaliza); }
+function dgPorId(id){if(!/^[1-9]\d*$/.test(String(id)))return Promise.reject(Error('Release inválido'));return dgGet('releases/'+id).then(function(raw){return dgNormaliza(validarRespuestaDiscogs({},raw,id));});}
 
 /* ---------- precio en tres niveles ----------
    Discogs da precios reales por estado de conservación, pero solo si el
@@ -2492,48 +2860,34 @@ function dgPorId(id){ return dgGet('releases/' + id).then(dgNormaliza); }
    al dato sencillo, dejando claro en la interfaz cuál de los dos es. */
 var TTL_PRECIO_H = 24 * 30; /* un mes; se puede volver a consultar antes a mano */
 function precioCaducado(d){
-  var f = d.tecnica && d.tecnica.precioFecha;
-  if(!f) return true;
-  return (Date.now() - new Date(f).getTime()) > TTL_PRECIO_H * 3600000;
+  var f = d.tecnica && Date.parse(d.tecnica.precioFecha);
+  return !Number.isFinite(f) || f>Date.now() || Date.now()-f>TTL_PRECIO_H*3600000;
 }
-function idDeRelease(d){
-  return Edition.release(d);
-}
+function idDeRelease(d){ return Edition.release(d); }
 function cargarPrecios(d){
-  if(!hayDiscogs()) return Promise.reject(new Error('sin token'));
-  var rid = idDeRelease(d);
-  var conId = resolverDiscogs(d).then(function(r){ return String(r.id); });
-  return conId.then(function(id){
-    return dgGet('marketplace/price_suggestions/' + id).then(function(precios){
-      var niveles = {
-        bajo: precios['Very Good (VG)'] || precios['Good Plus (G+)'],
-        media: precios['Very Good Plus (VG+)'],
-        alto: precios['Near Mint (NM or M-)'] || precios['Mint (M)']
-      };
-      if(!niveles.bajo && !niveles.media && !niveles.alto) throw new Error('sin niveles');
-      return {
-        tipo: 'suerte',
-        bajo: niveles.bajo ? niveles.bajo.value : null,
-        media: niveles.media ? niveles.media.value : null,
-        alto: niveles.alto ? niveles.alto.value : null,
-        moneda: (niveles.media || niveles.bajo || niveles.alto).currency || 'EUR'
-      };
+  var id=idDeRelease(d);
+  if(!hayDiscogs() || readOnly || !escrituraSegura(false))return Promise.reject(Error('Conecta para consultar precios'));
+  if(!id || Edition.contradiccionRelease(d) || d.lista==='deseos' && d.wishScope!=='release')return Promise.reject(Error('Confirma primero el Release'));
+  function importe(x){return x && Number.isFinite(x.value) && x.value>=0 && /^[A-Z]{3}$/.test(x.currency||'');}
+  return resolverDiscogs(d).then(function(raw){
+    if(String(raw.id)!==id)throw Error('Release distinto');
+    return dgGet('marketplace/price_suggestions/'+id).then(function(precios){
+      var a=[precios['Very Good (VG)']||precios['Good Plus (G+)'],precios['Very Good Plus (VG+)'],precios['Near Mint (NM or M-)']||precios['Mint (M)']];
+      var validos=a.filter(importe);
+      if(!validos.length || validos.some(function(x){return x.currency!==validos[0].currency;}))throw Error('Moneda o sugerencia no acreditada');
+      return {tipo:'suerte',bajo:importe(a[0])?a[0].value:null,media:importe(a[1])?a[1].value:null,alto:importe(a[2])?a[2].value:null,moneda:validos[0].currency};
     }).catch(function(){
-      /* sin cuenta de vendedor, o sin oferta activa para calcular sugerencias:
-         nos quedamos con el precio más bajo en venta ahora, que sí es público */
-      return dgGet('releases/' + id).then(function(r){
-        if(r.lowest_price == null) throw new Error('sin precio');
-        return {tipo:'simple', bajo: r.lowest_price, media: null, alto: null, moneda: 'USD'};
+      return dgGet('marketplace/stats/'+id+'?curr_abbr=EUR').then(function(r){
+        if(!importe(r.lowest_price))throw Error('Sin precio con moneda acreditada');
+        return {tipo:'simple',bajo:r.lowest_price.value,media:null,alto:null,moneda:r.lowest_price.currency};
       });
     });
   }).then(function(p){
-    d.tecnica = d.tecnica || {};
-    d.tecnica.precio = p;
-    d.tecnica.precioFecha = nowISO();
-    /* se mantiene el campo antiguo para no romper lo que ya lee tecnica.valor */
-    d.tecnica.valor = p.media || p.bajo || d.tecnica.valor || null;
-    persist(true);
-    return p;
+    if(readOnly || !escrituraSegura(false) || DB.discos.indexOf(d)<0 || idDeRelease(d)!==id || Edition.contradiccionRelease(d))throw Error('La ficha cambió durante la consulta');
+    p.release=id;p.fuente='Discogs';
+    d.tecnica=d.tecnica||{};d.tecnica.precio=p;d.tecnica.precioFecha=nowISO();
+    d.tecnica.valor=p.media ?? p.bajo ?? p.alto;
+    persist(true);return p;
   });
 }
 
@@ -2541,9 +2895,10 @@ function dgNormaliza(r){
   var lab = (r.labels || [])[0] || {};
   var fmt = (r.formats || [])[0] || {};
   var tl = (r.tracklist || []).filter(function(t){ return t.type_ === 'track' || !t.type_; })
-    .map(function(t){ return {titulo: t.title, duracion: t.duration || '', preview: ''}; });
+    .map(function(t){ var p={titulo:t.title,duracion:t.duration||'',preview:''};if(t.position){p.pos=t.position;var m=String(t.position).match(/^(?:CD)?(\d+)[.-]/i);if(m)p.disco=+m[1];}return p; });
   var artista = (r.artists || []).map(function(a){ return limpiaNombre(a.name); }).join(', ');
   var estilos = (r.styles || []).concat(r.genres || []).join(' ');
+  var imagen=(r.images||[]).find(function(i){return i.type==='primary';})||(r.images||[])[0];
   return {
     metadataSource:'discogs', discogsReleaseId:String(r.id || ''), discogsMasterId:String(r.master_id || ''),
     id:'', rgId:'', titulo: r.title || '', artista: artista,
@@ -2553,7 +2908,7 @@ function dgNormaliza(r){
     paisTexto: r.country || '',
     formatoDetalle: [fmt.name, (fmt.descriptions || []).join(', ')].filter(Boolean).join(', '),
     codigoBarras: ((r.identifiers || []).filter(function(i){ return /barcode/i.test(i.type); })[0] || {}).value || '',
-    portada: (r.images && r.images[0] && (r.images[0].uri || r.images[0].resource_url)) || '',
+    portada: imagen && (imagen.uri || imagen.resource_url) || '',
     tracklist: tl, tags: estilos, sec: '', discogsUrl: r.uri || ''
   };
 }
@@ -2573,17 +2928,18 @@ function huecosMusicBrainz(nombre){
   var LIMITE = 100, TOPE_PAGINAS = 10; /* tope defensivo: 1000 discos de un mismo artista */
   return mbArtistaId(nombre).then(function(id){
     if(!id) throw new Error('artista');
-    var acumulado = [];
+    var acumulado = [],paginas=0;
     var pedirPagina = function(offset){
       return mbGet('release-group?artist=' + id + '&type=album&limit=' + LIMITE + '&offset=' + offset).then(function(j){
-        var pagina = j['release-groups'] || [];
+        if(!Array.isArray(j['release-groups']) || !Number.isInteger(j['release-group-count']) || j['release-group-count']<0)throw Error('Discografía MusicBrainz incompleta');
+        var pagina = j['release-groups'];paginas++;
         acumulado = acumulado.concat(pagina);
-        var total = Number(j['release-group-count']) || acumulado.length;
+        var total = j['release-group-count'];
         var siguienteOffset = offset + pagina.length;
-        if(pagina.length && siguienteOffset < total && (siguienteOffset / LIMITE) < TOPE_PAGINAS){
+        if(pagina.length && siguienteOffset < total && paginas < TOPE_PAGINAS){
           return pedirPagina(siguienteOffset);
         }
-        return acumulado;
+        acumulado.cobertura=siguienteOffset>=total?'catalogada':'parcial';return acumulado;
       });
     };
     return pedirPagina(0);
@@ -2598,7 +2954,7 @@ function huecosMusicBrainz(nombre){
     return rgs.map(function(g){
       return {
         tipo: (g['secondary-types'] || []).indexOf('Live')>=0 ? 'live' : (g['secondary-types'] || []).indexOf('Compilation')>=0 ? 'compilation' : !(g['secondary-types'] || []).length ? 'studio' : 'unknown',
-        id: g.id, titulo: g.title, 'año': String(g['first-release-date'] || '').slice(0, 4),
+        id: g.id, titulo: g.title, 'año': String(g['first-release-date'] || '').slice(0, 4),fuente:'MusicBrainz',cobertura:todos.cobertura||'desconocida',
         tengo: !!mios[plain(g.title)]
       };
     });
@@ -2615,20 +2971,51 @@ function ignorarObra(nombre, r){
   if(i < 0) ids.push(key); else ids.splice(i,1);
   localStorage.setItem('discoteca.ignorados.' + plain(nombre), JSON.stringify(ids));
 }
+// Catálogo derivado y reemplazable; no toca preferencias, credenciales ni fichas.
+var PREF_CACHE_DISCOGRAFIA='discoteca.discografia.';
+function guardarCacheDiscografia(key,rows){
+  try{
+    var texto=JSON.stringify({time:Date.now(),rows:rows});
+    if(texto.length*2>256*1024)return;
+    var entradas=[], total=texto.length*2;
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(!k || k===key || k.indexOf(PREF_CACHE_DISCOGRAFIA)!==0)continue;
+      var v=localStorage.getItem(k)||'', stamp=0;
+      try{stamp=JSON.parse(v).time||0;}catch(e){}
+      entradas.push({k:k,bytes:v.length*2,time:stamp});total+=v.length*2;
+    }
+    entradas.sort(function(a,b){return a.time-b.time;});
+    while(entradas.length>=32 || total>1024*1024 || entradas.length && Date.now()-entradas[0].time>30*86400000){
+      var e=entradas.shift();localStorage.removeItem(e.k);total-=e.bytes;
+    }
+    localStorage.setItem(key,texto);
+  }catch(e){}
+}
 function huecosArtista(nombre){
-  var cacheKey = 'discoteca.discografia.' + plain(nombre), cached = null;
-  try{ cached = JSON.parse(localStorage.getItem(cacheKey) || 'null'); }catch(e){}
+  var usarDiscogs=hayDiscogs(), ids=Array.from(new Set(DB.discos.filter(function(d){return plain(d.artista)===plain(nombre) && d.discogsArtistId;}).map(function(d){return String(d.discogsArtistId);}))).sort();
+  var cacheKey=PREF_CACHE_DISCOGRAFIA+'v2.'+(usarDiscogs?'dg.'+ids.join(',')+'.':'mb.')+encodeURIComponent(String(nombre).trim().normalize('NFC').toLowerCase()),cached=null;
+  try{
+    cached=JSON.parse(localStorage.getItem(cacheKey)||'null');
+    if(!cached || !Array.isArray(cached.rows) || !Number.isFinite(cached.time) || cached.time>Date.now() || Date.now()-cached.time>30*86400000)cached=null;
+  }catch(e){cached=null;}
   var decorar = function(rows, offline){
     var local = DB.discos.filter(function(d){return plain(d.artista) === plain(nombre);}), ignore = ignoradosDiscografia(nombre);
     return rows.map(function(r){
-      var matches = local.filter(function(d){return r.masterId && Edition.master(d) === String(r.masterId) || r.id && d.rgid === r.id || plain(d.titulo) === plain(r.titulo);});
-      return Object.assign({},r,{tengo:matches.some(function(d){return d.lista !== 'deseos';}),deseo:matches.some(function(d){return d.lista === 'deseos';}),ignorado:ignore.indexOf(claveObra(r))>=0,offline:!!offline});
+      var exactos=local.filter(function(d){return r.masterId?Edition.master(d)===String(r.masterId):!!r.id&&d.rgid===r.id;});
+      var porTitulo=local.filter(function(d){return plain(d.titulo)===plain(r.titulo)&&exactos.indexOf(d)<0;});
+      return Object.assign({fuente:usarDiscogs?'Discogs':'MusicBrainz',cobertura:'desconocida'},r,{
+        tengo:exactos.some(function(d){return d.lista!=='deseos';}),
+        posible:porTitulo.some(function(d){return d.lista!=='deseos';}),
+        deseoConfirmado:exactos.some(function(d){return d.lista==='deseos';}),
+        deseo:exactos.concat(porTitulo).some(function(d){return d.lista==='deseos';}),
+        ignorado:ignore.indexOf(claveObra(r))>=0,offline:!!offline});
     });
   };
   if(cached && Array.isArray(cached.rows) && Date.now()-cached.time < 86400000) return Promise.resolve(decorar(cached.rows,false));
-  var consulta = !hayDiscogs() ? huecosMusicBrainz(nombre) : Promise.resolve().then(function(){
-    var ids = Array.from(new Set(DB.discos.filter(function(d){return plain(d.artista)===plain(nombre) && d.discogsArtistId;}).map(function(d){return d.discogsArtistId;})));
+  var consulta = !usarDiscogs ? huecosMusicBrainz(nombre) : Promise.resolve().then(function(){
     if(ids.length===1)return ids[0];
+    if(ids.length>1)throw Error('Varias identidades Discogs para este artista');
     return dgGet('database/search?type=artist&per_page=50&q='+encodeURIComponent(nombre)).then(function(j){
       var exact = (j.results||[]).filter(function(a){return plain(limpiaNombre(a.title))===plain(nombre);});
       if(exact.length!==1)throw new Error('Artista ambiguo; identifica una edición de tu colección');return exact[0].id;
@@ -2636,22 +3023,22 @@ function huecosArtista(nombre){
   }).then(function(id){
     var rows=[],seen=new Set();
     function page(n){return dgGet('artists/'+id+'/releases?sort=year&sort_order=asc&per_page=100&page='+n).then(function(j){
-      if(!Array.isArray(j.releases))throw new Error('Respuesta inesperada');
+      if(!Array.isArray(j.releases)||!j.pagination||!Number.isInteger(j.pagination.pages)||j.pagination.pages<0)throw new Error('Respuesta de discografía incompleta');
       j.releases.forEach(function(r){if(r.type!=='master' || r.role && r.role!=='Main' || seen.has(r.id))return;seen.add(r.id);
         var format=String(r.format||'');var tipo=/compilation|compilatorio/i.test(format)?'compilation':/live|directo/i.test(format)?'live':/album/i.test(format)?'studio':'unknown';
         rows.push({id:'',masterId:String(r.id),titulo:r.title,año:String(r.year||''),tipo:tipo});});
-      if(j.pagination && n<j.pagination.pages && n<10)return page(n+1);return rows;
+      if(n<j.pagination.pages && n<10)return page(n+1);return rows.map(function(r){return Object.assign(r,{fuente:'Discogs',cobertura:n<j.pagination.pages?'parcial':'catalogada'});});
     });}return page(1);
   });
   return consulta.then(function(rows){
-    if(!hayDiscogs() || !rows.some(function(r){return r.tipo==='unknown';}))return rows;
+    if(!usarDiscogs || !rows.some(function(r){return r.tipo==='unknown';}))return rows;
     return huecosMusicBrainz(nombre).then(function(groups){return rows.map(function(r){
       var matches=groups.filter(function(g){return plain(g.titulo)===plain(r.titulo);});
-      return r.tipo==='unknown' && matches.length===1 ? Object.assign({},r,{tipo:matches[0].tipo,id:matches[0].id}) : r;
+      return r.tipo==='unknown' && matches.length===1 ? Object.assign({},r,{tipo:matches[0].tipo,id:matches[0].id,tipoFuente:'MusicBrainz · coincidencia por título'}) : r;
     });}).catch(function(){return rows;});
   }).then(function(rows){
-    rows=rows.map(function(r){return Object.assign({tipo:'studio'},r);});
-    try{localStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),rows:rows}));}catch(e){}
+    rows=rows.map(function(r){return Object.assign({tipo:'unknown'},r);});
+    guardarCacheDiscografia(cacheKey,rows);
     return decorar(rows,false);
   }).catch(function(e){if(cached && Array.isArray(cached.rows))return decorar(cached.rows,true);throw e;});
 }
@@ -2685,9 +3072,18 @@ function colorDominante(url){
     img.src = url;
   });
 }
+// Ambiente derivado de una imagen pública: memoria local, nunca DB/GitHub.
+var coloresAmbiente=new Map();
+function colorAmbienteLocal(d){var c=colorSeguro(d.color);if(c)return c;var e=coloresAmbiente.get(d.portada);return e&&e.color||'';}
 function aseguraColor(d){
-  if(d.color || !d.portada) return Promise.resolve(d.color);
-  return colorDominante(d.portada).then(function(c){ d.color = c; persist(true); return c; }).catch(function(){ return ''; });
+  var c=colorAmbienteLocal(d),url=d.portada;
+  if(c||!url)return Promise.resolve(c);
+  if(coloresAmbiente.has(url))return coloresAmbiente.get(url).promesa;
+  if(!urlArtePublico(url) && !/^data:image\/(?:png|jpeg|webp);base64,/i.test(url))return Promise.resolve('');
+  if(coloresAmbiente.size>=64)return Promise.resolve('');
+  var e={color:'',promesa:null};coloresAmbiente.set(url,e);
+  e.promesa=Promise.race([colorDominante(url),new Promise(function(r){setTimeout(function(){r('');},5000);})]).then(function(v){e.color=colorSeguro(v);return e.color;},function(){return '';});
+  return e.promesa;
 }
 
 /* ---------- último recurso: modelo de lenguaje ---------- */

@@ -59,10 +59,12 @@ try{
   // Real service worker install and offline reload, including collection JSON exclusion.
   await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;});
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  assert(await page.evaluate(async()=>{
-   const cache=await caches.open('discoteca-v64'),keys=await cache.keys();
+  const expectedCache=fs.readFileSync('sw.js','utf8').match(/var CACHE = '([^']+)'/)[1];
+  assert(await page.evaluate(async name=>{
+   if(!(await caches.keys()).includes(name))return false;
+   const cache=await caches.open(name),keys=await cache.keys();
    return keys.some(r=>r.url.endsWith('/index.html'))&&!keys.some(r=>r.url.includes('datos.json'));
-  }),'PWA shell cached without collection data');
+  },expectedCache),'PWA shell cached without collection data');
   await context.setOffline(true);await page.reload();await page.waitForSelector('.tile');
   assert.equal(await page.evaluate(()=>VERSION),'2026.09.26-phase13');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'offline overflow');
