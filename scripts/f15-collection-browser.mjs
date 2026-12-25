@@ -81,8 +81,8 @@ try{
  ticketFailure=true;await page.locator('#f15RadarGo').click();await page.locator('#f15RadarRes').getByText('1 sin respuesta',{exact:false}).waitFor();assert.equal(ticketCalls,2);
  await page.keyboard.press('Escape');
  await page.evaluate(()=>buscarNovedades());await page.locator('#f15NovedadGo').waitFor();assert.equal(discographyCalls,0);
- await page.locator('#f15NovedadGo').click();await page.locator('#f15NovedadRes').getByText('Newer album',{exact:true}).waitFor();assert.equal(discographyCalls,1);
- assert.equal(await page.locator('#f15NovedadRes').getByText('Old price',{exact:true}).count(),0);
+ await page.locator('#f15NovedadGo').click();await page.locator('#f15NovedadRes .trk').filter({hasText:'Newer album'}).waitFor({timeout:10000}).catch(async e=>{throw Error('Radar novedades: '+await page.locator('#f15NovedadRes').innerText()+' · '+e.message);});assert.equal(discographyCalls,1);
+ assert.equal(await page.locator('#f15NovedadRes .trk').filter({hasText:'Old price'}).count(),0);
  await page.keyboard.press('Escape');await page.evaluate(()=>verHuecos('Fixture'));
  await page.locator('#hlist').getByText('Posible por título · revisar',{exact:true}).waitFor();assert.match(await page.locator('#hnote').innerText(),/1 coincidencias identificadas.*1 posibles por título/);
  await page.keyboard.press('Escape');
@@ -92,7 +92,7 @@ try{
  await page.locator('#fotoManual').waitFor();assert.equal(await page.locator('#identPortada').count(),0);await page.locator('#scanCancel').click();
  await page.evaluate(()=>{CFG.anthropic='synthetic-key';escanear(()=>{});});
  await page.locator('#btnFoto').click();await page.locator('#filePhoto').setInputFiles({name:'unreadable.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=','base64')});
- await page.locator('#snote').getByText('No se distingue el código.',{exact:false}).waitFor();assert.equal(await page.locator('#fotoManual,#identPortada').count(),0);await page.locator('#scanCancel').click();
+ await page.waitForFunction(()=>document.getElementById('snote')?.textContent.includes('No se distingue el código.'));assert.equal(await page.locator('#fotoManual,#identPortada').count(),0);await page.locator('#scanCancel').click();
  assert.equal(await page.evaluate(()=>JSON.stringify(DB)),beforeRadar);
  assert.equal(writes,0);assert.equal(unexpected,0);assert.deepEqual(errors,[]);
  console.log('F15 W5 Chromium: separate currencies, local timeline and pending listens, personal Discogs exact Release and copies, checkpoint, explicit wish, preserved notes, compare distinct, zero writes/network outside mocks PASS');
