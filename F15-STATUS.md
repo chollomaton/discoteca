@@ -1,7 +1,7 @@
 # Estado F15 — 2026-12-24
 Rama: codex/f15-private-edition. Base/rollback: 4f3a1948b144596522e7ee3d67e430a909726bf9.
 datos.json: 306 registros, SHA-256 3d2a33b63068f8e7a39fea5c4a616fd441a6a2266b5e32c8403107efa7fbdca7.
-PR borrador #26, no fusionar.
+PR #26. Fusión autorizada únicamente después del gate W8.
 
 | Gate | Estado |
 |---|---|
@@ -11,7 +11,11 @@ PR borrador #26, no fusionar.
 | W3 | PASS: checkpoint d657da78f13f4042f4483edaf6f296d349f72930, CI #598 verde 59/59 |
 | W4 | PASS: checkpoint 292c62a814fe94b9da08e48d4b2f0aa2c503a4e5, CI #599 verde 60/60 |
 | W5 | PASS: checkpoint a7245a2537da26e80288f17e9d674d6f5f0d22d0, CI #604 verde 62/62 |
-| W6–W8 | Pendientes; no implementadas como F15 |
+| W6 | PASS: checkpoint 36248c24d34d47f5039f381abcf71f2791dfd8b2, CI #607 verde 64/64 |
+| W7 | PASS: checkpoint 34e9cd51f567e2ddb965c7573499b56aebc5d560, CI #609 verde 66/66 |
+| W8 | En validación: transición F14 real, rollback, integridad de fusión y CI completa |
+
+## Historial de aceptación y decisiones
 
 | ID | Estado W1 |
 |---|---|
@@ -61,3 +65,5 @@ W6 candidato: 11, 14, 15, 16, 17 implementados. Mapa local, créditos exactos y 
 W6 cerrado: 36248c24d34d47f5039f381abcf71f2791dfd8b2, CI #607 SUCCESS 64/64. 50/60 criterios cubiertos. W7 candidato: lote con CAS, checkpoint, confirmación y undo; estado de carga honesto, menú contextual accesible y foco, reducción de movimiento, iconos decorativos, persistencia de vista y concentración opcional. Estáticas PASS. Pendiente navegador remoto. No publicar.
 
 W7 CI #608, cab550c: 63 pasos exitosos, dos fallos de pruebas no aceptados. Colección: había dos roles button con nombre de disco tras hacer accesible la ficha (selector global); acotar al diálogo correcto. W7: fixture sin fechas generaba fechaAlta/mod distintos en cada reload; fijar fechas de origen conservando la comparación byte a byte. Revalidación completa necesaria.
+
+W7 cerrado: 34e9cd51f567e2ddb965c7573499b56aebc5d560, CI #609 SUCCESS 66/66. 60/60 criterios de mejora cubiertos, incluyendo alternativas sin Worker/protocolo delta y reutilización de sistemas existentes, no 60 funciones nuevas aisladas. W8 candidato: prueba de transición de shell productivo F14 exacto (v64) a F15 (v65), offline, rollback y regreso; protección de datos de la fusión por comparación de blobs y hash. No publicar antes del resultado íntegro.

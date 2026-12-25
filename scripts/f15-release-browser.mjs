@@ -1,0 +1,74 @@
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
+import {execFileSync} from 'node:child_process';import assert from 'node:assert/strict';
+const root=process.cwd(),profile=fs.mkdtempSync(path.join(os.tmpdir(),'discoteca-f15-release-'));
+const baseline='4f3a1948b144596522e7ee3d67e430a909726bf9';
+const gitFile=f=>execFileSync('git',['show',baseline+':'+f],{maxBuffer:4*1024*1024});
+const oldWorker=gitFile('sw.js').toString(),assets=JSON.parse(oldWorker.match(/var SHELL = (\[[^;]+\])/)[1].replace(/'/g,'"')).map(x=>x.replace(/^\.\//,''));
+const f14=new Map(['sw.js',...assets].map(f=>[f,gitFile(f)]));
+const oldCache=oldWorker.match(/var CACHE = '([^']+)'/)[1],newCache=fs.readFileSync('sw.js','utf8').match(/var CACHE = '([^']+)'/)[1];
+assert.notEqual(oldCache,newCache,'release must use distinct cache generations');
+let version='F14',failNetwork=false,puts=0,unexpected=0;
+const fixture={version:4,actualizado:'2026-12-20T00:00:00Z',discos:[
+ {id:'vin',titulo:'Fixture edition',artista:'Fixture',lista:'coleccion',formato:'Vinilo',discogsReleaseId:'10',notas:'Conservar nota',estado:'VG+',escuchas:2,escuchasFechas:['2026-12-20','2026-12-21'],ultimaEscucha:'2026-12-21',fechaAlta:'2025-01-01T00:00:00Z',mod:'2026-12-20T00:00:00Z'},
+ {id:'cd',titulo:'Fixture edition',artista:'Fixture',lista:'coleccion',formato:'CD',discogsReleaseId:'11',notas:'Otra edición',fechaAlta:'2025-01-01T00:00:00Z',mod:'2026-12-20T00:00:00Z'},
+ {id:'wish',titulo:'Future fixture',artista:'Fixture',lista:'deseos',formato:'CD',discogsReleaseId:'20',notas:'Deseo',fechaAlta:'2025-01-01T00:00:00Z',mod:'2026-12-20T00:00:00Z'}
+],borrados:[]};
+const initialRemote=JSON.stringify(fixture),expected={owner:'fixture',repo:'collection',token:'fixture-github',discogs:'fixture-discogs',anthropic:'fixture-anthropic',lastfm:'fixture-lastfm',ticketmaster:'fixture-ticketmaster',audd:'fixture-audd'};
+const server=createServer((req,res)=>{try{
+ let file=path.resolve(root,'.'+new URL(req.url,'http://local').pathname);
+ if(file!==root&&!file.startsWith(root+path.sep))throw Error('path');
+ if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');
+ if(file.endsWith('datos.json'))throw Error('real collection prohibited');
+ const name=path.relative(root,file),body=version==='F14'&&f14.has(name)?f14.get(name):fs.readFileSync(file);
+ res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':file.endsWith('.webmanifest')?'application/manifest+json':'text/html');res.end(body);
+}catch{res.statusCode=404;res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
+let context,page;
+async function open(){
+ context=await chromium.launchPersistentContext(profile,{headless:true,reducedMotion:'reduce'});
+ await context.route('https://**/*',r=>{
+  const req=r.request(),u=new URL(req.url());
+  if(req.method()==='PUT'){puts++;return r.fulfill({status:409,body:'{}'});}
+  if(u.hostname!=='api.github.com'){unexpected++;return r.abort();}
+  if(failNetwork)return r.abort();
+  const data=u.pathname.includes('/contents/')?{sha:'fixture',content:Buffer.from(initialRemote).toString('base64')}:{private:true,permissions:{push:true}};
+  return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
+ });
+ page=await context.newPage();await page.goto(url);await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion!=='loading');
+}
+async function check(label,cache,online=true){
+ await page.waitForFunction(online=>DB.discos.some(d=>d.id==='vin')&&(online?cargaColeccion==='loaded'&&syncState==='ok'&&!readOnly:cargaColeccion==='offline_cached'&&readOnly&&syncState==='err'),online);
+ const result=await page.evaluate(async()=>({cfg:CFG,count:DB.discos.length,state:cargaColeccion,discos:DB.discos.map(d=>({id:d.id,r:d.discogsReleaseId,notas:d.notas,lista:d.lista,estado:d.estado,escuchas:d.escuchas})),caches:(await caches.keys()).filter(k=>k.startsWith('discoteca-v')),sync:syncState,readonly:readOnly}));
+ for(const [k,v] of Object.entries(expected))assert.equal(result.cfg[k],v,label+': '+k);
+ assert.equal(result.count,3);assert.equal(result.discos.find(d=>d.id==='vin').notas,'Conservar nota');assert.equal(result.discos.find(d=>d.id==='vin').estado,'VG+');assert.equal(result.discos.find(d=>d.id==='vin').escuchas,2);assert.equal(result.discos.find(d=>d.id==='cd').r,'11');assert.equal(result.discos.find(d=>d.id==='wish').lista,'deseos');
+ assert.deepEqual(result.caches,[cache]);
+ if(online){assert.equal(result.state,'loaded');assert.equal(result.sync,'ok');assert.equal(result.readonly,false);}
+ else assert.equal(result.readonly,true);
+ assert.equal(puts,0,label+': no automatic PUT');console.log('✓ '+label);
+}
+async function update(to,cache){
+ version=to;const prior=page.url();
+ await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});
+ await page.getByRole('button',{name:'Actualizar',exact:true}).click();
+ await page.waitForURL(u=>u.href!==prior&&u.searchParams.has('app-update'));
+ await page.waitForFunction(c=>caches.keys().then(keys=>keys.includes(c)),cache);
+ await check('actualización explícita a '+to,cache);
+ assert.equal(await page.evaluate(()=>typeof verificarBaseAntesDeSubir),to==='F15'?'function':'undefined');
+}
+try{
+ await open();await page.evaluate(()=>pantallaSync());
+ for(const [id,key] of Object.entries({sOwner:'owner',sRepo:'repo',sToken:'token',sDisc:'discogs',sAntropic:'anthropic',sLastfm:'lastfm',sTM:'ticketmaster',sAudd:'audd'}))await page.locator('#'+id).fill(expected[key]);
+ if(await page.locator('#sRecordar').count())await page.locator('#sRecordar').uncheck();
+ await page.locator('#sOk').click();await page.waitForFunction(()=>cargaColeccion==='loaded'&&!configuracionEnCurso&&syncState==='ok');
+ await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await check('F14 productiva exacta, perfil y credenciales',oldCache);
+ await update('F15',newCache);await page.reload();await check('F15 reload normal',newCache);
+ failNetwork=true;await page.reload();await check('F15 offline conserva copia y claves',newCache,false);failNetwork=false;
+ await page.reload();await check('F15 recupera conexión',newCache);
+ await update('F14',oldCache);await page.reload();await check('rollback F14 exacta',oldCache);
+ await update('F15',newCache);
+ await context.close();await open();await check('F15 reapertura de perfil persistente',newCache);
+ assert.equal(puts,0);assert.equal(unexpected,0,'no external metadata requests at startup');
+ console.log('F15 W8 full release: exact F14→F15→F14→F15, cache generations, all credentials, exact editions, personal data, offline and zero PUT PASS');
+}finally{await context?.close();await new Promise(r=>server.close(r));fs.rmSync(profile,{recursive:true,force:true});}

@@ -28,6 +28,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: F15 · integridad de fusión sin modificar datos reales
+        if: github.event_name == 'pull_request' && github.head_ref == 'codex/f15-private-edition'
+        env:
+          F15_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          F15_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/f15-release-integrity.mjs
       - name: Ejecutar validaciones
         run: node scripts/validate.mjs
       - name: Persistencia de credenciales y actualización
@@ -168,6 +174,9 @@ jobs:
       - name: F15 · acabados, accesibilidad y lote transaccional
         if: ${{ !cancelled() }}
         run: node scripts/f15-finish-browser.mjs
+      - name: F15 · transición real F14 a F15, rollback y recuperación
+        if: ${{ !cancelled() }}
+        run: node scripts/f15-release-browser.mjs
       - name: Fase 13 · producto en escritorio, móvil y escala
         if: ${{ !cancelled() }}
         run: node scripts/phase13-browser.mjs
