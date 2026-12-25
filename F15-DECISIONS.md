@@ -47,3 +47,8 @@
 - W8: no mezclar la versión histórica de datos de la rama con la actual de main. Verificar blob del ancestro y head, y blob de base y merge previsto/checkout de CI. Promover PR por merge normal con SHA esperado; nunca force-push ni escribir datos.json. Mantener el rollback de código al padre anterior de producción sin revertir nuevas sincronizaciones del usuario. La prueba de publicación utiliza F14 real (no un candidato F15 anterior) y generaciones reales de SW; credenciales de prueba y servidor local.
 
 - W8 aceptado #613: fusión normal de PR #26 autorizada por Carlos, no sustituir datos del padre remoto ni modificar visibilidad. El cierre documental posterior no altera shell ni pruebas. Revalidar el HEAD exacto antes de fusionar y registrar SHA final en el cierre de PR.
+
+### Revisión visual 25/12
+- Private Edition se activa por defecto incluso si la preferencia histórica de ficha estudio era falsa. La vista clásica se conserva como alternativa reversible.
+- La portada editorial usa exclusivamente arte existente autorizado, no API nuevas ni datos ficticios. La página de artista usa un mosaico de la colección, no pretende ser una fotografía del artista. Biografía y discografía externa mantienen su acceso explícito.
+- Las comparaciones históricas de píxeles siguen midiendo la vista clásica, sin relajar umbrales; las nuevas capturas y pruebas de W4 miden el diseño por defecto.

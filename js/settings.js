@@ -4,7 +4,7 @@
 var K_APARIENCIA_F15='discoteca.apariencia.f15';
 function aparienciaF15(){
   var a={};try{a=JSON.parse(localStorage.getItem(K_APARIENCIA_F15)||'{}')||{};}catch(e){}
-  return {densidad:['compacta','equilibrada','grande'].includes(a.densidad)?a.densidad:'equilibrada',estudio:a.estudio===true,concentracion:a.concentracion===true};
+  return {visual:a.visual==='clasica'?'clasica':'premium',densidad:['compacta','equilibrada','grande'].includes(a.densidad)?a.densidad:'equilibrada',estudio:a.estudio===true,concentracion:a.concentracion===true};
 }
 function aplicarAparienciaF15(cambio){
   var a=aparienciaF15();if(cambio){
@@ -13,6 +13,7 @@ function aplicarAparienciaF15(cambio){
     a.estudio=a.estudio===true;a.concentracion=a.concentracion===true;
     try{localStorage.setItem(K_APARIENCIA_F15,JSON.stringify(a));}catch(e){}
   }
+  document.documentElement.dataset.visual=a.visual;
   document.documentElement.dataset.densidad=a.densidad;
   document.documentElement.dataset.estudio=a.estudio?'si':'no';
   document.documentElement.dataset.concentracion=a.concentracion?'si':'no';
@@ -20,7 +21,7 @@ function aplicarAparienciaF15(cambio){
 }
 function controlesAparienciaF15(){
   var a=aparienciaF15();
-  return '<div class="card f15-apariencia"><div class="fila"><div><div class="ft">Tamaño de las portadas</div><div class="fs">Preferencia de este dispositivo</div></div><div class="seg" id="f15Densidad" aria-label="Tamaño de portadas">'
+  return '<div class="card f15-apariencia"><div class="fila"><div><div class="ft">Diseño de Discoteca</div><div class="fs">Elige la presentación de tu biblioteca.</div></div><button type="button" class="btn sm" id="f15Visual">'+(a.visual==='premium'?'Volver a clásica':'Usar Private Edition')+'</button></div><div class="fila"><div><div class="ft">Tamaño de las portadas</div><div class="fs">Preferencia de este dispositivo</div></div><div class="seg" id="f15Densidad" aria-label="Tamaño de portadas">'
     +[['compacta','Compacta'],['equilibrada','Normal'],['grande','Grande']].map(function(x){return '<button type="button" data-density="'+x[0]+'" aria-pressed="'+(x[0]===a.densidad)+'" class="'+(x[0]===a.densidad?'on':'')+'">'+x[1]+'</button>';}).join('')
     +'</div></div><div class="fila"><div><div class="ft">Ficha estudio</div><div class="fs">Portada protagonista y ambiente de color. Sin cambiar tus datos.</div></div><button type="button" class="btn sm" id="f15Estudio" aria-pressed="'+a.estudio+'">'+(a.estudio?'Activada':'Activar')+'</button></div><div class="fila"><div><div class="ft">Modo concentración</div><div class="fs">Oculta resúmenes y sugerencias, no los avisos de sincronización.</div></div><button type="button" class="btn sm" id="f15Concentracion" aria-pressed="'+a.concentracion+'">'+(a.concentracion?'Activado':'Activar')+'</button></div><div class="fila"><button type="button" class="btn sm" id="f15ResetVista">Restablecer filtros y vista</button></div></div>';
 }
@@ -30,6 +31,7 @@ function alternarConcentracionF15(){
   return a;
 }
 function enlazarAparienciaF15(box){
+  var visual=box.querySelector('#f15Visual');if(visual)visual.onclick = function(){var a=aplicarAparienciaF15({visual:aparienciaF15().visual==='premium'?'clasica':'premium'});visual.textContent=a.visual==='premium'?'Volver a clásica':'Usar Private Edition';};
   var foco=box.querySelector('#f15Concentracion');if(foco)foco.onclick = alternarConcentracionF15;
   var reset=box.querySelector('#f15ResetVista');if(reset)reset.onclick = function(){aplicarFiltros({});};
   box.querySelectorAll('[data-density]').forEach(function(b){b.onclick = function(){

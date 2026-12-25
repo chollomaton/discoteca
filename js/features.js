@@ -832,6 +832,7 @@ function verArtista(nombre){
     +'<label>Orden <select id="aOrden"><option value="year">Año</option><option value="title">Título</option><option value="plays">Más escuchados</option></select></label></div>'
     +'<div class="tl-hd"><h4 id="aHeading">Tu colección</h4></div><div id="aCuenta" class="artd" role="status"></div><div id="aDisco" class="f15-artist-grid"></div><div class="rowb f15-artist-pages"><button type="button" class="btn sm" id="aPrev">Anterior</button><button type="button" class="btn sm" id="aNext">Siguiente</button></div>';
   var s=sheet(nombre,body,null,true),pagina=0,limite=40;
+  if(aparienciaF15().visual==='premium')artistaPremiumF15(s,enCol.concat(enDes));
   function pintar(){
     var formato=s.querySelector('#aFormato').value,lista=s.querySelector('#aLista').value,orden=s.querySelector('#aOrden').value;
     s.querySelector('#aHeading').textContent=lista==='deseos'?'Tus deseos':'Tu colección';

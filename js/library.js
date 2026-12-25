@@ -804,6 +804,7 @@ function pintarAppleHome(){
     + '<button type="button" class="collection-action" data-collection-action="recientes">' + I.plus + 'Recién añadidos</button>'
     + '<button type="button" class="collection-action" data-collection-action="volver">' + I.reloj2 + 'Vuelve a ponerlos</button>'
     + '</div></div>';
+  if(aparienciaF15().visual==='premium')cabeceraPremiumF15(box);
   box.querySelectorAll('[data-collection-action]').forEach(function(el){
     el.onclick = function(){
       var a = el.dataset.collectionAction;
@@ -1809,6 +1810,7 @@ function openDetail(id, desde, volverSesion, contexto){
     s.querySelector('.sheet-bd').prepend(retorno);
   }
   s.classList.add('album-sheet');
+  if(aparienciaF15().visual==='premium')fichaPremiumF15(s);
   var $ = function(q){ return s.querySelector(q); };
 
   var rgb=colorAmbienteLocal(d),tint=rgb?'linear-gradient(180deg, rgba('+rgb+',.30), rgba('+rgb+',.05))':'var(--sunk)';

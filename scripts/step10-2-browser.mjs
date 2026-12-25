@@ -25,7 +25,7 @@ try{for(const width of [1440,390]){
  const shots={};
  for(const version of ['baseline','discoteca']){
  const context=await browser.newContext({viewport:{width,height:width===390?844:1000},serviceWorkers:'block',colorScheme:'light',reducedMotion:'reduce'});
- await context.addInitScript(doc=>{localStorage.setItem('discoteca.local.v4',JSON.stringify(doc));Math.random=()=>0.4;},doc);
+ await context.addInitScript(doc=>{localStorage.setItem('discoteca.local.v4',JSON.stringify(doc));localStorage.setItem('discoteca.apariencia.f15',JSON.stringify({visual:'clasica'}));Math.random=()=>0.4;},doc);
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://**/*',r=>r.abort());
  await page.goto(`http://127.0.0.1:8766/${version}/`);await page.waitForFunction(count=>typeof DB!=='undefined'&&DB.discos.length===count&&document.querySelector('.tile'),doc.discos.length);

@@ -17,7 +17,7 @@ const browser=await chromium.launch({headless:true});
 try{
  for(const width of [1440,390]){
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
-  await context.addInitScript(doc=>localStorage.setItem('discoteca.local.v4',JSON.stringify(doc)),doc);
+  await context.addInitScript(doc=>{localStorage.setItem('discoteca.local.v4',JSON.stringify(doc));localStorage.setItem('discoteca.apariencia.f15',JSON.stringify({visual:'clasica'}));},doc);
   const page=await context.newPage(), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   // External covers and metadata are replaced locally; no remote collection writes.
