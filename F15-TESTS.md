@@ -60,3 +60,5 @@ Baseline 4f3a1948b144596522e7ee3d67e430a909726bf9.
 
 - W7 B CI #609 34e9cd5 SUCCESS 66/66: comparador, fixture estable, foco/menú, preferencias, lote con cancelación/confirmación/checkpoint/undo, obsoleto rechazado, móvil y carga honesta. Matriz de navegador y benchmark anteriores PASS. W7 cerrado.
 - W8: nueva prueba de perfil Chromium persistente que sirve shell exacto F14 de 4f3a194 con caché v64 y candidato v65, actualiza explícitamente, recarga y abre offline, vuelve a F14 y de nuevo F15, verifica todas las credenciales sintéticas, notas, ediciones, escucha, lista de deseos, cero PUT. Gate de fusión compara blob de datos en ancestro/PR y base/merge virtual/checkout CI. Pendiente ejecución remota.
+
+- W8 #611: fallo del guardián al usar base.sha histórico del evento PR, aunque el merge checkout sí contenía la versión reciente de datos. No se considera prueba de navegador ejecutada. B deriva base del primer padre del merge real, comprueba segundo padre = head F15 y ascendencia del base de evento, verifica blob de ancestro/head, base/merge virtual/checkout. Validación local confirma ambos blobs. Repetir CI.
