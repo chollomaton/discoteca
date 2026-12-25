@@ -1,0 +1,62 @@
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const root=process.cwd();
+const server=createServer((req,res)=>{
+  try{
+    let file=path.resolve(root,'.'+new URL(req.url,'http://local').pathname);
+    if(!file.startsWith(root+path.sep)&&file!==root)throw Error('path');
+    if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');
+    if(file.endsWith('datos.json'))throw Error('real collection prohibited');
+    res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html');
+    res.end(fs.readFileSync(file));
+  }catch{res.statusCode=404;res.end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({headless:true});
+const cover='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=';
+const doc={version:4,discos:Array.from({length:85},(_,i)=>({id:'f'+i,titulo:'Fixture album '+String(i).padStart(2,'0'),artista:'Fixture Band',formato:i%2?'CD':'Vinilo',lista:i===84?'deseos':'coleccion',año:'1999',portada:cover,discogsReleaseId:String(1000+i),codigoBarras:String(9700000000+i),tracklist:[{titulo:'Synthetic track '+i}],notas:'Fixture only'})),borrados:[]};
+try{
+ const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});
+ await context.addInitScript(doc=>{if(!localStorage.getItem('discoteca.local.v4'))localStorage.setItem('discoteca.local.v4',JSON.stringify(doc));},doc);
+ let puts=0,net=0;await context.route('https://**/*',r=>{net++;if(r.request().method()==='PUT')puts++;return r.abort();});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const url='http://127.0.0.1:'+server.address().port+'/';
+ await page.goto(url);await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion==='auth_required'&&DB.discos.length===85);
+ await page.evaluate(()=>setView('db'));
+ await page.locator('[data-density="compacta"]').click();await page.locator('#f15Estudio').click();
+ assert.equal(await page.locator('html').getAttribute('data-densidad'),'compacta');assert.equal(await page.locator('html').getAttribute('data-estudio'),'si');
+ await page.evaluate(()=>setView('col'));
+ const compact=await page.locator('#board .grid').first().evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length);
+ await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===85);
+ assert.equal(await page.locator('html').getAttribute('data-densidad'),'compacta');assert.equal(await page.locator('html').getAttribute('data-estudio'),'si');
+ await page.evaluate(()=>setView('db'));await page.locator('[data-density="grande"]').click();await page.evaluate(()=>setView('col'));
+ const large=await page.locator('#board .grid').first().evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length);
+ assert(compact>large,'density must change column count');
+ const before=await page.evaluate(()=>JSON.stringify(DB));
+ await page.keyboard.press('Control+k');await page.locator('#pq').fill('https://www.discogs.com/release/1084');
+ assert.equal(await page.locator('#pres .palrow').count(),1);
+ assert.match(await page.locator('#pres').innerText(),/Fixture album 84.*deseos/s);
+ await page.locator('#pq').fill('9700000003');assert.match(await page.locator('#pres .palrow').first().innerText(),/Fixture album 03/);
+ await page.locator('#pq').fill('!!!');assert.equal(await page.locator('#pres .palrow').count(),0);
+ await page.locator('#pq').fill('Fixture Band');await page.locator('#pres .palrow').filter({hasText:'Colección y deseos · sin conexión'}).click();
+ const artist=page.getByRole('dialog',{name:'Fixture Band',exact:true});await artist.waitFor();
+ assert.equal(await artist.locator('[data-album]').count(),40);await artist.locator('#aNext').click();assert.equal(await artist.locator('[data-album]').count(),40);
+ await artist.locator('#aFormato').selectOption('CD');assert.equal(await artist.locator('[data-album]').count(),40);
+ await artist.locator('#aFormato').selectOption('');await artist.locator('#aLista').selectOption('deseos');assert.equal(await artist.locator('[data-album]').count(),1);
+ await artist.locator('[data-album]').click();await page.locator('.album-sheet .dhero').waitFor();
+ assert.equal(await page.evaluate(()=>cargaColeccion),'auth_required');
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(100);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await fs.promises.mkdir('visual-results',{recursive:true});await page.screenshot({path:'visual-results/f15-studio-mobile.png',animations:'disabled'});
+ await page.keyboard.press('Escape');assert(await artist.isVisible());assert.equal(await page.locator('.album-sheet').count(),0);
+ assert((await artist.locator('#aFormato').boundingBox()).height>=44);await page.screenshot({path:'visual-results/f15-artist-mobile.png',animations:'disabled'});
+ await page.keyboard.press('Escape');assert.equal(await page.locator('.scrim').count(),0);
+ assert.equal(await page.evaluate(()=>JSON.stringify(DB)),before,'visual navigation must not mutate collection');
+ await page.keyboard.press('Meta+k');assert((await page.locator('#palCerrar').boundingBox()).height>=44);await page.keyboard.press('Escape');
+ assert.equal(puts,0);assert.equal(net,0,'local UI and fixture covers must not call external providers');assert.deepEqual(errors,[]);
+ console.log('F15 W4 Chromium: density '+compact+'→'+large+' columns, persisted preferences, exact Release and barcode, artist paging/filter, nested sheets, mobile touch, no network/PUT or data mutation PASS');
+ await context.close();
+}finally{await browser.close();await new Promise(r=>server.close(r));}

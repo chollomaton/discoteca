@@ -148,6 +148,9 @@ jobs:
       - name: F15 · autoridad de edición y procedencia
         if: ${{ !cancelled() }}
         run: node scripts/f15-edition-browser.mjs
+      - name: F15 · diseño y navegación local
+        if: ${{ !cancelled() }}
+        run: node scripts/f15-design-browser.mjs
       - name: Fase 13 · producto en escritorio, móvil y escala
         if: ${{ !cancelled() }}
         run: node scripts/phase13-browser.mjs

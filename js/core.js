@@ -3209,9 +3209,18 @@ function colorDominante(url){
     img.src = url;
   });
 }
+// Ambiente derivado de una imagen pública: memoria local, nunca DB/GitHub.
+var coloresAmbiente=new Map();
+function colorAmbienteLocal(d){var c=colorSeguro(d.color);if(c)return c;var e=coloresAmbiente.get(d.portada);return e&&e.color||'';}
 function aseguraColor(d){
-  if(d.color || !d.portada) return Promise.resolve(d.color);
-  return colorDominante(d.portada).then(function(c){ d.color = c; persist(true); return c; }).catch(function(){ return ''; });
+  var c=colorAmbienteLocal(d),url=d.portada;
+  if(c||!url)return Promise.resolve(c);
+  if(coloresAmbiente.has(url))return coloresAmbiente.get(url).promesa;
+  if(!urlArtePublico(url) && !/^data:image\/(?:png|jpeg|webp);base64,/i.test(url))return Promise.resolve('');
+  if(coloresAmbiente.size>=64)return Promise.resolve('');
+  var e={color:'',promesa:null};coloresAmbiente.set(url,e);
+  e.promesa=Promise.race([colorDominante(url),new Promise(function(r){setTimeout(function(){r('');},5000);})]).then(function(v){e.color=colorSeguro(v);return e.color;},function(){return '';});
+  return e.promesa;
 }
 
 /* ---------- último recurso: modelo de lenguaje ---------- */

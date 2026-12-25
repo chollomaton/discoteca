@@ -8,8 +8,9 @@ PR borrador #26, no fusionar.
 | W0 | PASS: checkpoint 2673314 y baseline 1885506, CI #578 verde |
 | W1 | PASS: checkpoint 7aaf7e7271c1b4f67ab1cd27656c20611496bc7d, CI #589 verde (56 pasos) |
 | W2 | PASS: checkpoint 7bee93b41daa5efac1ee2e89552b9913c25bb241, CI #592 verde 58/58 |
-| W3 | EN CURSO: auditoría de identidad, procedencia y prioridades |
-| W4–W8 | Pendientes; no implementadas como F15 |
+| W3 | PASS: checkpoint d657da78f13f4042f4483edaf6f296d349f72930, CI #598 verde 59/59 |
+| W4 | EN CURSO: densidad, estudio, navegación por artista, buscador y móvil |
+| W5–W8 | Pendientes; no implementadas como F15 |
 
 | ID | Estado W1 |
 |---|---|
@@ -43,3 +44,5 @@ Candidato B 849cfaf: CI #595 SUCCESS 59/59; W3 C cierra rutas alternativas Apple
 W3 D: cierre de rutas antiguas de fusión e importación; tras validación integral de este bloque, detener el trabajo según indicación de Carlos. W4–W8 no se iniciarán.
 
 W3 C validado en #596 59/59. D pasó su regresión de identidad/fusión, pero #597 no se acepta por carrera en desconexión. E corrección acotada a confirmación tras escrituras; detener al concluir su CI. Último checkpoint totalmente verde: 2f94387.
+
+Reanudado 2026-12-25 por indicación de Carlos. W3 cerrado en #598, d657da7 (59/59); 30/60 criterios de mejora de W1–W3 cubiertos, incluyendo decisiones de no introducir Worker/protocolo delta incompatible. W4 candidato A: cinco mejoras implementadas, pruebas estáticas PASS, Chromium pendiente. Producción sin modificar.

@@ -1,6 +1,35 @@
 /* ============================================================
    13. ARCHIVO Y SINCRONIZACIÓN
    ============================================================ */
+var K_APARIENCIA_F15='discoteca.apariencia.f15';
+function aparienciaF15(){
+  var a={};try{a=JSON.parse(localStorage.getItem(K_APARIENCIA_F15)||'{}')||{};}catch(e){}
+  return {densidad:['compacta','equilibrada','grande'].includes(a.densidad)?a.densidad:'equilibrada',estudio:a.estudio===true};
+}
+function aplicarAparienciaF15(cambio){
+  var a=aparienciaF15();if(cambio){
+    a=Object.assign(a,cambio);
+    if(!['compacta','equilibrada','grande'].includes(a.densidad))a.densidad='equilibrada';
+    a.estudio=a.estudio===true;
+    try{localStorage.setItem(K_APARIENCIA_F15,JSON.stringify(a));}catch(e){}
+  }
+  document.documentElement.dataset.densidad=a.densidad;
+  document.documentElement.dataset.estudio=a.estudio?'si':'no';
+  return a;
+}
+function controlesAparienciaF15(){
+  var a=aparienciaF15();
+  return '<div class="card f15-apariencia"><div class="fila"><div><div class="ft">Tamaño de las portadas</div><div class="fs">Preferencia de este dispositivo</div></div><div class="seg" id="f15Densidad" aria-label="Tamaño de portadas">'
+    +[['compacta','Compacta'],['equilibrada','Normal'],['grande','Grande']].map(function(x){return '<button type="button" data-density="'+x[0]+'" aria-pressed="'+(x[0]===a.densidad)+'" class="'+(x[0]===a.densidad?'on':'')+'">'+x[1]+'</button>';}).join('')
+    +'</div></div><div class="fila"><div><div class="ft">Ficha estudio</div><div class="fs">Portada protagonista y ambiente de color. Sin cambiar tus datos.</div></div><button type="button" class="btn sm" id="f15Estudio" aria-pressed="'+a.estudio+'">'+(a.estudio?'Activada':'Activar')+'</button></div></div>';
+}
+function enlazarAparienciaF15(box){
+  box.querySelectorAll('[data-density]').forEach(function(b){b.onclick = function(){
+    aplicarAparienciaF15({densidad:b.dataset.density});
+    box.querySelectorAll('[data-density]').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
+  };});
+  var est=box.querySelector('#f15Estudio');if(est)est.onclick = function(){var a=aplicarAparienciaF15({estudio:est.getAttribute('aria-pressed')!=='true'});est.setAttribute('aria-pressed',String(a.estudio));est.textContent=a.estudio?'Activada':'Activar';};
+}
 function paintDb(){
   var box = document.getElementById('dbBody');
   if(!box) return;
@@ -65,7 +94,7 @@ function paintDb(){
             var q = o.split(':');
             return '<button type="button" data-t="' + q[0] + '"' + (tema === q[0] ? ' class="on"' : '') + '>' + q[1] + '</button>';
           }).join('')
-      + '</div></div></div>'
+      + '</div></div></div>' + controlesAparienciaF15()
 
     /* ---- copias ---- */
     + seccion(I.save, 'Copias de seguridad', diasCopia === null
@@ -223,8 +252,9 @@ function paintDb(){
     fType = 'dup';
     document.querySelectorAll('#segType button').forEach(function(x){ x.className = x.dataset.f === 'dup' ? 'on' : ''; });
     setView('col'); paintCol();
-    toast(n + ' fichas repetidas · ábrelas para fusionarlas');
+    toast(n + ' fichas relacionadas · comprueba Release y ejemplares');
   });
+  enlazarAparienciaF15(box);
   box.querySelectorAll('#segTema button').forEach(function(b){
     b.onclick = function(){
       aplicarTema(b.dataset.t);
@@ -262,4 +292,36 @@ function abrirRendimientoLocal(){
     return '<div class="fila"><div><div class="ft">'+etiquetas[m.nombre]+'</div><div class="fs">'+m.n+' muestras</div></div><b>'+(m.mediana===null?'—':m.mediana.toFixed(1)+' ms')+'</b></div>';
   }).join('');
   return sheet('Rendimiento local','<p>Mediana de hasta 30 operaciones por tipo, solo de esta sesión. No incluye datos de discos ni credenciales.</p>'+filas,null,true);
+}
+
+/* Búsqueda universal: ranking determinista y acotado, exclusivamente datos locales. */
+function accionesPaletaDisponibles(acciones){
+  if(!readOnly)return acciones.slice();
+  return acciones.filter(function(a){return !['Añadir disco','Añadir a deseos','Escanear código de barras','Completar fichas','Revisar y actualizar todo'].includes(a.t);});
+}
+function resultadosPaleta(q,acciones){
+  var term=plain(q);if(!term)return [];
+  var ranked=[],artistas=new Map(),vistos=new Set(),out=[];
+  var ref=Edition.releaseUrl(q),numero=/^\d+$/.test(q)?q:'';
+  DB.discos.forEach(function(d){
+    var t=plain(d.titulo),a=plain(d.artista),pista=null,s=0,por='';
+    if(ref&&Edition.release(d)===ref || numero&&String(Edition.release(d))===numero){s=120;por='Release';}
+    else if(numero&&plain(d.codigoBarras)===numero){s=115;por='Código de barras';}
+    else if(t===term){s=100;por=d.formato;}
+    else if(a===term){s=95;por=d.formato;}
+    else if(t.startsWith(term)||a.startsWith(term)){s=85;por=d.formato;}
+    else if(t.indexOf(term)>=0||a.indexOf(term)>=0||plain(d.artista+' '+d.titulo).indexOf(term)>=0){s=75;por=d.formato;}
+    else if(plain(d.numeroCatalogo).indexOf(term)>=0){s=70;por='Catálogo';}
+    else if((pista=(d.tracklist||[]).find(function(x){return plain(x.titulo).indexOf(term)>=0;}))){s=60;por='Canción';}
+    else if(plain(d.sello).indexOf(term)>=0||plain(d.notas).indexOf(term)>=0){s=50;por='Ficha';}
+    if(s)ranked.push({d:d,score:s,por:por,pista:pista});
+    if(d.artista&&a.indexOf(term)>=0&&!artistas.has(a))artistas.set(a,d.artista);
+  });
+  ranked.sort(function(a,b){return b.score-a.score || String(a.d.titulo).localeCompare(String(b.d.titulo),'es') || String(a.d.id).localeCompare(String(b.d.id));});
+  function mete(d,por,pista){if(vistos.has(d.id))return;vistos.add(d.id);out.push({id:d.id,d:d,t:d.titulo,s:d.artista+' · '+(d['año']||'')+(pista?' · ♪ '+pista.titulo:'')+(d.lista==='deseos'?' · deseos':''),img:d.portada,k:por});}
+  ranked.slice(0,10).forEach(function(x){mete(x.d,x.por,x.pista);});
+  Array.from(artistas.values()).slice(0,3).forEach(function(a){out.push({t:a,s:'Colección y deseos · sin conexión',k:'Artista',run:function(){verArtista(a);}});});
+  buscarInteligente(q).forEach(function(x){if(out.length<14)mete(x.d,x.por);});
+  accionesPaletaDisponibles(acciones).filter(function(a){return plain(a.t+' '+a.s).indexOf(term)>=0;}).slice(0,6).forEach(function(a){out.push(a);});
+  return out;
 }

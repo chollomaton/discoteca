@@ -938,66 +938,53 @@ function verHuecos(artista){
 }
 
 function verArtista(nombre){
-  if(!nombre) return;
-  var mios = DB.discos.filter(function(d){ return plain(d.artista) === plain(nombre); });
-  var enCol = mios.filter(function(d){ return d.lista !== 'deseos'; });
-  var enDes = mios.filter(function(d){ return d.lista === 'deseos'; });
-  var escuchas = enCol.reduce(function(a, d){ return a + totalEscuchas(d); }, 0);
-  var valorados = enCol.filter(function(d){ return d.valoracion; });
-  var media = valorados.length ? (valorados.reduce(function(a, d){ return a + d.valoracion; }, 0) / valorados.length) : 0;
-  var anios = enCol.map(function(d){ return parseInt(d['año']); }).filter(function(y){ return y > 1900; });
-  var rango = anios.length ? (Math.min.apply(null, anios) + (Math.max.apply(null, anios) !== Math.min.apply(null, anios)
-    ? '–' + Math.max.apply(null, anios) : '')) : '';
-  var paisArt = '';
-  enCol.some(function(d){ if(d.pais){ paisArt = d.pais; return true; } });
-
-  var body =
-    '<div class="arthd">'
-      + '<div class="artav">' + (enCol[0] && enCol[0].portada
-          ? '<img src="' + esc(enCol[0].portada) + '" alt="" data-img-error="remove">' : I.user) + '</div>'
-      + '<div class="artinfo"><div class="artn">' + esc(nombre) + '</div>'
-      + '<div class="artd">' + [enCol.length + (enCol.length === 1 ? ' disco' : ' discos'), rango,
-          escuchas ? escuchas + (escuchas === 1 ? ' escucha' : ' escuchas') : ''].filter(Boolean).join(' · ') + '</div>'
-      + (media ? '<div style="margin-top:7px">' + estrellasHtml(Math.round(media))
-          + '<span style="font-size:12.5px;color:var(--txt2);margin-left:7px">' + media.toFixed(1) + ' de media</span></div>' : '')
-      + '</div></div>'
-    + '<div class="rowb" style="margin-bottom:18px">'
-      + '<button type="button" class="btn sm" id="aWiki">' + I.libro + 'Quién es</button>'
-      + '<button type="button" class="btn sm" id="aCol">' + I.layers + 'Ver en la colección</button>'
-      + (enCol.length ? '<button type="button" class="btn sm" id="aAzar">' + I.aleatorio + 'Sorpréndeme</button>' : '')
-    + '</div>'
-    + '<div id="aWikiBody"></div>'
-    + '<div class="rowb"><button type="button" class="btn sm" id="aCatalogo">Discografía por obras</button>'
-    + '<button type="button" class="btn sm" data-rec="old">Hace tiempo</button><button type="button" class="btn sm" data-rec="unheard">Sin escuchas</button><button type="button" class="btn sm" data-rec="favorites">Favoritos olvidados</button></div>'
-    + '<div class="tl-hd"><h4>Tu colección</h4><span class="n" id="aCuenta">disponible sin conexión</span></div>'
-    + '<div id="aDisco"><div class="grid paisgrid">' + enCol.slice().sort(function(a, b){
-        return String(a['año']).localeCompare(String(b['año']));
-      }).map(function(d){ return tileHtml(d, null); }).join('') + '</div></div>'
-    + (enDes.length ? '<div class="tl-hd" style="margin-top:20px"><h4>En tu lista de deseos</h4></div>'
-        + '<div class="grid paisgrid">' + enDes.map(function(d){ return tileHtml(d, null); }).join('') + '</div>' : '');
-
-  var s = sheet(nombre, body, null, true);
-  enlazarTiles(s, null);
-  s.querySelector('#aWiki').onclick = function(){ verWikipedia({artista:nombre, titulo:''}, false); };
+  if(!nombre)return;
+  var mios=DB.discos.filter(function(d){return plain(d.artista)===plain(nombre);});
+  var enCol=mios.filter(function(d){return d.lista!=='deseos';}),enDes=mios.filter(function(d){return d.lista==='deseos';});
+  var escuchas=enCol.reduce(function(n,d){return n+totalEscuchas(d);},0);
+  var valorados=enCol.filter(function(d){return d.valoracion;});
+  var media=valorados.length?valorados.reduce(function(n,d){return n+d.valoracion;},0)/valorados.length:0;
+  var anios=enCol.map(function(d){return +d['año'];}).filter(function(y){return y>1900;});
+  var rango=anios.length?Math.min.apply(null,anios)+'–'+Math.max.apply(null,anios):'';
+  var body='<div class="arthd"><div class="artav">'+(enCol[0]&&enCol[0].portada?'<img src="'+esc(enCol[0].portada)+'" alt="" data-img-error="remove">':I.user)+'</div>'
+    +'<div class="artinfo"><div class="artn">'+esc(nombre)+'</div><div class="artd">'+[enCol.length+' en colección',enDes.length+' en deseos',rango,escuchas+' escuchas'].filter(Boolean).join(' · ')+'</div>'
+    +(media?'<div style="margin-top:7px">'+estrellasHtml(Math.round(media))+'<span class="artd"> '+media.toFixed(1)+' de media</span></div>':'')+'</div></div>'
+    +'<div class="rowb f15-artist-actions"><button type="button" class="btn sm" id="aWiki">'+I.libro+'Quién es</button><button type="button" class="btn sm" id="aCol">'+I.layers+'Ver en la colección</button>'
+    +(enCol.length?'<button type="button" class="btn sm" id="aAzar">'+I.aleatorio+'Sorpréndeme</button>':'')
+    +'<button type="button" class="btn sm" id="aCatalogo">Discografía por obras</button></div>'
+    +'<div class="rowb f15-artist-actions"><button type="button" class="btn sm" data-rec="old">Hace tiempo</button><button type="button" class="btn sm" data-rec="unheard">Sin escuchas</button><button type="button" class="btn sm" data-rec="favorites">Favoritos olvidados</button></div>'
+    +'<div class="f15-artist-filter"><label>Soporte <select id="aFormato"><option value="">Todos</option><option>Vinilo</option><option>CD</option></select></label>'
+    +'<label>Lista <select id="aLista"><option value="all">Todas</option><option value="coleccion">Colección</option><option value="deseos">Deseos</option></select></label>'
+    +'<label>Orden <select id="aOrden"><option value="year">Año</option><option value="title">Título</option><option value="plays">Más escuchados</option></select></label></div>'
+    +'<div class="tl-hd"><h4 id="aHeading">Tu colección</h4></div><div id="aCuenta" class="artd" role="status"></div><div id="aDisco" class="f15-artist-grid"></div><div class="rowb f15-artist-pages"><button type="button" class="btn sm" id="aPrev">Anterior</button><button type="button" class="btn sm" id="aNext">Siguiente</button></div>';
+  var s=sheet(nombre,body,null,true),pagina=0,limite=40;
+  function pintar(){
+    var formato=s.querySelector('#aFormato').value,lista=s.querySelector('#aLista').value,orden=s.querySelector('#aOrden').value;
+    s.querySelector('#aHeading').textContent=lista==='deseos'?'Tus deseos':'Tu colección';
+    var ds=mios.filter(function(d){return (!formato||d.formato===formato)&&(lista==='all'||(d.lista==='deseos'?'deseos':'coleccion')===lista);});
+    ds.sort(function(a,b){return (orden==='plays'?totalEscuchas(b)-totalEscuchas(a):orden==='year'?String(a['año']||'9999').localeCompare(String(b['año']||'9999')):0)||String(a.titulo).localeCompare(String(b.titulo),'es')||String(a.id).localeCompare(String(b.id));});
+    pagina=Math.max(0,Math.min(pagina,Math.ceil(ds.length/limite)-1));
+    var caja=s.querySelector('#aDisco');caja.innerHTML=ds.slice(pagina*limite,(pagina+1)*limite).map(function(d){
+      return '<button type="button" class="f15-artist-album" data-album="'+esc(d.id)+'"><span class="f15-artist-art">'+(d.portada?'<img src="'+esc(d.portada)+'" alt="" width="96" height="96" loading="lazy" data-img-error="remove">':I.disc)+'</span><span class="f15-artist-title"><b>'+esc(d.titulo||'Sin título')+'</b><small>'+esc([d['año'],d.formato,d.lista==='deseos'?'Deseos':'Colección'].filter(Boolean).join(' · '))+'</small></span></button>';
+    }).join('')||'<p class="tl-empty">No hay discos con estos filtros.</p>';
+    s.querySelector('#aCuenta').textContent=ds.length?(pagina*limite+1)+'–'+Math.min((pagina+1)*limite,ds.length)+' de '+ds.length+' discos · datos locales': 'Sin resultados · datos locales';
+    s.querySelector('#aPrev').disabled=pagina===0;s.querySelector('#aNext').disabled=(pagina+1)*limite>=ds.length;
+    caja.querySelectorAll('[data-album]').forEach(function(b){b.onclick = function(){openDetail(b.dataset.album);};});
+  }
+  ['#aFormato','#aLista','#aOrden'].forEach(function(q){s.querySelector(q).onchange=function(){pagina=0;pintar();};});
+  s.querySelector('#aPrev').onclick = function(){pagina--;pintar();};s.querySelector('#aNext').onclick = function(){pagina++;pintar();};
+  s.querySelector('#aWiki').onclick = function(){verWikipedia({artista:nombre,titulo:''},false);};
   s.querySelector('#aCol').onclick = function(){
-    fArt = nombre; grupo = 'none';
-    var g = document.getElementById('selGroup');
-    if(g) g.value = 'none';
-    s.remove(); setView('col'); paintCol();
+    fType='all';fGen=fTag=fDec=fPais=fSello='';fArt=nombre;grupo='none';
+    document.getElementById('q').value='';document.getElementById('searchw').classList.remove('lleno');
+    document.getElementById('selGroup').value='none';
+    document.querySelectorAll('#segType button').forEach(function(b){b.classList.toggle('on',b.dataset.f==='all');});
+    s.querySelector('[data-close]').click();setView('col');paintCol();
   };
-  if(s.querySelector('#aAzar')) s.querySelector('#aAzar').onclick = function(){
-    var x = recomendarLocal(enCol, 'random');
-    if(x){ registrarRecomendacion(x.id); s.remove(); openDetail(x.id); }
-  };
-
-  s.querySelector('#aCatalogo').onclick = function(){ verHuecos(nombre); };
-  s.querySelectorAll('[data-rec]').forEach(function(b){
-    b.onclick = function(){
-      var d = recomendarLocal(enCol,b.dataset.rec);
-      if(!d){toast('No hay discos para esta opción');return;}
-      registrarRecomendacion(d.id);s.remove();openDetail(d.id);
-    };
-  });
+  if(s.querySelector('#aAzar'))s.querySelector('#aAzar').onclick = function(){var d=recomendarLocal(enCol,'random');if(d){registrarRecomendacion(d.id);openDetail(d.id);}};
+  s.querySelector('#aCatalogo').onclick = function(){verHuecos(nombre);};
+  s.querySelectorAll('[data-rec]').forEach(function(b){b.onclick = function(){var d=recomendarLocal(enCol,b.dataset.rec);if(!d){toast('No hay discos para esta opción');return;}registrarRecomendacion(d.id);openDetail(d.id);};});
+  pintar();
 }
 
 /* ---------- créditos pulsables ---------- */

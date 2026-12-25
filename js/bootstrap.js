@@ -30,6 +30,7 @@ function montarEventos(){
     }catch(ignored){}
   });
   aplicarTema();
+  aplicarAparienciaF15();
   if(window.matchMedia){
     var mq = window.matchMedia('(prefers-color-scheme: dark)');
     if(mq.addEventListener) mq.addEventListener('change', function(){ if(temaActual() === 'auto') aplicarTema('auto'); });
@@ -136,12 +137,13 @@ function montarEventos(){
   }, 60000);
 
   document.addEventListener('keydown', function(e){
-    var enCampo = /input|textarea|select/i.test((e.target.tagName || ''));
+    var enCampo = /input|textarea|select/i.test((e.target.tagName || '')) || e.target.isContentEditable;
+    if(e.isComposing || e.defaultPrevented)return;
     if((e.metaKey || e.ctrlKey) && (e.key === 's' || e.key === 'S')){ e.preventDefault(); sincronizarAhora(); return; }
     if((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')){ e.preventDefault(); abrirPaleta(); return; }
     if(enCampo || document.querySelector('.scrim') || document.querySelector('.pal')) return;
     if(e.key === '/'){ e.preventDefault(); document.getElementById('q').focus(); }
-    else if(e.key === 'n'){ e.preventDefault(); openForm(null); }
+    else if(e.key === 'n' && !readOnly){ e.preventDefault(); openForm(null); }
     else if(e.key === 'r'){ e.preventDefault(); discoAlAzar(); }
     else if(e.key === '1'){ setView('col'); }
     else if(e.key === '2'){ setView('wish'); }

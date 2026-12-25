@@ -413,7 +413,7 @@ function setView(v){
   window.scrollTo({top:0, behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 function colorDe(d){
-  if(d.color){ var seg = colorSeguro(d.color); if(seg) return 'rgb(' + seg + ')'; }
+  var seg=colorAmbienteLocal(d);if(seg)return 'rgb('+seg+')';
   var s = (d.artista || d.titulo || '?'), h = 0;
   for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
   return 'hsl(' + h + ',42%,42%)';
@@ -502,7 +502,7 @@ function filtrarBiblioteca(base, dups){
     }
     if(fType === 'fav' && (d.valoracion || 0) < 4) return false;
     if(fGen && d.genero !== fGen) return false;
-    if(fArt && d.artista !== fArt) return false;
+    if(fArt && plain(d.artista)!==plain(fArt))return false;
     if(fTag && d.etiquetas.indexOf(fTag) < 0) return false;
     if(fDec && (String(d['año']).slice(0, 3) + '0s') !== fDec) return false;
     if(fPais && d.pais !== fPais) return false;
@@ -636,8 +636,8 @@ function estantes(items){
 }
 /* Blanco o negro según lo claro que sea el lomo */
 function textoSobre(d){
-  if(!d.color) return '#fff';
-  var p = String(d.color).split(',').map(Number);
+  var c=colorAmbienteLocal(d);if(!c)return '#fff';
+  var p=c.split(',').map(Number);
   var lum = (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) / 255;
   return lum > 0.62 ? 'rgba(20,20,22,.92)' : '#fff';
 }
@@ -646,7 +646,7 @@ function textoSobre(d){
 var calculandoColor = false;
 function coloresParaEstanteria(items){
   if(calculandoColor) return;
-  var faltan = items.filter(function(d){ return d.portada && !d.color; }).slice(0, 60);
+  var faltan=items.slice(0,24).filter(function(d){return d.portada&&!colorAmbienteLocal(d)&&!coloresAmbiente.has(d.portada)&&urlArtePublico(d.portada);});
   if(!faltan.length) return;
   calculandoColor = true;
   var i = 0, hechos = 0;
@@ -657,9 +657,8 @@ function coloresParaEstanteria(items){
       return;
     }
     var d = faltan[i++];
-    colorDominante(d.portada).then(function(c){
-      d.color = c; hechos++;
-      persist(true);
+    aseguraColor(d).then(function(c){
+      if(c)hechos++;
     }).catch(function(){}).then(function(){ setTimeout(siguiente, 30); });
   };
   for(var k = 0; k < 4; k++) setTimeout(siguiente, k * 60);
@@ -1230,7 +1229,7 @@ function paintWish(){
 /* Interpreta lo que escribes: 1987, Geffen, vinilo, España, 5 estrellas… */
 function buscarInteligente(q){
   var ds = coleccion();
-  var termino = plain(q);
+  var termino = plain(q);if(!termino)return [];
   var out = [], vistos = {};
   var mete = function(d, por){
     if(vistos[d.id]) return;
@@ -1273,7 +1272,7 @@ function abrirPaleta(){
   var p = document.createElement('div');
   p.className = 'pal';
   var tactil = window.matchMedia && window.matchMedia('(hover: none)').matches;
-  p.innerHTML = '<div class="palbox"><div class="palin">' + I.search
+  p.innerHTML = '<div class="palbox" role="dialog" aria-modal="true" aria-label="Buscar en Discoteca"><div class="palin">' + I.search
     + '<input id="pq" role="combobox" aria-label="Buscar en la colección" aria-autocomplete="list" aria-expanded="true" aria-controls="pres" placeholder="Disco, artista, canción, 1987, Geffen…" autocomplete="off">'
     + '<button type="button" class="palx" id="palCerrar" aria-label="Cerrar">' + I.x + '</button></div>'
     + '<div class="palres" id="pres" role="listbox" aria-label="Resultados y acciones"></div>'
@@ -1305,41 +1304,9 @@ function abrirPaleta(){
     var q = inp.value.trim().toLowerCase();
     items = [];
     if(q){
-      var vistos = 0;
-      DB.discos.forEach(function(d){
-        if(vistos >= 8) return;
-        var enFicha = plain(d.titulo + ' ' + d.artista + ' ' + d.sello).indexOf(plain(q)) >= 0;
-        var cancion = enFicha ? null : d.tracklist.filter(function(t){ return plain(t.titulo).indexOf(plain(q)) >= 0; })[0];
-        if(enFicha || cancion){
-          items.push({
-            t: d.titulo,
-            s: d.artista + ' · ' + (d['año'] || '') + (cancion ? ' · ♪ ' + cancion.titulo : '')
-               + (d.lista === 'deseos' ? ' · deseos' : '') + (escuchadoHoy(d) ? ' · escuchado hoy' : ''),
-            img: d.portada, d: d, k: cancion ? 'Canción' : d.formato
-          });
-          if(!readOnly) items.push({
-            t: 'Marcar escucha: ' + d.titulo, s: 'Registra que lo has puesto hoy', k: '▶',
-            run: (function(x){ return function(){ marcarEscucha(x.id); renderAll(); }; })(d)
-          });
-          vistos++;
-        }
-      });
-      var arts = [];
-      DB.discos.forEach(function(d){ if(d.artista && arts.indexOf(d.artista) < 0 && plain(d.artista).indexOf(plain(q)) >= 0) arts.push(d.artista); });
-      arts.slice(0, 3).forEach(function(a){
-        items.push({t:a, s:'Ver todos sus discos', k:'Artista', run:function(){ fArt = a; grupo = 'none'; document.getElementById('selGroup').value = 'none'; setView('col'); paintCol(); }});
-      });
-      /* además de discos y canciones, entiende años, sellos, países y formatos */
-      if(items.length < 14){
-        buscarInteligente(inp.value.trim()).slice(0, 14 - items.length).forEach(function(x){
-          if(items.some(function(it){ return it.id === x.d.id; })) return;
-          items.push({id:x.d.id, t:x.d.titulo, s:x.d.artista + ' · ' + x.por, k:'Disco',
-            img:x.d.portada, run:function(){ openDetail(x.d.id); }});
-        });
-      }
-      acciones.forEach(function(a){ if(a.t.toLowerCase().indexOf(q) >= 0) items.push(a); });
+      items=resultadosPaleta(q,acciones);
     }else{
-      items = acciones.slice();
+      items=accionesPaletaDisponibles(acciones);
     }
     sel = 0;
     res.innerHTML = items.map(function(it, i){
@@ -1376,7 +1343,7 @@ function abrirPaleta(){
       (document.activeElement === inp ? p.querySelector('#palCerrar') : inp).focus();
     }
     else if(e.target !== inp) return;
-    else if(e.key === 'ArrowDown'){ e.preventDefault(); sel = Math.min(sel + 1, items.length - 1); marca(); }
+    else if(e.key === 'ArrowDown'){ e.preventDefault(); sel = Math.max(0,Math.min(sel + 1, items.length - 1)); marca(); }
     else if(e.key === 'ArrowUp'){ e.preventDefault(); sel = Math.max(sel - 1, 0); marca(); }
     else if(e.key === 'Enter'){ e.preventDefault(); ejecutar(sel); }
   }
@@ -1430,6 +1397,7 @@ function sheet(title, bodyHtml, footHtml, ancho, alCerrar){
     )).filter(function(el){ return el.offsetParent !== null; });
   }
   function onKey(ev){
+    if(!s.isConnected||s!==Array.from(document.querySelectorAll('.scrim')).pop()||document.querySelector('.pal'))return;
     if(ev.key === 'Escape' && !document.querySelector('.pal')){ cerrar(); return; }
     /* Foco atrapado dentro de la hoja: Tab en el último elemento vuelve al
        primero, Shift+Tab en el primero va al último -no bloquea nada más. */
@@ -1831,7 +1799,7 @@ function openDetail(id, desde, volverSesion, contexto){
   s.classList.add('album-sheet');
   var $ = function(q){ return s.querySelector(q); };
 
-  var tint = d.color ? 'linear-gradient(180deg, rgba(' + d.color + ',.30), rgba(' + d.color + ',.05))' : 'var(--sunk)';
+  var rgb=colorAmbienteLocal(d),tint=rgb?'linear-gradient(180deg, rgba('+rgb+',.30), rgba('+rgb+',.05))':'var(--sunk)';
   $('.sheet-bd').insertAdjacentHTML('beforebegin',
     '<div class="dhero" style="--herobg:' + tint + '"><div class="covwrap">'
     + '<div class="cov' + (d.formato === 'Vinilo' ? ' vin' : '') + '" id="cov"><div class="caraA">' + coverHtml(d) + '</div></div>'
@@ -1880,7 +1848,7 @@ function openDetail(id, desde, volverSesion, contexto){
     + '</div></div></div>');
 
   aseguraColor(d).then(function(c){
-    if(c) { var h = s.querySelector('.dhero'); if(h) h.style.setProperty('--herobg', 'linear-gradient(180deg, rgba(' + c + ',.30), rgba(' + c + ',.05))'); }
+    if(c&&s.isConnected){var h=s.querySelector('.dhero');if(h)h.style.setProperty('--herobg','linear-gradient(180deg, rgba('+c+',.30), rgba('+c+',.05))');}
   });
 
   if(desde) volarPortada(desde, $('#cov'));
