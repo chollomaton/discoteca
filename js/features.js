@@ -932,29 +932,17 @@ function verArtista(nombre){
 }
 
 /* ---------- créditos pulsables ---------- */
-function discosDe(rol, quien){
-  var out = [];
-  coleccion().forEach(function(d){
-    var c = (d.extra && d.extra.creditos) || {};
-    var t = (d.tecnica && d.tecnica.creditos) || {};
-    var m = (d.tecnica && d.tecnica.companias) || {};
-    var todos = [];
-    Object.keys(c).forEach(function(k){ todos.push(c[k]); });
-    Object.keys(t).forEach(function(k){ todos.push(t[k]); });
-    Object.keys(m).forEach(function(k){ todos.push(m[k]); });
-    if(todos.join(', ').indexOf(quien) >= 0) out.push(d);
-  });
-  return out;
-}
+function discosDe(rol, quien){return coincidenciasCreditosF15(coleccion(),rol,quien).map(function(x){return x.d;});}
 function verCredito(rol, quien){
-  var ds = discosDe(rol, quien);
-  if(ds.length < 1) return;
-  var s = sheet(quien,
-    '<div class="arthd"><div class="artav">' + I.personas + '</div>'
-    + '<div class="artinfo"><div class="artn">' + esc(quien) + '</div>'
-    + '<div class="artd">' + esc(rol) + ' · ' + ds.length + (ds.length === 1 ? ' disco tuyo' : ' discos tuyos') + '</div></div></div>'
-    + '<div class="grid paisgrid">' + ds.map(function(d){ return tileHtml(d, null); }).join('') + '</div>', null, true);
-  enlazarTiles(s, null);
+  var filas=coincidenciasCreditosF15(coleccion(),rol,quien),pagina=0;
+  var s=sheet(quien,'<div class="note">'+esc(rol)+' · '+filas.length+' coincidencias de nombre y función. No prueban identidad personal. Se muestra la fuente de cada crédito.</div><div id="f15CredDetalle" class="f15-local-list"></div><div class="rowb"><button type="button" class="btn" id="f15CredAnterior">Anterior</button><span id="f15CredCuenta"></span><button type="button" class="btn" id="f15CredSiguiente">Siguiente</button></div>',null,true);
+  function pinta(){
+    var vis=filas.slice(pagina*40,(pagina+1)*40);
+    s.querySelector('#f15CredDetalle').innerHTML=vis.map(function(x,i){var fuentes=Array.from(new Set(x.creditos.map(function(c){return c.fuente+' · '+c.estado+(c.referencia?' '+c.referencia:'');})));return '<button type="button" class="trk" data-credit-row="'+i+'"><span class="nm">'+esc(x.d.titulo)+'<small>'+esc(x.d.artista)+'</small><small>'+esc(fuentes.join(' / '))+'</small></span></button>';}).join('')||'<div class="tl-empty">Sin coincidencias locales válidas.</div>';
+    s.querySelector('#f15CredCuenta').textContent=filas.length?(pagina*40+1)+'–'+Math.min((pagina+1)*40,filas.length):'0';s.querySelector('#f15CredAnterior').disabled=!pagina;s.querySelector('#f15CredSiguiente').disabled=(pagina+1)*40>=filas.length;
+    s.querySelectorAll('[data-credit-row]').forEach(function(b){b.onclick = function(){openDetail(vis[+b.dataset.creditRow].d.id);};});
+  }
+  s.querySelector('#f15CredAnterior').onclick = function(){pagina--;pinta();};s.querySelector('#f15CredSiguiente').onclick = function(){pagina++;pinta();};pinta();
 }
 
 /* ============================================================
@@ -1803,7 +1791,7 @@ function sesionEscucha(){
     + '<p class="session-hint" id="sesConservacion"></p><p class="session-progress" id="sesProgreso" role="status" aria-live="polite"></p>'
     + '<p class="session-hint" id="sesDuracion" role="status" aria-live="polite"></p><div id="sesRes"></div><div class="session-options session-footer">'
     + '<button type="button" class="btn sm" id="sesOtra">' + I.refresh + 'Otra selección</button>'
-    + '<button type="button" class="btn sm" id="sesTerminar">Terminar sesión</button></div>';
+    + '<button type="button" class="btn sm" id="sesHifi">Pantalla Hi-Fi</button><button type="button" class="btn sm" id="sesTerminar">Terminar sesión</button></div>';
   var sh = sheet('Qué escucho ahora', body, null, true);
   var construir = function(){
     if(estado.modo === 'tiempo'){
@@ -1889,6 +1877,7 @@ function sesionEscucha(){
     b.onclick = function(){ estado.filtro = b.dataset.f; construir(); pintar(true); };
   });
   sh.querySelector('#sesOtra').onclick = function(){ construir(); pintar(true); };
+  sh.querySelector('#sesHifi').onclick = function(){var ds=discosSesionEscucha(estado,coleccion()),d=ds.find(function(x){return !escuchadoHoy(x);})||ds[0];if(d)pantallaHifiF15(d.id);else toast('No hay discos en esta sesión');};
   sh.querySelector('#sesTerminar').onclick = function(){
     terminarSesionEscucha(); sh.querySelector('[data-close]').click();
     toast(sesionEscuchaDurable ? 'Sesión terminada · tus escuchas se conservan' : 'Sesión terminada aquí; el navegador no pudo borrar la selección guardada');

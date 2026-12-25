@@ -96,8 +96,10 @@ function duracionTotal(d){
 }
 function cargarExtra(d, sinGuardar){
   if(!d.mbid) return Promise.reject(new Error('sin mbid'));
-  return mbGet('release/' + d.mbid + '?inc=artist-rels+label-rels+release-groups+genres+ratings+recordings')
+  var solicitado=d.mbid,g=guardiaConsultaEdicion(d);
+  return mbGet('release/' + solicitado + '?inc=artist-rels+label-rels+release-groups+genres+ratings+recordings')
     .then(function(r){
+      g.comprobar();if(String(r.id||'').toLowerCase()!==String(solicitado).toLowerCase())throw Error('Release MusicBrainz distinto');
       var rg = r['release-group'] || {};
       var creditos = {};
       (r.relations || []).forEach(function(rel){
@@ -124,10 +126,11 @@ function cargarExtra(d, sinGuardar){
         votos: (rg.rating && rg.rating['votes-count']) || 0,
         tags: tags,
         creditos: creditos,
+        releaseId:String(solicitado),
         cargado: nowISO()
       };
+      var antes=d.extra&&Object.assign({},d.extra),nuevo=Object.assign({},ex);if(antes){delete antes.cargado;delete nuevo.cargado;if(JSON.stringify(antes)===JSON.stringify(nuevo))return d.extra;}
       d.extra = ex;
-      if(!d.codigoBarras && ex.barcode) d.codigoBarras = ex.barcode;
       if(!sinGuardar) persist(true);
       return ex;
     });

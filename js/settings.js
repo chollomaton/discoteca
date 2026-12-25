@@ -146,6 +146,11 @@ function paintDb(){
       + accion(I.layers, 'Colecciones inteligentes', 'Vistas locales y pendientes de escucha.', 'smartF15', '', 'Ver')
       + accion(I.calDisco, 'Cronología de adquisiciones', 'Fechas reales de compra, sin confundirlas con el alta.', 'cronoF15', '', 'Ver')
       + accion(I.copy, 'Comparar ediciones', 'Compara tus fichas sin fusionar ejemplares.', 'compareF15', '', 'Ver')
+      + accion(I.globe, 'Mapa de mi colección', 'Países de edición, artistas y escuchas sin geolocalización.', 'mapaF15', '', 'Ver')
+      + accion(I.personas, 'Créditos relacionados', 'Nombres, funciones y procedencia registrada.', 'creditosF15', '', 'Ver')
+      + accion(I.disc, 'Revista musical', 'Tus adquisiciones, pendientes y favoritos.', 'revistaF15', '', 'Ver')
+      + accion(I.img, 'Postal de colección', 'Exportación visual local sin secretos.', 'postalF15', '', 'Ver')
+      + accion(I.playF, 'Escucha Hi-Fi', 'Portada y pistas para acompañar tu escucha física.', 'hifiF15', '', 'Ver')
       + accion(I.playF, 'Tu año en un vistazo', 'Un resumen de tu año en formato de historias, para compartir. No necesita ninguna clave.', 'anorepaso', '', 'Ver')
       + (hayTicketmaster() ? accion(I.globe, 'Conciertos cerca de ti', 'Mira si tus artistas con más discos tocan cerca en los próximos meses.', 'conciertos', '', 'Buscar') : '')
       + accion(I.calDisco, 'Discos nuevos de tus artistas', 'Busca si algún artista tuyo ha sacado algo después de lo último que tienes suyo.', 'novedades', '', 'Buscar')
@@ -248,6 +253,11 @@ function paintDb(){
   on('smartF15', coleccionesInteligentes);
   on('cronoF15', cronologiaAdquisiciones);
   on('compareF15', compararEdicionesF15);
+  on('mapaF15', mapaMusicalF15);
+  on('creditosF15', explorarCreditosF15);
+  on('revistaF15', revistaMusicalF15);
+  on('postalF15', postalColeccionF15);
+  on('hifiF15', seleccionarHifiF15);
   on('conciertos', conciertosCerca);
   on('novedades', buscarNovedades);
   on('sonando', queEstaSonando);

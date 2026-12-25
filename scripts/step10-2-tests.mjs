@@ -34,7 +34,7 @@ const tracks=[[{titulo:'Tema',duracion:'3:00'}],[{titulo:'Tema',fav:1}]],saved=J
 assert.equal(ctx.fusionaTracklists(tracks)[0].fav,1);assert.equal(JSON.stringify(tracks),saved);
 // Contrato entre metadata y la ficha, usando una respuesta externa controlada.
 let persisted=0;ctx.persist=()=>{persisted++;};
-ctx.mbGet=async()=>({'release-group':{},relations:[],media:[],genres:[]});
-const d={mbid:'test',tracklist:[]};await ctx.cargarExtra(d);assert(d.extra);assert.equal(persisted,1);assert.equal(typeof ctx.duracionTotal,'function');
+ctx.mbGet=async()=>({id:'test','release-group':{},relations:[],media:[],genres:[]});
+const d={mbid:'test',tracklist:[]};await ctx.cargarExtra(d);assert(d.extra);assert.equal(persisted,1);assert.equal(typeof ctx.duracionTotal,'function');assert.equal(d.extra.releaseId,'test');await ctx.cargarExtra(d);assert.equal(persisted,1);ctx.mbGet=async()=>({id:'wrong'});await assert.rejects(ctx.cargarExtra(d),/distinto/);assert.equal(persisted,1);
 assert.equal(ctx.codigoDePaisDiscogs('Spain'),'ES');
 console.log('✓ Paso 10.2: orden HTML/cache, límites, responsabilidades, carga global, CSV/duplicados sin mutación y metadata');

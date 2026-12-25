@@ -55,3 +55,5 @@ W5 A2.1: CI #602 SUCCESS 62/62, checkpoint 10c20dd7ad66c18ee375a714cbe427ab59dd1
 W5 B #603 no aceptado por timeout de la prueba de novedades. B2 corrige localización de la fila (título y tipo juntos) y mejora diagnóstico; CI completa requerida.
 
 W5 cerrado: a7245a2537da26e80288f17e9d674d6f5f0d22d0 CI #604 SUCCESS 62/62. 45/60 criterios cubiertos (75% por cantidad, no por esfuerzo). Restan W6 (5 mejoras), W7 (10 mejoras) y W8 (validación integral/publicación). Se detiene por indicación de Carlos. Producción sin modificar, datos.json idéntico al checkpoint W0.
+
+W6 candidato: 11, 14, 15, 16, 17 implementados. Mapa local, créditos exactos y procedencia, revista, postal PNG privada por defecto y pantalla Hi-Fi manual. No reproducir audio ni controlar equipos; no geolocalizar ni consultar automáticamente. Gate pendiente de Chromium completo. Carlos autoriza continuar W7–W8 y publicar únicamente tras validación integral.

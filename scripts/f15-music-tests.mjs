@@ -1,0 +1,18 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const c=vm.createContext({console,URL,URLSearchParams,localStorage:{getItem:()=>null},navigator:{},document:{addEventListener(){}},window:{addEventListener(){}},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0});
+for(const f of ['edition','core','library','transfer','features','metadata','insights','stats','settings','quality'])vm.runInContext(fs.readFileSync('js/'+f+'.js','utf8'),c,{filename:f});
+const fixture=(id,extras={})=>c.normDisc({id,artista:'Fixture',titulo:'Disco '+id,formato:'CD',lista:'coleccion',...extras});
+const a=fixture('a',{pais:'UK',año:'1999',escuchas:3,discogsReleaseId:'10',tecnica:{releaseId:'10',creditos:{'Producción':'Ann, Anna'},companias:{'Sello':'Fixture label'}},notas:'NEVER_EXPORT',portada:'https://private.example/?token=NEVER_EXPORT'});
+const b=fixture('b',{pais:'XE',año:'2001',formato:'Vinilo',discogsReleaseId:'11',tecnica:{releaseId:'99',creditos:{'Producción':'Ann'}},extra:{creditos:{'Ingeniería':'Ann'}}});
+const d=fixture('c',{pais:'?',año:'2001',escuchas:1,tecnica:{creditos:{'Producción':'Anna'}}});
+const w=fixture('w',{lista:'deseos',pais:'ES',año:'1999',escuchas:9});
+const ds=[a,b,d,w],json=x=>JSON.parse(JSON.stringify(x));
+let m=c.datosMapaF15(ds,'prensado','',0);assert.equal(m.total,3);assert.equal(m.desconocidos,1);assert.deepEqual(json(m.grupos.map(g=>g.k).sort()),['?','GB','XE']);
+m=c.datosMapaF15(ds,'prensado','CD',1990);assert.equal(m.total,1);assert.equal(m.grupos[0].k,'GB');
+m=c.datosMapaF15(ds,'escuchas','',0);assert.equal(m.total,4);assert.equal(m.desconocidos,1);
+let r=c.coincidenciasCreditosF15(ds,'Producción','Ann');assert.equal(r.length,1);assert.equal(r[0].d.id,'a');assert.equal(r[0].creditos[0].referencia,'10');
+assert.equal(c.coincidenciasCreditosF15(ds,'Producción','Anna').length,2);assert.equal(c.coincidenciasCreditosF15(ds,'Ingeniería','Ann')[0].creditos[0].estado,'Referencia anterior no acreditada');
+let postal=c.resumenMusicalF15(ds,false);assert.deepEqual(json(postal),{total:3,vinilos:1,cds:2,otros:0,artistas:[]});
+postal=c.resumenMusicalF15(ds,true);assert.equal(postal.artistas[0].n,3);assert(!JSON.stringify(postal).includes('NEVER_EXPORT'));
+assert(!c.portadaLocalF15(a,true).includes('private.example'));
+console.log('F15 W6: exact credit role/name/edition, map unknown/region/listen counts, privacy-safe postal and art PASS');
