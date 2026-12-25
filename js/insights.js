@@ -1011,3 +1011,53 @@ function enlazarFichaF15(t,d){
     else if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10'){e.preventDefault();e.stopPropagation();menuRapido(d.id);}
   };
 }
+
+/* F15 Private Edition: superficies visuales locales; no modifica registros. */
+function cabeceraPremiumF15(box){
+  var ds=coleccion(),res=resumenMusicalF15(ds,false),rec=listaRecienAnadidos(),vistas=new Set();
+  var elegidos=[];for(var d of rec.concat(ds)){if(elegidos.length===3)break;var k=d.portada;if(!k||vistas.has(k)||(!/^data:image\/(png|jpeg|webp);base64,/i.test(k)&&!urlArtePublico(k)))continue;vistas.add(k);elegidos.push(d);}
+  var html='<section class="private-hero" aria-label="Mi biblioteca"><div class="private-intro"><p class="private-edition">Private Edition</p><h2>Mi biblioteca</h2><p class="private-metrics"><strong>'+res.total+'</strong> discos <span>·</span> '+res.vinilos+' vinilos <span>·</span> '+res.cds+' CD</p><button type="button" class="private-search" data-private="buscar">'+I.search+'<span>Buscar en Discoteca</span><kbd>⌘ K</kbd></button></div><div class="private-covers">'+elegidos.map(function(d){return '<button type="button" class="private-cover" data-premium-album="'+esc(d.id)+'" aria-label="'+esc(d.titulo||'Abrir disco')+'"><span>'+portadaLocalF15(d,true)+'</span><small>'+esc(d.titulo||'Sin título')+'</small></button>';}).join('')+'</div></section><div class="private-shortcuts"><button type="button" data-private="revista">'+I.libro+'<span>Mi revista</span></button><button type="button" data-private="hifi">'+I.playF+'<span>Modo Hi-Fi</span></button><button type="button" data-private="mapa">'+I.layers+'<span>Mapa musical</span></button><button type="button" data-private="colecciones">'+I.spark+'<span>Colecciones</span></button></div>';
+  box.insertAdjacentHTML('afterbegin',html);
+  var actions={buscar:abrirPaleta,revista:revistaMusicalF15,hifi:seleccionarHifiF15,mapa:mapaMusicalF15,colecciones:coleccionesInteligentes};
+  box.querySelectorAll('[data-private]').forEach(function(b){b.onclick = actions[b.dataset.private];});
+  box.querySelectorAll('[data-premium-album]').forEach(function(b){b.onclick = function(){openDetail(b.dataset.premiumAlbum);};});
+}
+function fichaPremiumF15(s){
+  var specs=s.querySelector('.specs');if(!specs)return;
+  var items=Array.from(specs.children),personal=document.createElement('div');personal.className='specs private-personal';
+  items.slice(6).forEach(function(el){personal.appendChild(el);});
+  function heading(t){var h=document.createElement('h4');h.className='private-section-title';h.textContent=t;return h;}
+  specs.before(heading('Edición física'));specs.after(heading('Mi ejemplar'),personal);
+  var track=s.querySelector('.tl-hd h4');if(track&&track.firstChild)track.firstChild.textContent='Canciones';
+}
+function artistaPremiumF15(s,ds){
+  s.classList.add('private-artist');
+  var nav=s.querySelector('.f15-artist-pages');if(nav){var pos=document.createElement('span');pos.id='aPagina';pos.setAttribute('aria-live','polite');nav.appendChild(pos);refinarPaginacionF15(nav);}
+  var h=s.querySelector('.arthd');if(!h)return;
+  var covers=[],seen=new Set();ds.forEach(function(d){if(covers.length<4&&d.portada&&!seen.has(d.portada)){seen.add(d.portada);covers.push(d);}});
+  h.insertAdjacentHTML('afterbegin','<div class="private-artist-art" aria-hidden="true">'+covers.map(function(d){return '<span>'+portadaLocalF15(d,true)+'</span>';}).join('')+'</div>');
+}
+
+function refinarPaginacionF15(nav){
+  if(aparienciaF15().visual!=='premium'||!nav)return;
+  nav.classList.add('private-pager');
+  var b=nav.querySelectorAll('button');
+  b.forEach(function(el,i){
+    el.setAttribute('aria-label',el.textContent);
+    var flecha=document.createElement('i');flecha.className='private-pager-arrow';flecha.setAttribute('aria-hidden','true');flecha.textContent=i===0?'‹':'›';
+    if(i===0)el.prepend(flecha);else el.appendChild(flecha);
+  });
+  var counter=Array.from(nav.children).find(function(el){return el.tagName==='SPAN';});
+  if(counter){counter.classList.add('private-pager-counter');counter.setAttribute('aria-live','polite');}
+}
+
+function focoPaginacionF15(evento,paso,nav){
+  if(aparienciaF15().visual!=='premium'||evento.detail!==0)return;
+  setTimeout(function(){
+    var n=nav||Array.from(document.querySelectorAll('.album-sheet .private-pager')).pop();
+    if(!n||!n.isConnected)return;
+    var bs=n.querySelectorAll('button'),b=bs[paso<0?0:1];
+    if(b&&b.disabled)b=bs[paso<0?1:0];
+    if(b&&!b.disabled)b.focus();
+  },0);
+}

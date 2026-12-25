@@ -67,3 +67,10 @@ Baseline 4f3a1948b144596522e7ee3d67e430a909726bf9.
 
 - W8 C CI #613 fb5f40f: SUCCESS 68/68; guardián de merge confirma datos de producción de 306 fichas intactos, todas las regresiones nativas, visuales, de proveedor sintético y escala. Transición real F14 exacta v64→F15 v65, reload, offline, recuperación de conexión, rollback a F14 exacta, vuelta F15 y reapertura del perfil persistente PASS; credenciales completas, notas, estado, escucha, Release distinto y deseos preservados; cero PUT y cero consulta externa de metadatos inicial. W8 aceptado.
 - CI integral #613, benchmark W1→F15: 250 fichas inicio 213→123 ms, búsqueda 1,1→0,2 ms, paint 5,4→4,3 ms; 1000 174→145, 3,3→0,4, 7,5→6,6; 5000 365→328, 16,3→2,4, 27,6→17,9. 5000: stats 19,8→55,3 ms por trabajo diferido; heap 31,2→33,8 MiB. 80 nodos, datos iguales, sin tráfico externo inicial. Tiempos medidos en Chromium CI; no son promesa sobre equipo real.
+
+### Revisión visual
+Todas las 40 validaciones estáticas del flujo local ejecutadas y aprobadas. Se actualiza la prueba de versión de caché a v66. W4 añade comprobaciones de vista por defecto, búsqueda, fichas, artistas, móvil y restauración clásica, con capturas reales en el runner Chromium. Pendiente ejecución remota: no hay binario Chromium instalado en el entorno local.
+
+Revisión visual humana de las capturas del run 621: NO-GO por composición. Run 624: 67/68 pasos, defecto de fixture de prueba `covers` no declarado; demás regresiones, credenciales y PWA superadas. Se conserva el umbral de carátulas visibles por encima del primer pliegue y se añade comprobación de anchura real de la ficha.
+
+Run 628: CI 68 pasos verdes. Revisión de capturas: NO-GO hasta corregir backdrop de modal y compactar móvil. Nueva aceptación incluye centrado de modal y cobertura del viewport, posiciones y límites de paginación, navegación repetida por teclado de álbum/artista, conservación del foco y captura del paginador real en biblioteca/escritorio/móvil.

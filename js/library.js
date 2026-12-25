@@ -797,13 +797,14 @@ function pintarAppleHome(){
   var qel = document.getElementById('q');
   var hayFiltro = fType !== 'all' || fGen || fArt || fTag || fDec || fPais || fSello
     || grupo !== 'none' || (qel && qel.value.trim());
-  if(hayFiltro || !coleccion().length){ box.innerHTML = ''; return; }
+  if(hayFiltro || !coleccion().length){ box.innerHTML = ''; if(hayFiltro&&coleccion().length&&aparienciaF15().visual==='premium')box.innerHTML='<h2 class="private-filter-title">Mi biblioteca</h2>'; return; }
   box.innerHTML = '<div class="music-home"><div class="collection-actions">'
     + '<button type="button" class="collection-action primary" data-collection-action="sesion">' + I.playF + 'Qué escucho ahora</button>'
     + '<button type="button" class="collection-action" data-collection-action="explorar">' + I.spark + 'Explorar</button>'
     + '<button type="button" class="collection-action" data-collection-action="recientes">' + I.plus + 'Recién añadidos</button>'
     + '<button type="button" class="collection-action" data-collection-action="volver">' + I.reloj2 + 'Vuelve a ponerlos</button>'
     + '</div></div>';
+  if(aparienciaF15().visual==='premium')cabeceraPremiumF15(box);
   box.querySelectorAll('[data-collection-action]').forEach(function(el){
     el.onclick = function(){
       var a = el.dataset.collectionAction;
@@ -999,7 +1000,7 @@ function pintarBiblioteca(){
       paginacion.appendChild(b);
     });
     var etiqueta = document.createElement('span'); etiqueta.textContent = 'Página ' + (paginaBiblioteca + 1) + ' de ' + Math.ceil(totalResultados / 120); paginacion.appendChild(etiqueta);
-    board.appendChild(paginacion);
+    refinarPaginacionF15(paginacion);board.appendChild(paginacion);
   }
   pintarListas();
   /* Las recomendaciones avanzadas ya no ocupan espacio por defecto:
@@ -1795,10 +1796,10 @@ function openDetail(id, desde, volverSesion, contexto){
     [-1, 1].forEach(function(paso){
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm';
       b.textContent = paso < 0 ? 'Anterior' : 'Siguiente'; b.disabled = !ids[posicion + paso];
-      b.onclick = function(){ irFicha(ids[posicion + paso]); }; nav.appendChild(b);
+      b.onclick = function(e){ irFicha(ids[posicion + paso]); focoPaginacionF15(e,paso); }; nav.appendChild(b);
     });
     var indicador = document.createElement('span'); indicador.textContent = (posicion + 1) + ' de ' + ids.length; nav.appendChild(indicador);
-    s.querySelector('.sheet-bd').prepend(nav);
+    refinarPaginacionF15(nav);s.querySelector('.sheet-bd').prepend(nav);
     if(ids[posicion+1])precargarArteAdyacente(DB.discos.find(function(x){return x.id===ids[posicion+1];}),s);
   }
   if(typeof volverSesion === 'function'){
@@ -1809,6 +1810,7 @@ function openDetail(id, desde, volverSesion, contexto){
     s.querySelector('.sheet-bd').prepend(retorno);
   }
   s.classList.add('album-sheet');
+  if(aparienciaF15().visual==='premium')fichaPremiumF15(s);
   var $ = function(q){ return s.querySelector(q); };
 
   var rgb=colorAmbienteLocal(d),tint=rgb?'linear-gradient(180deg, rgba('+rgb+',.30), rgba('+rgb+',.05))':'var(--sunk)';
