@@ -17,7 +17,7 @@ const server=createServer((req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({headless:true});
 const cover='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=';
-const doc={version:4,discos:Array.from({length:85},(_,i)=>({id:'f'+i,titulo:'Fixture album '+String(i).padStart(2,'0'),artista:'Fixture Band',formato:i%2?'CD':'Vinilo',lista:i===84?'deseos':'coleccion',año:'1999',portada:cover,discogsReleaseId:String(1000+i),codigoBarras:String(9700000000+i),tracklist:[{titulo:'Synthetic track '+i}],notas:'Fixture only'})),borrados:[]};
+const doc={version:4,discos:Array.from({length:85},(_,i)=>({id:'f'+i,titulo:'Fixture album '+String(i).padStart(2,'0'),artista:'Fixture Band',formato:i%2?'CD':'Vinilo',lista:i===84?'deseos':'coleccion',año:'1999',portada:covers[i%covers.length],discogsReleaseId:String(1000+i),codigoBarras:String(9700000000+i),tracklist:[{titulo:'Synthetic track '+i}],notas:'Fixture only'})),borrados:[]};
 try{
  const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});
  await context.addInitScript(doc=>{if(!localStorage.getItem('discoteca.local.v4'))localStorage.setItem('discoteca.local.v4',JSON.stringify(doc));},doc);
@@ -27,6 +27,9 @@ try{
  await page.goto(url);await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion==='auth_required'&&DB.discos.length===85);
  assert.equal(await page.locator('html').getAttribute('data-visual'),'premium');
  assert(await page.locator('.private-hero').isVisible());
+ assert.equal(await page.locator('.private-cover').count(),3);
+ assert((await page.locator('.private-cover').first().boundingBox()).width>=130);
+ assert((await page.locator('#board .tile').first().boundingBox()).y<900,'library artwork must be visible above fold');
  assert.equal(await page.locator('.private-shortcuts button').count(),4);
  await fs.promises.mkdir('visual-results',{recursive:true});
  await page.screenshot({path:'visual-results/f15-premium-library-desktop.png',animations:'disabled'});
@@ -35,6 +38,7 @@ try{
  await page.keyboard.press('Escape');
  await page.locator('[data-premium-album]').first().click();await page.locator('.album-sheet .private-personal').waitFor();
  assert.equal(await page.locator('.album-sheet .private-section-title').count(),2);
+ assert((await page.locator('.album-sheet .sheet').boundingBox()).width>=900,'desktop detail must be spacious');
  await page.screenshot({path:'visual-results/f15-premium-detail-desktop.png',animations:'disabled'});
  await page.keyboard.press('Escape');
  await page.setViewportSize({width:390,height:844});

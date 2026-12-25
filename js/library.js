@@ -797,7 +797,7 @@ function pintarAppleHome(){
   var qel = document.getElementById('q');
   var hayFiltro = fType !== 'all' || fGen || fArt || fTag || fDec || fPais || fSello
     || grupo !== 'none' || (qel && qel.value.trim());
-  if(hayFiltro || !coleccion().length){ box.innerHTML = ''; return; }
+  if(hayFiltro || !coleccion().length){ box.innerHTML = ''; if(hayFiltro&&coleccion().length&&aparienciaF15().visual==='premium')box.innerHTML='<h2 class="private-filter-title">Mi biblioteca</h2>'; return; }
   box.innerHTML = '<div class="music-home"><div class="collection-actions">'
     + '<button type="button" class="collection-action primary" data-collection-action="sesion">' + I.playF + 'Qué escucho ahora</button>'
     + '<button type="button" class="collection-action" data-collection-action="explorar">' + I.spark + 'Explorar</button>'

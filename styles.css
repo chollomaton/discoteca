@@ -1857,6 +1857,52 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
  :root[data-visual="premium"] .f15-artist-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){.private-cover,.private-search,.private-shortcuts button{transition:none!important}}
-.private-covers{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
-.private-cover:only-child{max-width:230px;justify-self:center}
+.private-covers{grid-template-columns:repeat(3,minmax(0,1fr))}
+.private-cover:only-child{grid-column:2;width:100%;max-width:230px;justify-self:center}
 .private-cover>span:has(img[hidden]),.private-artist-art span:has(img[hidden]){background:linear-gradient(145deg,#665649,#253338)}
+
+/* Refinement after actual Chromium screenshot review. */
+:root[data-visual="premium"] .album-sheet .sheet{max-width:1050px}
+:root[data-visual="premium"] .private-artist .sheet{max-width:1050px}
+:root[data-visual="premium"] .private-hero{min-height:0;padding:24px 28px;gap:26px;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.private-intro h2{font-size:clamp(34px,4vw,58px);letter-spacing:-.055em;line-height:1.04;margin-bottom:14px}
+.private-edition{margin-bottom:10px}
+.private-covers{padding:9px 0}
+.private-cover:nth-child(2){transform:translateY(-7px)}
+.private-metrics{margin-bottom:16px}
+.private-filter-title{font-size:clamp(26px,3vw,40px);margin:0 0 16px;letter-spacing:-.045em}
+:root[data-visual="premium"] .private-shortcuts button{min-height:46px}
+:root[data-visual="premium"] .kpis .kpi{padding:9px 12px}
+:root[data-visual="premium"] .kpis .kpi .ico{width:32px;height:32px}
+@media(min-width:1100px){
+ :root[data-visual="premium"] .nav{position:fixed;inset:0 auto 0 0;width:218px;background:var(--elev);border-right:1px solid var(--sep);border-bottom:0;backdrop-filter:none}
+ :root[data-visual="premium"] .nav-in{height:100%;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:28px 16px 20px;gap:26px;flex-wrap:nowrap}
+ :root[data-visual="premium"] .nav .logo{margin:0 4px;gap:9px}
+ :root[data-visual="premium"] .nav .logo .disc{width:38px;height:38px}
+ :root[data-visual="premium"] .nav .logo h1{font-size:22px}
+ :root[data-visual="premium"] .tabs{flex-direction:column;gap:6px}
+ :root[data-visual="premium"] .tabs button{width:100%;justify-content:flex-start;gap:12px;padding:12px;border-radius:10px;min-height:46px;font-size:15px;text-align:left}
+ :root[data-visual="premium"] .tabs .ic{width:20px;height:20px}
+ :root[data-visual="premium"] .tabs button.on{background:var(--blue-s)}
+ :root[data-visual="premium"] .nav-in>.rowb{margin-top:auto;flex-wrap:wrap;overflow:visible;justify-content:flex-start}
+ :root[data-visual="premium"] .nav .sync{width:100%;min-height:44px;text-align:left;border-radius:12px;line-height:1.25}
+ :root[data-visual="premium"] .nav .btn.icon{width:40px;height:40px}
+ :root[data-visual="premium"] .nav #btnAdd{width:100%;min-height:44px;border-radius:12px}
+ :root[data-visual="premium"] .page{margin-left:218px;margin-right:0;max-width:none;padding:26px 46px 100px 28px}
+ :root[data-visual="premium"] .collection-actions{gap:8px}
+ :root[data-visual="premium"] .private-hero{max-height:300px}
+ :root[data-visual="premium"] #board .grid{gap:26px 18px}
+ :root[data-visual="premium"] .private-covers{max-width:620px}
+ :root[data-visual="premium"] .private-cover>span{max-height:204px}
+}
+@media(max-width:760px){
+ :root[data-visual="premium"] .private-hero{display:block;padding:18px 16px}
+ .private-intro h2{font-size:36px;margin-bottom:8px}
+ .private-edition{margin-bottom:8px}
+ .private-metrics{font-size:13px;margin:0 0 12px}
+ .private-covers{padding:15px 0 0}
+ .private-cover:nth-child(2){transform:none}
+ .private-cover small{font-size:11px;margin-top:5px}
+ .private-search kbd{display:none}
+ :root[data-visual="premium"] .album-sheet .sheet,:root[data-visual="premium"] .private-artist .sheet{max-width:none}
+}
