@@ -10,7 +10,7 @@ PR borrador #26, no fusionar.
 | W2 | PASS: checkpoint 7bee93b41daa5efac1ee2e89552b9913c25bb241, CI #592 verde 58/58 |
 | W3 | PASS: checkpoint d657da78f13f4042f4483edaf6f296d349f72930, CI #598 verde 59/59 |
 | W4 | PASS: checkpoint 292c62a814fe94b9da08e48d4b2f0aa2c503a4e5, CI #599 verde 60/60 |
-| W5 | EN CURSO: candidato A, colección, precios, deseos y Release de cuenta Discogs |
+| W5 | PASS: checkpoint a7245a2537da26e80288f17e9d674d6f5f0d22d0, CI #604 verde 62/62 |
 | W6–W8 | Pendientes; no implementadas como F15 |
 
 | ID | Estado W1 |
@@ -53,3 +53,5 @@ W5 A2: la resolución sin Release explícito consulta primero la cuenta Discogs,
 CI #601 cancelada por tiempo de instalación de dependencias de Chromium, no por una regresión acreditada. Candidato A2.1: corregir preparación del navegador, conservar la matriz íntegra. No se avanza a otra fase antes de CI verde.
 W5 A2.1: CI #602 SUCCESS 62/62, checkpoint 10c20dd7ad66c18ee375a714cbe427ab59dd1332. Preferencia por Release de la cuenta Discogs e importación real en navegador validadas; 42/60 criterios cubiertos. W5 B candidato: 08, 18, 20 implementados, estáticas PASS; pendiente CI con regresión ampliada. Por indicación de Carlos, detener tras cerrar W5 y reportar fases restantes. W6, W7, W8 no iniciados.
 W5 B #603 no aceptado por timeout de la prueba de novedades. B2 corrige localización de la fila (título y tipo juntos) y mejora diagnóstico; CI completa requerida.
+
+W5 cerrado: a7245a2537da26e80288f17e9d674d6f5f0d22d0 CI #604 SUCCESS 62/62. 45/60 criterios cubiertos (75% por cantidad, no por esfuerzo). Restan W6 (5 mejoras), W7 (10 mejoras) y W8 (validación integral/publicación). Se detiene por indicación de Carlos. Producción sin modificar, datos.json idéntico al checkpoint W0.
