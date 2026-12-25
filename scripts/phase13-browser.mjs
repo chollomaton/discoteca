@@ -24,10 +24,18 @@ for(const width of [1440,390])for(const size of [250,1000,5000]){
  await page.reload();await page.waitForSelector('.tile');assert(await page.evaluate(()=>fType==='CD'&&fGen==='Genre 1'&&sortBy==='title'&&document.getElementById('q').value===''),'local restore without search');
  await page.evaluate(()=>{fType='all';fGen='';grupo='genero';document.getElementById('selGroup').value=grupo;paintCol();});
  assert((await page.locator('.tile').count())<=160,'grouped bounded');
+ assert(await page.locator('[data-pagina="-1"]').isDisabled());
+ assert((await page.locator('[data-pagina="1"]').boundingBox()).height>=48);
+ assert.equal(await page.locator('#board .private-pager-counter').textContent(),`Página 1 de ${Math.ceil(size/120)}`);
  await page.locator('[data-pagina="1"]').click();assert((await page.locator('.tile').count())<=160,'second page bounded');
+ assert.equal(await page.locator('#board .private-pager-counter').textContent(),`Página 2 de ${Math.ceil(size/120)}`);
+ assert(await page.locator('[data-pagina="-1"]').isEnabled());
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.pagina),'1');
+ if(size===250)await page.locator('#board .private-pager').screenshot({path:`visual-results/f15-library-pager-${width}.png`,animations:'disabled'});
  await page.evaluate(()=>{window.scrollTo(0,300);document.getElementById('q').focus({preventScroll:true});window.__scroll=scrollY;window.__ids=ordenVisualBiblioteca().map(d=>d.id);openDetail(__ids[1]);});
  await page.waitForSelector('.detalle-nav');assert.equal(await page.locator('.album-sheet .detalle-nav span').textContent(),`2 de ${size}`);
  await page.locator('.album-sheet .detalle-nav button').nth(1).focus();await page.keyboard.press('Enter');assert.equal(await page.locator('.album-sheet .detalle-nav span').textContent(),`3 de ${size}`);
+ await page.waitForFunction(()=>document.activeElement===document.querySelector('.album-sheet .private-pager button:nth-child(2)'));
  assert.equal(await page.locator('#dTL details').count(),1,'long tracklist collapsible');
  await page.keyboard.press('Escape');await page.waitForTimeout(60);assert(await page.evaluate(()=>document.activeElement.id==='q'&&scrollY===__scroll),'exact focus and scroll return');
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'library overflow');

@@ -1032,7 +1032,32 @@ function fichaPremiumF15(s){
 }
 function artistaPremiumF15(s,ds){
   s.classList.add('private-artist');
+  var nav=s.querySelector('.f15-artist-pages');if(nav){var pos=document.createElement('span');pos.id='aPagina';pos.setAttribute('aria-live','polite');nav.appendChild(pos);refinarPaginacionF15(nav);}
   var h=s.querySelector('.arthd');if(!h)return;
   var covers=[],seen=new Set();ds.forEach(function(d){if(covers.length<4&&d.portada&&!seen.has(d.portada)){seen.add(d.portada);covers.push(d);}});
   h.insertAdjacentHTML('afterbegin','<div class="private-artist-art" aria-hidden="true">'+covers.map(function(d){return '<span>'+portadaLocalF15(d,true)+'</span>';}).join('')+'</div>');
+}
+
+function refinarPaginacionF15(nav){
+  if(aparienciaF15().visual!=='premium'||!nav)return;
+  nav.classList.add('private-pager');
+  var b=nav.querySelectorAll('button');
+  b.forEach(function(el,i){
+    el.setAttribute('aria-label',el.textContent);
+    var flecha=document.createElement('i');flecha.className='private-pager-arrow';flecha.setAttribute('aria-hidden','true');flecha.textContent=i===0?'‹':'›';
+    if(i===0)el.prepend(flecha);else el.appendChild(flecha);
+  });
+  var counter=Array.from(nav.children).find(function(el){return el.tagName==='SPAN';});
+  if(counter){counter.classList.add('private-pager-counter');counter.setAttribute('aria-live','polite');}
+}
+
+function focoPaginacionF15(evento,paso,nav){
+  if(aparienciaF15().visual!=='premium'||evento.detail!==0)return;
+  setTimeout(function(){
+    var n=nav||Array.from(document.querySelectorAll('.album-sheet .private-pager')).pop();
+    if(!n||!n.isConnected)return;
+    var bs=n.querySelectorAll('button'),b=bs[paso<0?0:1];
+    if(b&&b.disabled)b=bs[paso<0?1:0];
+    if(b&&!b.disabled)b.focus();
+  },0);
 }

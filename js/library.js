@@ -1000,7 +1000,7 @@ function pintarBiblioteca(){
       paginacion.appendChild(b);
     });
     var etiqueta = document.createElement('span'); etiqueta.textContent = 'Página ' + (paginaBiblioteca + 1) + ' de ' + Math.ceil(totalResultados / 120); paginacion.appendChild(etiqueta);
-    board.appendChild(paginacion);
+    refinarPaginacionF15(paginacion);board.appendChild(paginacion);
   }
   pintarListas();
   /* Las recomendaciones avanzadas ya no ocupan espacio por defecto:
@@ -1796,10 +1796,10 @@ function openDetail(id, desde, volverSesion, contexto){
     [-1, 1].forEach(function(paso){
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm';
       b.textContent = paso < 0 ? 'Anterior' : 'Siguiente'; b.disabled = !ids[posicion + paso];
-      b.onclick = function(){ irFicha(ids[posicion + paso]); }; nav.appendChild(b);
+      b.onclick = function(e){ irFicha(ids[posicion + paso]); focoPaginacionF15(e,paso); }; nav.appendChild(b);
     });
     var indicador = document.createElement('span'); indicador.textContent = (posicion + 1) + ' de ' + ids.length; nav.appendChild(indicador);
-    s.querySelector('.sheet-bd').prepend(nav);
+    refinarPaginacionF15(nav);s.querySelector('.sheet-bd').prepend(nav);
     if(ids[posicion+1])precargarArteAdyacente(DB.discos.find(function(x){return x.id===ids[posicion+1];}),s);
   }
   if(typeof volverSesion === 'function'){

@@ -843,11 +843,12 @@ function verArtista(nombre){
       return '<button type="button" class="f15-artist-album" data-album="'+esc(d.id)+'"><span class="f15-artist-art">'+(d.portada?'<img src="'+esc(d.portada)+'" alt="" width="96" height="96" loading="lazy" data-img-error="remove">':I.disc)+'</span><span class="f15-artist-title"><b>'+esc(d.titulo||'Sin título')+'</b><small>'+esc([d['año'],d.formato,d.lista==='deseos'?'Deseos':'Colección'].filter(Boolean).join(' · '))+'</small></span></button>';
     }).join('')||'<p class="tl-empty">No hay discos con estos filtros.</p>';
     s.querySelector('#aCuenta').textContent=ds.length?(pagina*limite+1)+'–'+Math.min((pagina+1)*limite,ds.length)+' de '+ds.length+' discos · datos locales': 'Sin resultados · datos locales';
+    var pos=s.querySelector('#aPagina');if(pos)pos.textContent=ds.length?'Página '+(pagina+1)+' de '+Math.ceil(ds.length/limite):'Sin resultados';
     s.querySelector('#aPrev').disabled=pagina===0;s.querySelector('#aNext').disabled=(pagina+1)*limite>=ds.length;
     caja.querySelectorAll('[data-album]').forEach(function(b){b.onclick = function(){openDetail(b.dataset.album);};});
   }
   ['#aFormato','#aLista','#aOrden'].forEach(function(q){s.querySelector(q).onchange=function(){pagina=0;pintar();};});
-  s.querySelector('#aPrev').onclick = function(){pagina--;pintar();};s.querySelector('#aNext').onclick = function(){pagina++;pintar();};
+  s.querySelector('#aPrev').onclick = function(e){pagina--;pintar();focoPaginacionF15(e,-1,s.querySelector('.private-pager'));};s.querySelector('#aNext').onclick = function(e){pagina++;pintar();focoPaginacionF15(e,1,s.querySelector('.private-pager'));};
   s.querySelector('#aWiki').onclick = function(){verWikipedia({artista:nombre,titulo:''},false);};
   s.querySelector('#aCol').onclick = function(){
     fType='all';fGen=fTag=fDec=fPais=fSello='';fArt=nombre;grupo='none';
