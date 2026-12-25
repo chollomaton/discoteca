@@ -2721,145 +2721,6 @@ function compartirSlide(sl, grad){
 }
 
 
-/* ============================================================
-   CONCIERTOS CERCA DE TI (Ticketmaster Discovery API)
-   ============================================================ */
-function tmBuscarArtista(nombre, lat, lon){
-  var u = 'https://app.ticketmaster.com/discovery/v2/events.json?apikey=' + encodeURIComponent(CFG.ticketmaster)
-    + '&keyword=' + encodeURIComponent(nombre) + '&classificationName=music&size=5&sort=date,asc';
-  if(lat != null) u += '&latlong=' + lat + ',' + lon + '&radius=150&unit=km';
-  return fetch(u).then(function(r){
-    if(!r.ok) throw new Error('http' + r.status);
-    return r.json();
-  }).then(function(j){
-    var eventos = (j._embedded && j._embedded.events) || [];
-    /* Ticketmaster no filtra por artista exacto: nos quedamos con los que
-       de verdad mencionan a este artista en el cartel. */
-    return eventos.filter(function(ev){
-      var artistas = ((ev._embedded && ev._embedded.attractions) || []).map(function(a){ return plain(a.name); });
-      return artistas.indexOf(plain(nombre)) >= 0;
-    }).map(function(ev){
-      var venue = ((ev._embedded && ev._embedded.venues) || [])[0] || {};
-      return {
-        artista: nombre, nombre: ev.name,
-        fecha: ev.dates && ev.dates.start && ev.dates.start.localDate,
-        ciudad: venue.city && venue.city.name, sala: venue.name,
-        url: ev.url
-      };
-    });
-  }).catch(function(){ return []; });
-}
-async function conciertosCerca(){
-  if(!hayTicketmaster()){ toast('Configura antes tu clave de Ticketmaster en Ajustes', true); return; }
-  var m = {};
-  coleccion().forEach(function(d){ if(d.artista) m[d.artista] = (m[d.artista] || 0) + 1; });
-  var artistas = Object.keys(m).sort(function(a, b){ return m[b] - m[a]; }).slice(0, 25);
-  var s = sheet('Conciertos cerca de ti',
-    '<div class="warnb info">' + I.info + '<span>Se comprueban tus ' + artistas.length
-    + ' artistas con más discos. Puede tardar medio minuto.</span></div>'
-    + '<div class="note busy" id="cnote">Pidiendo tu ubicación…</div><div id="cres"></div>', null, true);
-  var lat = null, lon = null;
-  try{
-    var pos = await new Promise(function(res, rej){
-      if(!navigator.geolocation) return rej(new Error('sin geolocalización'));
-      navigator.geolocation.getCurrentPosition(res, rej, {timeout: 6000});
-    });
-    lat = pos.coords.latitude; lon = pos.coords.longitude;
-  }catch(e){ /* seguimos sin ubicación: Ticketmaster también acepta buscar solo por nombre */ }
-  var nota = s.querySelector('#cnote');
-  var out = [];
-  for(var i = 0; i < artistas.length; i++){
-    nota.textContent = 'Comprobando ' + artistas[i] + '… (' + (i + 1) + '/' + artistas.length + ')';
-    var eventos = await tmBuscarArtista(artistas[i], lat, lon);
-    out = out.concat(eventos);
-    await new Promise(function(r){ setTimeout(r, 120); });
-  }
-  nota.style.display = 'none';
-  var caja = s.querySelector('#cres');
-  if(!out.length){
-    caja.innerHTML = '<div class="tl-empty">' + (lat != null
-      ? 'Ninguno de tus artistas tiene conciertos anunciados cerca en los próximos meses.'
-      : 'Ninguno tiene conciertos anunciados. No se pudo usar tu ubicación, así que la búsqueda ha sido más amplia.') + '</div>';
-    return;
-  }
-  out.sort(function(a, b){ return (a.fecha || '').localeCompare(b.fecha || ''); });
-  caja.innerHTML = '<div class="tl">' + out.map(function(ev){
-    return '<a class="trk" href="' + esc(urlSegura(ev.url)) + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">'
-      + '<span class="nm">' + esc(ev.artista) + '<span style="color:var(--txt3)"> · ' + esc(ev.sala || '') + ', ' + esc(ev.ciudad || '') + '</span></span>'
-      + '<span class="dur">' + (ev.fecha ? fdate(ev.fecha).split(',')[0] : '') + '</span></a>';
-  }).join('') + '</div>';
-}
-
-/* ============================================================
-   AVISO DE DISCOS NUEVOS DE ARTISTAS QUE YA TIENES
-   ============================================================ */
-var K_NOVEDADES = 'discoteca.novedades';
-function estadoNovedades(){
-  try{ return JSON.parse(localStorage.getItem(K_NOVEDADES) || '{}'); }catch(e){ return {}; }
-}
-function guardarNovedades(o){ try{ localStorage.setItem(K_NOVEDADES, JSON.stringify(o)); }catch(e){} }
-async function buscarNovedades(){
-  var m = {};
-  coleccion().forEach(function(d){
-    if(!d.artista || !parseInt(d['año'])) return;
-    var y = parseInt(d['año']);
-    if(!m[d.artista] || y > m[d.artista]) m[d.artista] = y;
-  });
-  var artistas = Object.keys(m);
-  var s = sheet('Discos nuevos de tus artistas',
-    '<div class="warnb info">' + I.info + '<span>Mira, artista por artista, si hay algo publicado después del año '
-    + 'más reciente que ya tienes suyo. Con ' + artistas.length + ' artistas, tarda unos minutos; se puede cerrar '
-    + 'y seguirá donde iba la próxima vez.</span></div>'
-    + '<div id="nProg"></div><div id="nRes"></div>',
-    '<span></span><button type="button" class="btn destr" id="nStop">Parar</button>', true);
-  var parar = false;
-  s.querySelector('#nStop').onclick = function(){ parar = true; };
-  var progreso = s.querySelector('#nProg'), caja = s.querySelector('#nRes');
-  var est = estadoNovedades(), encontrados = [], saltados = 0;
-  for(var i = 0; i < artistas.length; i++){
-    if(parar) break;
-    var art = artistas[i];
-    progreso.innerHTML = '<div class="revbar"><div class="revt">' + esc(art) + '</div>'
-      + '<div class="bar" style="width:100%"><div style="width:' + Math.round(i / artistas.length * 100) + '%"></div></div>'
-      + '<div class="revs">' + (i + 1) + ' de ' + artistas.length + '</div></div>';
-    try{
-      var j = await jget('https://musicbrainz.org/ws/2/artist/?query=' + encodeURIComponent('artist:"' + lucene(art) + '"') + '&fmt=json&limit=1', 'mb', 1100);
-      var a = (j.artists || [])[0];
-      /* si el grupo se disolvió o la persona falleció, MusicBrainz ya lo dice en
-         esta misma respuesta (life-span.ended): no tiene sentido preguntarle por
-         discos nuevos, así que se salta sin gastar la consulta siguiente */
-      if(a && a['life-span'] && a['life-span'].ended){ saltados++; est[art] = nowISO(); continue; }
-      if(a){
-        var rgj = await jget('https://musicbrainz.org/ws/2/release-group?artist=' + a.id
-          + '&type=album&limit=25&fmt=json', 'mb', 1100);
-        var nuevos = (rgj['release-groups'] || []).filter(function(rg){
-          var y = parseInt((rg['first-release-date'] || '').slice(0, 4));
-          return y && y > m[art];
-        });
-        if(nuevos.length){
-          nuevos.sort(function(x, y2){ return (y2['first-release-date'] || '').localeCompare(x['first-release-date'] || ''); });
-          encontrados.push({artista: art, tienes: m[art], titulo: nuevos[0].title, año: nuevos[0]['first-release-date'].slice(0, 4)});
-        }
-      }
-    }catch(e){}
-    est[art] = nowISO();
-  }
-  guardarNovedades(est);
-  progreso.innerHTML = '';
-  if(!encontrados.length){
-    caja.innerHTML = '<div class="tl-empty">Nada nuevo por ahora en los ' + (parar ? i : artistas.length) + ' artistas revisados'
-      + (saltados ? ' · ' + saltados + ' ya no están en activo, no se les pregunta' : '') + '.</div>';
-  }else{
-    caja.innerHTML = '<div class="tl-hd"><h4>Novedades encontradas'
-      + (saltados ? '<span class="n"> · ' + saltados + ' artistas ya no activos, saltados</span>' : '') + '</h4></div><div class="tl">' + encontrados.map(function(x){
-      return '<div class="trk"><span class="nm">' + esc(x.titulo) + '<span style="color:var(--txt3)"> · ' + esc(x.artista) + '</span></span>'
-        + '<span class="dur">' + x.año + ' · tenías hasta ' + x.tienes + '</span></div>';
-    }).join('') + '</div>';
-  }
-  s.querySelector('.sheet-ft').innerHTML = '<span></span><button type="button" class="btn pri" data-nx>Cerrar</button>';
-  s.querySelector('[data-nx]').onclick = function(){ s.remove(); };
-}
-
 /* Respaldo de Wikipedia: la biografía de Last.fm, casi siempre en inglés y
    escrita por la comunidad, pero mejor que nada cuando no hay artículo. */
 function lastfmBio(artista){
@@ -2939,8 +2800,9 @@ function identificarPortada(file){
     var texto = ((j.content || [])[0] || {}).text || '{}';
     var m = texto.match(/\{[\s\S]*\}/);
     var obj = JSON.parse(m ? m[0] : texto);
-    if(!obj.artista && !obj.titulo) throw new Error('no se distingue la portada');
-    return obj;
+    var artista=typeof obj.artista==='string'?obj.artista.trim().slice(0,200):'',titulo=typeof obj.titulo==='string'?obj.titulo.trim().slice(0,200):'';
+    if(!artista && !titulo) throw new Error('no se distingue la portada');
+    return {artista:artista,titulo:titulo};
   });
 }
 
@@ -3065,17 +2927,18 @@ function huecosMusicBrainz(nombre){
   var LIMITE = 100, TOPE_PAGINAS = 10; /* tope defensivo: 1000 discos de un mismo artista */
   return mbArtistaId(nombre).then(function(id){
     if(!id) throw new Error('artista');
-    var acumulado = [];
+    var acumulado = [],paginas=0;
     var pedirPagina = function(offset){
       return mbGet('release-group?artist=' + id + '&type=album&limit=' + LIMITE + '&offset=' + offset).then(function(j){
-        var pagina = j['release-groups'] || [];
+        if(!Array.isArray(j['release-groups']) || !Number.isInteger(j['release-group-count']) || j['release-group-count']<0)throw Error('Discografía MusicBrainz incompleta');
+        var pagina = j['release-groups'];paginas++;
         acumulado = acumulado.concat(pagina);
-        var total = Number(j['release-group-count']) || acumulado.length;
+        var total = j['release-group-count'];
         var siguienteOffset = offset + pagina.length;
-        if(pagina.length && siguienteOffset < total && (siguienteOffset / LIMITE) < TOPE_PAGINAS){
+        if(pagina.length && siguienteOffset < total && paginas < TOPE_PAGINAS){
           return pedirPagina(siguienteOffset);
         }
-        return acumulado;
+        acumulado.cobertura=siguienteOffset>=total?'catalogada':'parcial';return acumulado;
       });
     };
     return pedirPagina(0);
@@ -3090,7 +2953,7 @@ function huecosMusicBrainz(nombre){
     return rgs.map(function(g){
       return {
         tipo: (g['secondary-types'] || []).indexOf('Live')>=0 ? 'live' : (g['secondary-types'] || []).indexOf('Compilation')>=0 ? 'compilation' : !(g['secondary-types'] || []).length ? 'studio' : 'unknown',
-        id: g.id, titulo: g.title, 'año': String(g['first-release-date'] || '').slice(0, 4),
+        id: g.id, titulo: g.title, 'año': String(g['first-release-date'] || '').slice(0, 4),fuente:'MusicBrainz',cobertura:todos.cobertura||'desconocida',
         tengo: !!mios[plain(g.title)]
       };
     });
@@ -3138,13 +3001,20 @@ function huecosArtista(nombre){
   var decorar = function(rows, offline){
     var local = DB.discos.filter(function(d){return plain(d.artista) === plain(nombre);}), ignore = ignoradosDiscografia(nombre);
     return rows.map(function(r){
-      var matches = local.filter(function(d){return r.masterId && Edition.master(d) === String(r.masterId) || r.id && d.rgid === r.id || plain(d.titulo) === plain(r.titulo);});
-      return Object.assign({},r,{tengo:matches.some(function(d){return d.lista !== 'deseos';}),deseo:matches.some(function(d){return d.lista === 'deseos';}),ignorado:ignore.indexOf(claveObra(r))>=0,offline:!!offline});
+      var exactos=local.filter(function(d){return r.masterId?Edition.master(d)===String(r.masterId):!!r.id&&d.rgid===r.id;});
+      var porTitulo=local.filter(function(d){return plain(d.titulo)===plain(r.titulo)&&exactos.indexOf(d)<0;});
+      return Object.assign({fuente:usarDiscogs?'Discogs':'MusicBrainz',cobertura:'desconocida'},r,{
+        tengo:exactos.some(function(d){return d.lista!=='deseos';}),
+        posible:porTitulo.some(function(d){return d.lista!=='deseos';}),
+        deseoConfirmado:exactos.some(function(d){return d.lista==='deseos';}),
+        deseo:exactos.concat(porTitulo).some(function(d){return d.lista==='deseos';}),
+        ignorado:ignore.indexOf(claveObra(r))>=0,offline:!!offline});
     });
   };
   if(cached && Array.isArray(cached.rows) && Date.now()-cached.time < 86400000) return Promise.resolve(decorar(cached.rows,false));
   var consulta = !usarDiscogs ? huecosMusicBrainz(nombre) : Promise.resolve().then(function(){
     if(ids.length===1)return ids[0];
+    if(ids.length>1)throw Error('Varias identidades Discogs para este artista');
     return dgGet('database/search?type=artist&per_page=50&q='+encodeURIComponent(nombre)).then(function(j){
       var exact = (j.results||[]).filter(function(a){return plain(limpiaNombre(a.title))===plain(nombre);});
       if(exact.length!==1)throw new Error('Artista ambiguo; identifica una edición de tu colección');return exact[0].id;
@@ -3152,21 +3022,21 @@ function huecosArtista(nombre){
   }).then(function(id){
     var rows=[],seen=new Set();
     function page(n){return dgGet('artists/'+id+'/releases?sort=year&sort_order=asc&per_page=100&page='+n).then(function(j){
-      if(!Array.isArray(j.releases))throw new Error('Respuesta inesperada');
+      if(!Array.isArray(j.releases)||!j.pagination||!Number.isInteger(j.pagination.pages)||j.pagination.pages<0)throw new Error('Respuesta de discografía incompleta');
       j.releases.forEach(function(r){if(r.type!=='master' || r.role && r.role!=='Main' || seen.has(r.id))return;seen.add(r.id);
         var format=String(r.format||'');var tipo=/compilation|compilatorio/i.test(format)?'compilation':/live|directo/i.test(format)?'live':/album/i.test(format)?'studio':'unknown';
         rows.push({id:'',masterId:String(r.id),titulo:r.title,año:String(r.year||''),tipo:tipo});});
-      if(j.pagination && n<j.pagination.pages && n<10)return page(n+1);return rows;
+      if(n<j.pagination.pages && n<10)return page(n+1);return rows.map(function(r){return Object.assign(r,{fuente:'Discogs',cobertura:n<j.pagination.pages?'parcial':'catalogada'});});
     });}return page(1);
   });
   return consulta.then(function(rows){
     if(!usarDiscogs || !rows.some(function(r){return r.tipo==='unknown';}))return rows;
     return huecosMusicBrainz(nombre).then(function(groups){return rows.map(function(r){
       var matches=groups.filter(function(g){return plain(g.titulo)===plain(r.titulo);});
-      return r.tipo==='unknown' && matches.length===1 ? Object.assign({},r,{tipo:matches[0].tipo,id:matches[0].id}) : r;
+      return r.tipo==='unknown' && matches.length===1 ? Object.assign({},r,{tipo:matches[0].tipo,id:matches[0].id,tipoFuente:'MusicBrainz · coincidencia por título'}) : r;
     });}).catch(function(){return rows;});
   }).then(function(rows){
-    rows=rows.map(function(r){return Object.assign({tipo:'studio'},r);});
+    rows=rows.map(function(r){return Object.assign({tipo:'unknown'},r);});
     guardarCacheDiscografia(cacheKey,rows);
     return decorar(rows,false);
   }).catch(function(e){if(cached && Array.isArray(cached.rows))return decorar(cached.rows,true);throw e;});

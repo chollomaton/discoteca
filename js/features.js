@@ -850,25 +850,27 @@ function verHuecos(artista){
   var s = sheet('Discografía de ' + artista,
     '<div class="note busy" id="hnote">Consultando discografía…</div><div id="hlist"></div>');
   huecosArtista(artista).then(function(rgs){
+    if(!s.isConnected)return;
     if(!rgs.length){
       s.querySelector('#hnote').className = 'note err';
-      s.querySelector('#hnote').textContent = 'No se encontró la discografía de este artista.';
+      s.querySelector('#hnote').textContent = 'Sin resultados en el catálogo consultado; la discografía sigue siendo incierta.';
       return;
     }
     var studio = rgs.filter(function(r){return r.tipo === 'studio' && !r.ignorado;});
     var tengo = studio.filter(function(r){return r.tengo;}).length;
-    s.querySelector('#hnote').textContent = (rgs.some(function(r){return r.offline;}) ? 'Copia sin conexión · ' : '') + tengo + ' de ' + studio.length + ' álbumes de estudio';
+    var posibles=studio.filter(function(r){return !r.tengo&&r.posible;}).length;
+    s.querySelector('#hnote').textContent = (rgs.some(function(r){return r.offline;}) ? 'Copia sin conexión · ' : '') + (rgs[0].fuente||'Catálogo')+' · '+tengo+' coincidencias identificadas de '+studio.length+' álbumes de estudio listados · '+posibles+' posibles por título · '+(rgs.every(function(r){return r.cobertura==='catalogada';})?'catálogo consultado, no exhaustivo':'cobertura parcial o no acreditada');
     s.querySelector('#hnote').className = 'note';
     s.querySelector('#hlist').innerHTML = '<div class="tl">' + rgs.map(function(r,i){
       return '<div class="trk"><span class="num">'+esc(r.año||'—')+'</span><span class="nm">'+esc(r.titulo)+' <small>'+({studio:'Estudio',live:'Directo',compilation:'Recopilatorio',unknown:'Tipo sin confirmar'})[r.tipo]+'</small></span>'
-        +(r.tengo?'<span class="tag grn">Lo tienes</span>':r.deseo?'<span class="tag pur">En deseos</span>':readOnly?'':'<button type="button" class="btn xs" data-add="'+i+'">Deseos de obra</button>')
+        +(r.tengo?'<span class="tag grn">Obra identificada</span>':r.posible?'<span class="tag">Posible por título · revisar</span>':r.deseo?'<span class="tag pur">'+(r.deseoConfirmado?'En deseos':'Posible deseo por título')+'</span>':readOnly?'':'<button type="button" class="btn xs" data-add="'+i+'">Deseos de obra</button>')
         +'<button type="button" class="btn xs" data-ignore="'+i+'">'+(r.ignorado?'Restaurar':'Ignorar')+'</button></div>';
     }).join('')+'</div>';
     s.querySelectorAll('[data-ignore]').forEach(function(b){b.onclick = function(){ignorarObra(artista,rgs[+b.dataset.ignore]);s.remove();verHuecos(artista);};});
     s.querySelectorAll('[data-add]').forEach(function(b){
       b.onclick = function(){
         var r = rgs[+b.dataset.add];
-        desearObra(artista,r);
+        if(!desearObra(artista,r)){toast('No se pudo añadir: revisa la colección y los deseos',true);return;}
         b.outerHTML = '<span class="tag pur">En deseos</span>';
         toast('«' + r.titulo + '» añadido a deseos');
       };

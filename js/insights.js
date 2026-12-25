@@ -735,3 +735,74 @@ function preciosF15(ds){
   });
   return {grupos:Array.from(grupos.values()).sort(function(a,b){return a.moneda.localeCompare(b.moneda);}),sin:sin,caducados:caducados};
 }
+
+/* F15 W5 B: radar voluntario, limitado y sin geolocalización implícita. */
+function artistasRadarF15(ds){
+  var m=new Map();
+  ds.forEach(function(d){
+    if(!d.artista)return;
+    var k=plain(d.artista);if(!k)return;
+    var a=m.get(k)||{nombre:d.artista,n:0,ultimo:0};a.n++;
+    var y=Number(d['año']);if(Number.isInteger(y)&&y>=1900&&y<=new Date().getFullYear())a.ultimo=Math.max(a.ultimo,y);m.set(k,a);
+  });
+  return Array.from(m.values()).sort(function(a,b){return b.n-a.n||a.nombre.localeCompare(b.nombre);});
+}
+function tmBuscarArtista(nombre,pais,signal){
+  var u='https://app.ticketmaster.com/discovery/v2/events.json?apikey='+encodeURIComponent(CFG.ticketmaster)
+    +'&keyword='+encodeURIComponent(nombre)+'&classificationName=music&size=10&sort=date,asc';
+  if(/^[A-Z]{2}$/.test(pais||''))u+='&countryCode='+pais;
+  return fetch(u,{signal:signal}).then(function(r){if(!r.ok)throw Error('Ticketmaster no disponible');return r.json();}).then(function(j){
+    if(!j||!j.page||!Number.isInteger(j.page.totalElements))throw Error('Respuesta Ticketmaster incompleta');
+    var eventos=(j._embedded&&j._embedded.events)||[];
+    if(!Array.isArray(eventos)||(j.page.totalElements>0&&!eventos.length))throw Error('Respuesta Ticketmaster incompleta');
+    return {parcial:j.page.totalElements>eventos.length,filas:eventos.filter(function(ev){
+      return ((ev._embedded&&ev._embedded.attractions)||[]).some(function(a){return plain(a.name)===plain(nombre);});
+    }).map(function(ev){
+      var v=((ev._embedded&&ev._embedded.venues)||[])[0]||{};
+      return {id:ev.id||'',artista:nombre,nombre:ev.name,fecha:ev.dates&&ev.dates.start&&ev.dates.start.localDate,ciudad:v.city&&v.city.name,sala:v.name,url:ev.url};
+    })};
+  });
+}
+function conciertosCerca(){
+  if(!hayTicketmaster()){toast('Configura Ticketmaster en Ajustes',true);return;}
+  var artistas=artistasRadarF15(coleccion()).slice(0,25),ctrl=null,turno=0;
+  var s=sheet('Radar de conciertos','<div class="note">Consulta voluntaria de hasta 25 artistas de tu colección. No solicita ubicación ni guarda datos.</div>'
+    +'<label for="f15RadarPais">País</label><select id="f15RadarPais"><option value="ES">España</option><option value="PT">Portugal</option><option value="FR">Francia</option><option value="">Cualquier país</option></select>'
+    +'<div id="f15RadarRes" role="status"></div>','<button type="button" class="btn" id="f15RadarStop">Parar</button><button type="button" class="btn pri" id="f15RadarGo">Consultar Ticketmaster</button>',true,function(){turno++;if(ctrl)ctrl.abort();});
+  var go=s.querySelector('#f15RadarGo'),caja=s.querySelector('#f15RadarRes');
+  s.querySelector('#f15RadarStop').onclick = function(){turno++;if(ctrl)ctrl.abort();go.disabled=false;caja.textContent='Consulta detenida; no se ha modificado la colección.';};
+  go.onclick = async function(){
+    if(!artistas.length){caja.textContent='No hay artistas en la colección local.';return;}
+    var t=++turno,pais=s.querySelector('#f15RadarPais').value;go.disabled=true;
+    var filas=[],errores=0,parcial=0;
+    for(var i=0;i<artistas.length;i++){
+      if(t!==turno||!s.isConnected)return;
+      caja.textContent='Consultando '+(i+1)+' de '+artistas.length+' artistas…';
+      ctrl=new AbortController();var actual=ctrl,timer=setTimeout(function(){actual.abort();},10000);
+      try{var r=await tmBuscarArtista(artistas[i].nombre,pais,actual.signal);filas=filas.concat(r.filas);if(r.parcial)parcial++;}catch(e){errores++;}finally{clearTimeout(timer);}
+      if(t!==turno||!s.isConnected)return;
+    }
+    go.disabled=false;
+    var vistos=new Set();filas=filas.filter(function(x){var k=x.id||[x.nombre,x.fecha,x.sala].join('|');if(vistos.has(k))return false;vistos.add(k);return true;});
+    filas.sort(function(a,b){return String(a.fecha||'9999').localeCompare(String(b.fecha||'9999'));});
+    caja.innerHTML='<div class="note">Ticketmaster · '+(artistas.length-errores)+' consultas respondidas · '+errores+' sin respuesta · '+parcial+' con resultados limitados. No cubre todos los conciertos.</div>'
+      +(filas.length?filas.map(function(x){var url=urlSegura(x.url);return '<div class="trk"><span class="nm">'+esc(x.artista)+'<small>'+esc([x.nombre,x.sala,x.ciudad].filter(Boolean).join(' · '))+'</small></span><span class="dur">'+esc(x.fecha||'Fecha por confirmar')+'</span>'+(url?'<a class="btn xs" href="'+esc(url)+'" target="_blank" rel="noopener">Ver</a>':'')+'</div>';}).join(''):'<div class="tl-empty">No se han encontrado coincidencias en las respuestas recibidas.</div>');
+  };
+}
+function buscarNovedades(){
+  var artistas=artistasRadarF15(coleccion()).filter(function(a){return a.ultimo;}),turno=0;
+  var s=sheet('Radar de novedades','<div class="note">Busca álbumes catalogados posteriores al año de tu último álbum registrado. Discogs preferente; no es una lista exhaustiva ni identifica una edición física.</div>'
+    +'<label for="f15NovedadArtista">Artista</label><select id="f15NovedadArtista">'+artistas.map(function(a,i){return '<option value="'+i+'">'+esc(a.nombre)+'</option>';}).join('')+'</select><div id="f15NovedadRes" role="status"></div>',
+    '<button type="button" class="btn pri" id="f15NovedadGo">Consultar</button>',true,function(){turno++;});
+  var go=s.querySelector('#f15NovedadGo'),caja=s.querySelector('#f15NovedadRes');go.disabled=!artistas.length;
+  go.onclick = async function(){
+    var t=++turno,a=artistas[+s.querySelector('#f15NovedadArtista').value];if(!a)return;go.disabled=true;caja.textContent='Consultando catálogo…';
+    try{
+      var rows=await huecosArtista(a.nombre);if(t!==turno||!s.isConnected)return;
+      var nuevos=rows.filter(function(r){return Number(r.año)>a.ultimo&&!r.tengo&&!r.posible&&!r.ignorado;}).sort(function(x,y){return Number(y.año)-Number(x.año);});
+      caja.innerHTML='<div class="note">'+esc(rows[0]&&rows[0].fuente||(hayDiscogs()?'Discogs':'MusicBrainz'))+' · '+(rows.some(function(r){return r.offline;})?'copia sin conexión · ':'')+'Cobertura del catálogo: '+(rows.length&&rows.every(function(r){return r.cobertura==='catalogada';})?'consultada':'no acreditada completa')+' · después de '+a.ultimo+'</div>'
+        +(nuevos.length?nuevos.slice(0,50).map(function(r){return '<div class="trk"><span class="nm">'+esc(r.titulo)+'<small>'+esc(r.tipo==='unknown'?'Tipo sin confirmar':r.tipo==='studio'?'Estudio':r.tipo==='live'?'Directo':'Recopilatorio')+'</small></span><span class="dur">'+esc(r.año)+'</span></div>';}).join(''):'<div class="tl-empty">Sin nuevas coincidencias confirmables en el catálogo consultado.</div>');
+    }catch(e){if(t===turno&&s.isConnected)caja.textContent='No se pudo consultar el catálogo; novedades inciertas.';}
+    finally{if(t===turno&&s.isConnected)go.disabled=false;}
+  };
+}

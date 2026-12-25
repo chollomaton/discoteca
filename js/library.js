@@ -143,7 +143,7 @@ function escanear(alLeer){
   var pie = '<button type="button" class="btn sm" id="btnFoto">' + I.img + 'Usar una foto</button>'
     + '<div class="rowb"><button type="button" class="btn" id="scanCancel">Cancelar</button><button type="button" class="btn pri" id="cbOk">Buscar</button></div>';
   var s = sheet('Escanear disco', body, pie);
-  var video = s.querySelector('#vid'), stream = null, parar = false, lector = null;
+  var video = s.querySelector('#vid'), stream = null, parar = false, pausaFoto=false, lector = null;
   var lienzo = document.createElement('canvas');
   var nota = function(txt, cls){ var n = s.querySelector('#snote'); if(n){ n.className = 'note ' + (cls || 'busy'); n.textContent = txt; } };
   var notaHtml = function(html, cls){ var n = s.querySelector('#snote'); if(n){ n.className = 'note ' + (cls || 'busy'); n.innerHTML = html; } };
@@ -177,7 +177,9 @@ function escanear(alLeer){
     inp.value = '';
     inp.onchange = function(ev){
       var f = ev.target.files[0];
-      if(!f) return;
+      if(!f || parar || !s.isConnected)return;
+      if(f.size>20*1024*1024){nota('La foto supera 20 MB. Usa una imagen más pequeña.', 'err');return;}
+      pausaFoto=true;try{if(lector)lector.reset();}catch(e){}if(stream)stream.getTracks().forEach(function(t){t.stop();});
       nota('Leyendo la foto…');
       cargarZX().then(function(){
         return fotoParaLeer(f, 1600);
@@ -189,28 +191,32 @@ function escanear(alLeer){
       }).then(function(r){
         encontrado(r.getText());
       }).catch(function(){
-        if(hayAnthropic()){
-          notaHtml('No se distingue el código en esa foto. '
-            + '<a href="#" id="identPortada" style="color:var(--blue)">Identificar por la portada</a> '
-            + '(consulta de pago, unos céntimos), o prueba más cerca y con buena luz.', 'err');
-          var enlace = s.querySelector('#identPortada');
-          if(enlace) enlace.onclick = function(e){
-            e.preventDefault();
-            nota('Mirando la portada…');
-            identificarPortada(f).then(function(obj){
-              toast('Portada identificada: ' + [obj.artista, obj.titulo].filter(Boolean).join(' — '));
-              cerrar(); s.remove();
-              /* se abre el alta normal con el nombre ya escrito: el usuario revisa
-                 y pulsa «Completar» él mismo, nunca se crea nada solo */
-              openForm(null, (typeof alLeer === 'function') ? 'deseos' : 'coleccion',
-                {titulo: obj.titulo, artista: obj.artista});
-            }).catch(function(e2){
-              nota('No se ha podido identificar la portada: ' + e2.message + '. Prueba con más luz.', 'err');
-            });
-          };
-        }else{
-          nota('No se distingue el código en esa foto. Prueba más cerca, con buena luz y el código recto.', 'err');
-        }
+        if(parar||!s.isConnected)return;
+        var tienda=typeof alLeer==='function';
+        notaHtml('No se distingue el código. Prueba otra foto o escribe el código manualmente. '
+          +(!tienda?'<button type="button" id="fotoManual" class="btn xs">Buscar por título y artista</button>':'')
+          +(hayAnthropic()&&!tienda?'<button type="button" id="identPortada" class="btn xs">Identificar portada (consulta externa de pago)</button>':''),'err');
+        var manual=s.querySelector('#fotoManual');
+        if(manual)manual.onclick = function(){cerrar();s.remove();openForm(null,'coleccion');};
+        var enlace=s.querySelector('#identPortada');
+        if(enlace)enlace.onclick = function(){
+          if(!confirm('Enviar esta foto a Anthropic con tu clave configurada. Puede generar un cargo por uso. Solo sugerirá título y artista; no identifica el Release. ¿Continuar?'))return;
+          enlace.disabled=true;
+          // Stop the live camera while the one explicitly authorized photo is processed.
+          try{if(lector)lector.reset();}catch(e){}
+          if(stream)stream.getTracks().forEach(function(t){t.stop();});
+          nota('Consultando portada…');
+          identificarPortada(f).then(function(obj){
+            if(parar||!s.isConnected)return;
+            cerrar();s.remove();
+            openForm(null,'coleccion',{titulo:obj.titulo,artista:obj.artista});
+            toast('Sugerencia de portada; confirma el Release de Discogs');
+          }).catch(function(){
+            if(parar||!s.isConnected)return;
+            notaHtml('No se pudo identificar la portada. <button type="button" id="fotoManual2" class="btn xs">Buscar por título y artista</button>','err');
+            s.querySelector('#fotoManual2').onclick = function(){cerrar();s.remove();openForm(null,'coleccion');};
+          });
+        };
       });
     };
     inp.click();
@@ -270,7 +276,7 @@ function escanear(alLeer){
   if(!detNativo){nota('Este navegador no dispone de lector de cámara. Escribe el código o usa una foto.', '');return function(){cerrar();s.remove();};}
   var inicio = Date.now(), avisado = false;
   var bucle = function(){
-    if(parar) return;
+    if(parar||pausaFoto) return;
     if(!avisado && Date.now() - inicio > 14000){
       avisado = true;
       nota('¿Sigue sin leerlo? Prueba «Usar una foto» o escribe el código a mano.', 'err');
@@ -287,7 +293,7 @@ function escanear(alLeer){
         return r ? r.getText() : null;
       }catch(e){ return null; }
     }).then(function(codigo){
-      if(parar) return;
+      if(parar||pausaFoto)return;
       if(codigo && registrar(codigo)) return;
       setTimeout(bucle, 180);
     });
@@ -295,7 +301,7 @@ function escanear(alLeer){
 
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){nota('La cámara no está disponible. Escribe el código.', 'err');return function(){cerrar();s.remove();};}
   navigator.mediaDevices.getUserMedia(restricciones).then(function(st){
-    if(parar || !s.isConnected){st.getTracks().forEach(function(track){track.stop();});return;}
+    if(parar || pausaFoto || !s.isConnected){st.getTracks().forEach(function(track){track.stop();});return;}
     stream = st; video.srcObject = st;
     /* enfoque continuo si el dispositivo lo permite; si no, no pasa nada */
     try{
@@ -309,13 +315,13 @@ function escanear(alLeer){
        (que en Safari/iPhone no existe) o cuando el nativo no encuentra nada */
     return cargarZX().catch(function(){ return null; });
   }).then(function(){
-    if(parar || !s.isConnected)return;
+    if(parar || pausaFoto || !s.isConnected)return;
     if(window.ZXing) lector = lectorZXRapido();
     nota('Encuadra el código dentro del recuadro');
     video.play().then(function(){ setTimeout(bucle, 400); }).catch(function(){ setTimeout(bucle, 800); });
   }).catch(function(){
     if(stream)stream.getTracks().forEach(function(track){track.stop();});
-    nota('No se pudo abrir la cámara. Escribe el código o usa una foto.', 'err');
+    if(!pausaFoto&&!parar)nota('No se pudo abrir la cámara. Escribe el código o usa una foto.', 'err');
   });
   return function(){cerrar();s.remove();};
 }
