@@ -24,6 +24,7 @@ try{
  await context.route('https://**/*',r=>{
    const u=new URL(r.request().url());if(r.request().method()!=='GET')writes++;
    const h={'Access-Control-Allow-Origin':'*'};
+   if(u.hostname==='api.discogs.com'&&u.pathname==='/releases/10')return r.fulfill({json:{id:10,title:'Same title',artists:[{name:'Fixture'}],formats:[{name:'Vinyl'}]},headers:h});
    if(u.hostname==='api.discogs.com'&&u.pathname==='/oauth/identity')return r.fulfill({json:{username:'synthetic'},headers:h});
    if(u.hostname==='api.discogs.com'&&u.pathname==='/users/synthetic/collection/folders/0/releases')return r.fulfill({json:{releases:rows,pagination:{pages:1}},headers:h});
    unexpected++;return r.abort();
@@ -43,6 +44,7 @@ try{
      fixture('work','Work wish','',{lista:'deseos',wishScope:'work',notas:'Keep wish'})],borrados:[]};
    aceptarColeccion(DB,'remote');readOnly=false;indexarFirmas();await guardarLocal();programarPush=()=>{};
  });
+ assert.equal(await page.evaluate(async()=>Number((await resolverDiscogs({artista:'Fixture',titulo:'Same title',formato:'Vinilo',lista:'coleccion'})).id)),10);
  const before=await page.evaluate(()=>JSON.stringify(DB.discos.find(x=>x.id==='owned')));
  await page.evaluate(()=>valorColeccion());
  const v=page.getByRole('dialog',{name:'Valor de la colección'});await v.waitFor();

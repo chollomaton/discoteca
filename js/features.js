@@ -2165,31 +2165,55 @@ function subirADiscogsColeccion(d){
       });
   });
 }
+/* Cuenta Discogs: caché efímera aislada por token, sin secretos persistidos.
+   La consulta de Releases explícitos no necesita leer la cuenta completa. */
+var cuentaDiscogsF15=null;
+function leerCuentaDiscogsF15(forzar){
+  if(typeof CFG==='undefined'||!CFG.discogs)return Promise.reject(Error('Conecta Discogs'));
+  var token=CFG.discogs,anterior=cuentaDiscogsF15;
+  if(anterior&&anterior.token===token&&(anterior.pendiente||!forzar&&Date.now()-anterior.time<300000))return anterior.promise;
+  var entrada={token:token,time:0,pendiente:true};cuentaDiscogsF15=entrada;
+  entrada.promise=Promise.resolve().then(async function(){
+    function vigente(){if(CFG.discogs!==token||cuentaDiscogsF15!==entrada)throw Error('Cuenta Discogs cambiada');}
+    vigente();var identidad=await dgGet('oauth/identity');vigente();
+    if(!identidad||!identidad.username)throw Error('No se pudo identificar la cuenta Discogs');
+    var todos=[],paginas=1;
+    for(var n=1;n<=paginas;n++){
+      vigente();var j=await dgGet('users/'+encodeURIComponent(identidad.username)+'/collection/folders/0/releases?per_page=100&page='+n+'&sort=added&sort_order=desc');vigente();
+      if(!j||!Array.isArray(j.releases)||!j.pagination||!Number.isInteger(j.pagination.pages)||j.pagination.pages<0||j.pagination.pages>12)throw Error('Colección Discogs incompleta');
+      paginas=Math.max(1,j.pagination.pages);todos=todos.concat(j.releases);
+    }
+    entrada.time=Date.now();entrada.pendiente=false;return {user:identidad.username,todos:todos};
+  }).catch(function(e){if(cuentaDiscogsF15===entrada)cuentaDiscogsF15=null;throw e;});
+  return entrada.promise;
+}
+function releasePreferidoCuentaF15(d,todos){
+  var porId=new Map(),mismaObra=false;
+  todos.forEach(function(r){
+    var b=r.basic_information||{},id=String(r.id||'');
+    if(!/^[1-9]\d*$/.test(id)||b.id&&String(b.id)!==id)return;
+    var a=(b.artists||[]).map(function(x){return limpiaNombre(x.name);}).join(', ');
+    if(!a||!b.title||Edition.text(a)!==Edition.text(d.artista)||Edition.text(b.title)!==Edition.text(d.titulo))return;
+    mismaObra=true;
+    var formatos=(b.formats||[]).map(function(f){return f.name;});
+    if(d.formato==='CD'&&!formatos.includes('CD')||d.formato==='Vinilo'&&!formatos.includes('Vinyl')||formatos.includes('CD')&&formatos.includes('Vinyl'))return;
+    var c=Edition.fromDiscogs(Object.assign({},b,{id:r.id}));
+    porId.set(id,c);
+  });
+  var candidatos=Array.from(porId.values());
+  if(candidatos.length===1)return Edition.release(candidatos[0]);
+  if(candidatos.length>1){var res=Edition.resolve(d,candidatos);if(res.status==='clear')return Edition.release(res.candidate);}
+  if(mismaObra)throw errorEdicion('Varias ediciones o soporte distinto en tu cuenta Discogs; selecciona el Release',['release']);
+  return '';
+}
 async function traerDeDiscogs(silencioso){
   if(!hayDiscogs()){
     if(!silencioso) toast('Configura antes tu token de Discogs', true);
     return null;
   }
-  var user;
-  try{ user = await dgUsuario(); }
-  catch(e){
-    if(!silencioso) toast('No se pudo leer tu cuenta de Discogs', true);
-    return null;
-  }
-  var todos = [], pagina = 1, paginas = 1;
-  try{
-    do{
-      var j = await dgColeccion(user, pagina);
-      if(!j || !Array.isArray(j.releases) || !j.pagination || !Number.isInteger(j.pagination.pages) || j.pagination.pages<0)throw Error('Respuesta Discogs incompleta');
-      paginas = Math.max(1,j.pagination.pages);
-      todos = todos.concat(j.releases);
-      pagina++;
-    }while(pagina <= paginas && pagina <= 12);
-  }catch(e){
-    if(!silencioso) toast('Error leyendo la colección de Discogs', true);
-    return null;
-  }
-  if(pagina<=paginas){if(!silencioso)toast('Colección Discogs parcial; no se importará',true);return null;}
+  var cuenta;
+  try{cuenta=await leerCuentaDiscogsF15(true);}catch(e){if(!silencioso)toast('No se pudo leer toda tu colección de Discogs',true);return null;}
+  var user=cuenta.user,todos=cuenta.todos;
   var plan=analizarColeccionDiscogsF15(todos,DB.discos);
   var e=estadoDG();e.ultimo=nowISO();e.total=todos.length;guardarDG(e);
   return Object.assign({user:user,todos:todos},plan);

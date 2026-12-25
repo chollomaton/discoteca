@@ -919,7 +919,7 @@ function guardarCfg(borrar, explicito){
   return escribir();
 }
 function desconectarCfg(){
-  CFG=configSinClaves(CFG);CFG.recordarClaves=false;SHA='';
+  CFG=configSinClaves(CFG);CFG.recordarClaves=false;SHA='';if(typeof cuentaDiscogsF15!=='undefined')cuentaDiscogsF15=null;
   return guardarCfg(true);
 }
 function validarConfig(cfg){
@@ -2965,10 +2965,16 @@ function resolverDiscogs(d){
   if(!hayDiscogs()) return Promise.reject(new Error('Conecta Discogs'));
   if(Edition.contradiccionRelease(d))return Promise.reject(errorEdicion('identificadores contradictorios',['release']));
   var rid=Edition.release(d);
-  var idPromesa=rid?Promise.resolve(rid):dgGet('database/search?type=release&per_page=50&q='+encodeURIComponent((d.artista || '')+' '+(d.titulo || ''))+(d.numeroCatalogo?'&catno='+encodeURIComponent(d.numeroCatalogo):'')).then(function(j){
-    var r=Edition.resolve(d,(j.results||[]).map(Edition.fromDiscogs));
-    if(r.status!=='clear')throw errorEdicion(r.status,[]);
-    return Edition.release(r.candidate);
+  var idPromesa=rid?Promise.resolve(rid):Promise.resolve().then(function(){
+    if(d.lista==='deseos'||!d.artista||!d.titulo||typeof CFG==='undefined'||!CFG.discogs)return '';
+    return leerCuentaDiscogsF15(false).then(function(c){return releasePreferidoCuentaF15(d,c.todos);},function(){throw errorEdicion('No se pudo consultar tu cuenta Discogs; no se elige otra edición',['release']);});
+  }).then(function(preferido){
+    if(preferido)return preferido;
+    return dgGet('database/search?type=release&per_page=50&q='+encodeURIComponent((d.artista || '')+' '+(d.titulo || ''))+(d.numeroCatalogo?'&catno='+encodeURIComponent(d.numeroCatalogo):'')).then(function(j){
+      var r=Edition.resolve(d,(j.results||[]).map(Edition.fromDiscogs));
+      if(r.status!=='clear')throw errorEdicion(r.status,[]);
+      return Edition.release(r.candidate);
+    });
   });
   return idPromesa.then(function(id){return dgGet('releases/'+id).then(function(raw){return validarRespuestaDiscogs(d,raw,id);});});
 }
@@ -2995,23 +3001,6 @@ function precioCaducado(d){
   return !Number.isFinite(f) || f>Date.now() || Date.now()-f>TTL_PRECIO_H*3600000;
 }
 function idDeRelease(d){ return Edition.release(d); }
-/* Solo cifras con edición, fuente, moneda y fecha verificables. No convertir monedas. */
-function precioF15(d){
-  var t=d.tecnica||{},p=t.precio||{},id=Edition.release(d);
-  var v=p.tipo==='suerte'?(p.media ?? p.bajo ?? p.alto):p.bajo;
-  if(!id || d.lista==='deseos' && d.wishScope!=='release' || Edition.contradiccionRelease(d) || !['suerte','simple'].includes(p.tipo) || p.release!==id || p.fuente!=='Discogs' || !/^[A-Z]{3}$/.test(p.moneda||'') ||
-    !Number.isFinite(v) || v<0 || !Number.isFinite(Date.parse(t.precioFecha)) || Date.parse(t.precioFecha)>Date.now())return null;
-  return {d:d,valor:v,moneda:p.moneda,fecha:t.precioFecha,caducado:precioCaducado(d),tipo:p.tipo};
-}
-function preciosF15(ds){
-  var grupos=new Map(),sin=0,caducados=0;
-  ds.forEach(function(d){
-    var p=precioF15(d);if(!p){sin++;return;}if(p.caducado){caducados++;return;}
-    if(!grupos.has(p.moneda))grupos.set(p.moneda,{moneda:p.moneda,valor:0,filas:[]});
-    var g=grupos.get(p.moneda);g.valor+=p.valor;g.filas.push(p);
-  });
-  return {grupos:Array.from(grupos.values()).sort(function(a,b){return a.moneda.localeCompare(b.moneda);}),sin:sin,caducados:caducados};
-}
 function cargarPrecios(d){
   var id=idDeRelease(d);
   if(!hayDiscogs() || readOnly || !escrituraSegura(false))return Promise.reject(Error('Conecta para consultar precios'));

@@ -2,6 +2,7 @@ import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:asser
 const core=fs.readFileSync('js/core.js','utf8'),feature=fs.readFileSync('js/features.js','utf8');
 const now=new Date().toISOString(),c=vm.createContext({console,DB:{discos:[]},hayDiscogs:()=>true,readOnly:false,escrituraSegura:()=>true,plain:s=>String(s||'').toLowerCase(),limpiaNombre:s=>s,nowISO:()=>now,persist:()=>{},resolverDiscogs:async d=>({id:Number(d.discogsReleaseId)})});
 vm.runInContext(fs.readFileSync('js/edition.js','utf8'),c);vm.runInContext(core.slice(core.indexOf('var TTL_PRECIO_H'),core.indexOf('function dgNormaliza')),c);vm.runInContext(feature.slice(feature.indexOf('function analizarColeccionDiscogsF15'),feature.indexOf('function dgADisco')),c);
+const insights=fs.readFileSync('js/insights.js','utf8');vm.runInContext(insights.slice(insights.indexOf('/* Solo cifras con edición')),c);
 const price=(id,moneda,bajo,fecha=now)=>({discogsReleaseId:id,tecnica:{precio:{tipo:'simple',release:id,fuente:'Discogs',bajo,moneda},precioFecha:fecha}});
 let report=c.preciosF15([price('1','USD',10),price('2','EUR',20),price('3','EUR',8),price('4','EUR',8,'2000-01-01'),{discogsReleaseId:'5',tecnica:{valor:100}},price('6','',2)]);
 assert.deepEqual(JSON.parse(JSON.stringify(report.grupos.map(x=>[x.moneda,x.valor]))),[['EUR',28],['USD',10]]);assert.equal(report.sin,2);assert.equal(report.caducados,1);
@@ -15,4 +16,16 @@ let w={artista:'Fixture',titulo:'Wish',discogsReleaseId:'30',formato:'Vinilo',li
 const row=(id,instance,title,format='Vinyl')=>({id,instance_id:instance,basic_information:{id,title,artists:[{name:'Fixture'}],formats:[{name:format}]}});
 const plan=c.analizarColeccionDiscogsF15([row(10,1,'Album'),row(10,2,'Album'),row(11,3,'Album','CD'),row(20,4,'New'),row(30,5,'Wish'),row(10,2,'Album'),row(50,6,'Cassette','Cassette')],[a,w]);
 assert.equal(plan.omitidos,1);assert.equal(plan.dudosos.length,2);assert.equal(plan.nuevos[0].id,20);assert.equal(plan.cumplidos[0].d,w);assert.equal(plan.invalidos,2);assert.equal(a.notas,'private');
+const resolver=vm.createContext({console,CFG:{discogs:'synthetic'},hayDiscogs:()=>true,limpiaNombre:s=>s,protegido:()=>false});
+vm.runInContext(fs.readFileSync('js/edition.js','utf8'),resolver);
+vm.runInContext(core.slice(core.indexOf('function errorEdicion'),core.indexOf('function dgPorId')),resolver);
+vm.runInContext(feature.slice(feature.indexOf('/* Cuenta Discogs: caché efímera'),feature.indexOf('async function traerDeDiscogs')),resolver);
+let cuenta=[row(10,1,'Album'),row(10,2,'Album'),row(11,3,'Album','CD')],calls=[];
+resolver.dgGet=async path=>{calls.push(path);if(path==='oauth/identity')return {username:'fixture'};if(path.startsWith('users/'))return {releases:cuenta,pagination:{pages:1}};if(path==='releases/10')return {id:10,title:'Album',artists:[{name:'Fixture'}],formats:[{name:'Vinyl'}]};throw Error('Unexpected public search');};
+const unlinked={artista:'Fixture',titulo:'Album',formato:'Vinilo',lista:'coleccion'};
+assert.equal((await resolver.resolverDiscogs(unlinked)).id,10);assert.equal(calls.filter(x=>x.startsWith('users/')).length,1);assert(!calls.some(x=>x.includes('database/search')));
+await resolver.resolverDiscogs(unlinked);assert.equal(calls.filter(x=>x.startsWith('users/')).length,1);
+cuenta=cuenta.concat(row(12,4,'Album'));resolver.CFG.discogs='different';await assert.rejects(resolver.resolverDiscogs(unlinked),/Varias ediciones/);
+assert.equal((await resolver.resolverDiscogs({...unlinked,discogsReleaseId:'10'})).id,10);
+resolver.CFG.discogs='offline';resolver.dgGet=async()=>{throw Error('offline');};await assert.rejects(resolver.resolverDiscogs(unlinked),/No se pudo consultar tu cuenta/);
 console.log('F15 W5: exact Release/instances, wish, unknown format, no lost manual data, currency isolation/expiry, no unverifiable prices PASS');
