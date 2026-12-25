@@ -36,6 +36,8 @@ jobs:
         run: node scripts/f15-config-tests.mjs
       - name: F15 · integridad de recuperación y cifrado
         run: node scripts/f15-recovery-tests.mjs
+      - name: F15 · reglas de colección y moneda
+        run: node scripts/f15-collection-tests.mjs
       - name: F15 · caché de proveedores y deduplicación
         run: node scripts/f15-provider-tests.mjs
       - name: F14 · protección ante fallos de carga
@@ -151,6 +153,9 @@ jobs:
       - name: F15 · diseño y navegación local
         if: ${{ !cancelled() }}
         run: node scripts/f15-design-browser.mjs
+      - name: F15 · colección, compra y Release de cuenta Discogs
+        if: ${{ !cancelled() }}
+        run: node scripts/f15-collection-browser.mjs
       - name: Fase 13 · producto en escritorio, móvil y escala
         if: ${{ !cancelled() }}
         run: node scripts/phase13-browser.mjs

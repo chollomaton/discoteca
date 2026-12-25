@@ -197,12 +197,12 @@ function datosMapa(tipo, decada){
     });
     unidad = '';
   }else if(tipo === 'va'){
-    sub = 'Dónde está el valor de tu colección';
+    sub = 'Precios Discogs recientes en EUR por país de prensado';
     color = '#ff9500'; claro = '#fbe6c8';
     unidad = '€';
     ds.forEach(function(d){
-      if(!d.pais || !d.tecnica || !d.tecnica.valor) return;
-      m[d.pais] = Math.round((m[d.pais] || 0) + d.tecnica.valor);
+      var p=precioF15(d);if(!d.pais || !p || p.caducado || p.moneda!=='EUR')return;
+      m[d.pais] = (m[d.pais] || 0) + p.valor;
     });
   }else{
     sub = 'De dónde viene cada prensado';

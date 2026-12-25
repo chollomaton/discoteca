@@ -9,8 +9,9 @@ PR borrador #26, no fusionar.
 | W1 | PASS: checkpoint 7aaf7e7271c1b4f67ab1cd27656c20611496bc7d, CI #589 verde (56 pasos) |
 | W2 | PASS: checkpoint 7bee93b41daa5efac1ee2e89552b9913c25bb241, CI #592 verde 58/58 |
 | W3 | PASS: checkpoint d657da78f13f4042f4483edaf6f296d349f72930, CI #598 verde 59/59 |
-| W4 | EN CURSO: densidad, estudio, navegación por artista, buscador y móvil |
-| W5–W8 | Pendientes; no implementadas como F15 |
+| W4 | PASS: checkpoint 292c62a814fe94b9da08e48d4b2f0aa2c503a4e5, CI #599 verde 60/60 |
+| W5 | EN CURSO: candidato A, colección, precios, deseos y Release de cuenta Discogs |
+| W6–W8 | Pendientes; no implementadas como F15 |
 
 | ID | Estado W1 |
 |---|---|
@@ -46,3 +47,5 @@ W3 D: cierre de rutas antiguas de fusión e importación; tras validación integ
 W3 C validado en #596 59/59. D pasó su regresión de identidad/fusión, pero #597 no se acepta por carrera en desconexión. E corrección acotada a confirmación tras escrituras; detener al concluir su CI. Último checkpoint totalmente verde: 2f94387.
 
 Reanudado 2026-12-25 por indicación de Carlos. W3 cerrado en #598, d657da7 (59/59); 30/60 criterios de mejora de W1–W3 cubiertos, incluyendo decisiones de no introducir Worker/protocolo delta incompatible. W4 candidato A: cinco mejoras implementadas, pruebas estáticas PASS, Chromium pendiente. Producción sin modificar.
+
+W4 cerrado: checkpoint 292c62a814fe94b9da08e48d4b2f0aa2c503a4e5, CI #599 SUCCESS 60/60; 35/60 criterios cubiertos. W5 candidato A pendiente de CI: 06, 07, 09, 10, 12, 13, 19. Prioridad expresa reiterada por Carlos: el Release de su propia colección en Discogs prevalece sobre coincidencias por título. Corrección del importador de cuenta: contar Releases/ejemplares exactos, no ignorar distintas ediciones por título, seleccionar candidatos dudosos, no sustituir fichas personales, checkpoint transaccional. 08, 18, 20 siguen pendientes de gate W5 B; W6–W8 no iniciados. No publicar.

@@ -659,3 +659,61 @@ function tarjetaHuecosSello(){
 }
 
 
+
+/* F15: colecciones calculadas a demanda, sin duplicar registros ni guardar cambios. */
+function coleccionesInteligentes(){
+  var ds=coleccion();
+  var reglas=[['noesc','Pendientes de escucha',ds.filter(function(d){return !totalEscuchas(d);}).length],['fav','Favoritos',ds.filter(function(d){return d.valoracion>=4;}).length],['Vinilo','Vinilos',ds.filter(function(d){return d.formato==='Vinilo';}).length],['CD','CD',ds.filter(function(d){return d.formato==='CD';}).length],['verified','Edición verificada',ds.filter(function(d){return Edition.status(d).identity==='verified';}).length]];
+  var s=sheet('Colecciones inteligentes','<div class="note">Vistas locales que se actualizan con tu colección. Puedes guardar cada vista desde la biblioteca.</div><div class="radarlist">'+reglas.map(function(r){return '<button type="button" class="radaritem" data-regla="'+r[0]+'"><span class="rt">'+esc(r[1])+'</span><span class="rv">'+r[2]+'</span></button>';}).join('')+'</div>');
+  s.querySelectorAll('[data-regla]').forEach(function(b){b.onclick = function(){s.remove();aplicarFiltros({tipo:b.dataset.regla});};});
+}
+function fechaAdquisicionF15(d){
+  var f=String(d.fechaCompra||'');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(f))return '';
+  var v=new Date(f+'T00:00:00Z');
+  return Number.isFinite(+v)&&v.toISOString().slice(0,10)===f&&f<=hoyISO()?f:'';
+}
+function cronologiaAdquisiciones(){
+  var ds=coleccion(),filas=ds.map(function(d){return {d:d,fecha:fechaAdquisicionF15(d)};}).filter(function(x){return x.fecha;}).sort(function(a,b){return b.fecha.localeCompare(a.fecha)||a.d.titulo.localeCompare(b.d.titulo);});
+  var limite=40;
+  var s=sheet('Cronología de adquisiciones','<div class="note">'+filas.length+' con fecha de compra conocida · '+(ds.length-filas.length)+' sin fecha (no se confunde alta con compra)</div><div id="f15Crono"></div><button type="button" id="f15CronoMas" class="btn">Ver más</button>',null,true);
+  function pinta(){
+    s.querySelector('#f15Crono').innerHTML=filas.slice(0,limite).map(function(x,i){return '<button type="button" class="trk" data-crono="'+i+'"><span class="num">'+esc(x.fecha)+'</span><span class="nm">'+esc(x.d.titulo)+'<small>'+esc(x.d.artista)+' · '+esc(x.d.formato)+'</small></span></button>';}).join('')||'<div class="tl-empty">No hay fechas de compra registradas.</div>';
+    s.querySelector('#f15CronoMas').hidden=filas.length<=limite;
+    s.querySelectorAll('[data-crono]').forEach(function(b){b.onclick = function(){openDetail(filas[+b.dataset.crono].d.id);};});
+  }
+  s.querySelector('#f15CronoMas').onclick = function(){limite+=40;pinta();};pinta();
+}
+function gruposComparablesF15(ds){
+  var grupos=new Map(),salida=[];
+  ds.forEach(function(d){
+    var clave=plain(d.artista)+'|'+plain(d.titulo);if(!plain(d.artista)||!plain(d.titulo))return;
+    if(!grupos.has(clave))grupos.set(clave,[]);grupos.get(clave).push(d);
+  });
+  grupos.forEach(function(g){if(g.length>1)salida.push(g);});
+  return salida.sort(function(a,b){return a[0].artista.localeCompare(b[0].artista)||a[0].titulo.localeCompare(b[0].titulo);});
+}
+function compararEdicionesF15(){
+  var grupos=gruposComparablesF15(DB.discos);
+  var s=sheet('Comparar ediciones','<div class="note">Comparación local de posibles obras coincidentes. Ninguna ficha se fusiona ni se modifica.</div><input id="f15CmpQ" type="search" aria-label="Buscar obra" placeholder="Artista o disco"><div id="f15CmpLista"></div>',null,true);
+  function pinta(){
+    var q=plain(s.querySelector('#f15CmpQ').value);
+    var visibles=grupos.map(function(g,i){return {g:g,i:i};}).filter(function(x){return !q||plain(x.g[0].artista+' '+x.g[0].titulo).includes(q);});
+    s.querySelector('#f15CmpLista').innerHTML=visibles.slice(0,60).map(function(x){return '<button type="button" class="trk" data-grupo="'+x.i+'"><span class="nm">'+esc(x.g[0].titulo)+'<small>'+esc(x.g[0].artista)+'</small></span><span class="dur">'+x.g.length+' fichas</span></button>';}).join('')||'<div class="tl-empty">No hay coincidencias locales.</div>';
+    if(visibles.length>60)s.querySelector('#f15CmpLista').insertAdjacentHTML('beforeend','<div class="note">Mostrando 60; acota la búsqueda.</div>');
+    s.querySelectorAll('[data-grupo]').forEach(function(b){b.onclick = function(){compararGrupoF15(grupos[+b.dataset.grupo]);};});
+  }
+  s.querySelector('#f15CmpQ').oninput = pinta;pinta();
+}
+function compararGrupoF15(g){
+  var opts=g.slice(0,100).map(function(d,i){return '<option value="'+i+'">'+esc((d.lista==='deseos'?'Deseo · ':'')+d.formato+' · '+(Edition.release(d)||'sin Release')+' · '+(d.numeroCatalogo||'sin catálogo')+' · #'+(i+1))+'</option>';}).join('');
+  var s=sheet('Ediciones · '+g[0].titulo,'<div class="group"><label for="f15CmpA">Ficha A</label><select id="f15CmpA">'+opts+'</select><label for="f15CmpB">Ficha B</label><select id="f15CmpB">'+opts+'</select></div><div id="f15CmpDetalle"></div>',null,true);
+  var a=s.querySelector('#f15CmpA'),b=s.querySelector('#f15CmpB');b.value='1';
+  function pinta(){
+    var x=g[+a.value],y=g[+b.value],c=Edition.compare(x,y);
+    var resumen=x===y?'Selecciona dos fichas':c.exact&&!c.conflicts.length?'Mismo Release · ejemplares independientes':Edition.distintas(x,y)?'Releases distintos': 'Identidad de edición incierta';
+    var campos=[['Release',Edition.release(x),Edition.release(y)],['Soporte',x.formato,y.formato],['Catálogo',x.numeroCatalogo,y.numeroCatalogo],['País',x.pais,y.pais],['Año edición',x.anioEdicion,y.anioEdicion],['Código',x.codigoBarras,y.codigoBarras],['Estado',x.estado,y.estado]];
+    s.querySelector('#f15CmpDetalle').innerHTML='<div class="note">'+esc(resumen)+'</div><div class="tl">'+campos.map(function(r){return '<div class="trk"><span class="nm">'+esc(r[0])+'<small>A: '+esc(r[1]||'—')+'</small><small>B: '+esc(r[2]||'—')+'</small></span></div>';}).join('')+'</div>';
+  }
+  a.onchange = pinta;b.onchange = pinta;pinta();
+}

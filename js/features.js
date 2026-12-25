@@ -82,7 +82,7 @@ function equivalenteEn(d, lista){
 }
 function marcarComprado(id, padre){
   var d = DB.discos.filter(function(x){ return x.id === id; })[0];
-  if(!d) return;
+  if(!d || readOnly || !escrituraSegura(false) || d.lista!=='deseos') return;
   var gemelos = equivalenteEn(d, 'coleccion');
   var body = (gemelos.length
       ? '<div class="warnb">' + I.warn + '<span>Ojo: ya tienes <b>' + esc(gemelos[0].titulo) + '</b> de '
@@ -97,8 +97,10 @@ function marcarComprado(id, padre){
       + '<button type="button" data-f="Vinilo" class="' + (d.formato === 'Vinilo' ? 'on' : '') + '">' + I.vinilo + 'Vinilo</button>'
       + '<button type="button" data-f="CD" class="' + (d.formato === 'CD' ? 'on' : '') + '">' + I.cdIc + 'CD</button>'
     + '</div>'
+    + '<div class="note">Solo se trasladará la ficha si confirmas el mismo Release y soporte. Otra edición abre una ficha nueva y conserva el deseo.</div>'
+    + '<label><input id="cExacto" type="checkbox"> Confirmo que es el Release '+esc(Edition.release(d)||'sin identificar')+' y el mismo soporte</label>'
     + '<div class="group">'
-      + '<div class="grow"><label>Comprado el</label><input id="cFecha" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>'
+      + '<div class="grow"><label>Comprado el</label><input id="cFecha" type="date" value="' + hoyISO() + '"></div>'
       + '<div class="grow"><label>Precio (€)</label><input id="cPrecio" type="number" step="0.01" min="0" placeholder="opcional"></div>'
       + '<div class="grow"><label>Estado</label><input id="cEstado" type="text" value="' + esc(d.estado) + '" placeholder="Mint, VG+…"></div>'
     + '</div>';
@@ -113,18 +115,21 @@ function marcarComprado(id, padre){
     s.querySelectorAll('#cFmt button').forEach(function(x){ x.className = x.dataset.f === fmt ? 'on' : ''; });
   };
   s.querySelector('#cOk').onclick = function(){
-    d.lista = 'coleccion';
+    if(readOnly || !escrituraSegura(false) || DB.discos.indexOf(d)<0 || d.lista!=='deseos'){toast('La ficha cambió; vuelve a abrirla',true);return;}
+    if(d.wishScope!=='release' || Edition.status(d).identity!=='verified' || fmt!==d.formato || !s.querySelector('#cExacto').checked){
+      var precio=parseFloat(s.querySelector('#cPrecio').value);var borrador={titulo:d.titulo,artista:d.artista,formato:fmt,fechaCompra:s.querySelector('#cFecha').value,precioCompra:Number.isFinite(precio)&&precio>=0?precio:0,estado:s.querySelector('#cEstado').value.trim()};s.remove();if(padre)padre.remove();openForm(null,'coleccion',borrador);return;
+    }
+    d.lista = 'coleccion';d.wishScope='';
     d.formato = fmt;
     d.fechaCompra = s.querySelector('#cFecha').value || '';
     var pr = parseFloat(s.querySelector('#cPrecio').value);
-    if(pr) d.precioCompra = pr;
+    if(Number.isFinite(pr) && pr>=0) d.precioCompra = pr;
     d.estado = s.querySelector('#cEstado').value.trim();
     if(!d.fechaAlta) d.fechaAlta = nowISO();
     persist();
     s.remove();
     if(padre) padre.remove();
     toast('«' + d.titulo + '» ya está en tu colección');
-    if(incompleto(d)) enrich(d.id, false);
   };
 }
 
@@ -742,96 +747,32 @@ var ESTADOS = ['Mint (M)', 'Near Mint (NM or M-)', 'Very Good Plus (VG+)', 'Very
    es necesariamente manual u "oportunista" -se guarda una foto nueva
    cuando abres esta pantalla, si ha pasado más de un mes desde la
    última-, nunca automático de verdad. */
-var K_VALOR_HIST = 'discoteca.valorHistorico';
+/* Historial previo sin moneda ni cobertura comparable: se conserva, no se mezcla. */
+var K_VALOR_HIST = 'discoteca.valorHistorico.f15';
 function historicoValor(){
-  try{ return JSON.parse(localStorage.getItem(K_VALOR_HIST) || '[]'); }catch(e){ return []; }
+  try{var h=JSON.parse(localStorage.getItem(K_VALOR_HIST)||'[]');return Array.isArray(h)?h.filter(function(x){return x&&typeof x.fecha==='string'&&Array.isArray(x.grupos);}):[];}catch(e){return [];}
 }
-function guardarSnapshotValor(suma, n){
-  var h = historicoValor();
-  var hoy = hoyISO();
-  if(h.length && h[h.length - 1].fecha === hoy) h[h.length - 1] = {fecha: hoy, valor: suma, n: n};
-  else h.push({fecha: hoy, valor: suma, n: n});
-  if(h.length > 60) h = h.slice(-60);
-  try{ localStorage.setItem(K_VALOR_HIST, JSON.stringify(h)); }catch(e){}
-  return h;
-}
-function pintaEvolucionValor(caja, suma, n){
-  var h = historicoValor();
-  var ultimo = h[h.length - 1];
-  var diasDesde = ultimo ? Math.floor((Date.now() - new Date(ultimo.fecha + 'T12:00:00').getTime()) / 86400000) : 999;
-  if(!ultimo || diasDesde >= 28) h = guardarSnapshotValor(suma, n);
-  if(h.length < 2){
-    caja.innerHTML = '<div class="tl-hd" style="margin-top:20px"><h4>Evolución del valor</h4></div>'
-      + '<div class="warnb info">' + I.info + '<span>Se ha guardado la primera foto de hoy. Con una nueva '
-      + 'foto dentro de un tiempo se podrá ver cómo cambia. En iPhone no hay forma de hacerlo del todo sola: '
-      + 'se guarda una nueva cada vez que abras esta pantalla, como mucho una vez al mes.</span></div>';
-    return;
-  }
-  var datos = h.map(function(x){ return {k: x.fecha.slice(5), v: Math.round(x.valor)}; });
-  var primero = h[0], cambio = primero.valor ? Math.round((suma - primero.valor) / primero.valor * 100) : null;
-  caja.innerHTML = '<div class="tl-hd" style="margin-top:20px"><h4>Evolución del valor</h4>'
-    + '<span class="n">' + h.length + ' fotos desde ' + fdate(h[0].fecha).split(',')[0] + '</span></div>'
-    + (cambio != null ? '<div class="warnb info">' + I.info + '<span>' + (cambio > 0 ? '+' + cambio + '% desde la primera foto.'
-        : cambio < 0 ? cambio + '% desde la primera foto.' : 'Sin cambios desde la primera foto.')
-        + ' Recuerda que es una estimación con ruido de mercado, no el precio real de venta.</span></div>' : '')
-    + '<div class="chartwrap">' + columns(datos, 'var(--purple)') + '</div>';
-}
-
 function valorColeccion(){
-  var ds = coleccion();
-  var con = ds.filter(function(d){ return d.tecnica && d.tecnica.valor != null && d.tecnica.valor > 0; });
-  var conNiveles = con.filter(function(d){ return d.tecnica.precio && d.tecnica.precio.tipo === 'suerte'; });
-  var suma = con.reduce(function(a, d){ return a + d.tecnica.valor; }, 0);
-  var pagado = ds.reduce(function(a, d){ return a + (d.precioCompra || 0); }, 0);
-  var body =
-    '<div class="warnb info">' + I.info + '<span>'
-    + (conNiveles.length
-        ? 'Cuando Discogs sabe que eres vendedor registrado da un precio sugerido por cada estado de '
-          + 'conservación (bajo/medio/alto). Si no, se usa <b>el precio más bajo en venta ahora</b>, que es lo único '
-          + 'que da a cualquiera. En ambos casos es orientativo, no lo que realmente se paga.'
-        : 'Es el <b>precio más bajo al que se vende</b> cada disco en Discogs. Orientativo y algo optimista: '
-          + 'es lo que piden los vendedores, no lo que se paga. Si tu cuenta de Discogs está dada de alta como '
-          + 'vendedora, se consiguen tres niveles por estado de conservación en vez de uno solo.')
-    + '</span></div>'
-    + (con.length
-      ? '<div class="resumen" style="display:flex;margin-bottom:18px">'
-        + '<div><div class="v">' + suma.toFixed(0) + '<small>€</small></div><div class="k">valor estimado</div></div>'
-        + '<div><div class="v">' + con.length + '</div><div class="k">con precio</div></div>'
-        + '<div><div class="v">' + (suma / con.length).toFixed(1) + '<small>€</small></div><div class="k">media</div></div>'
-        + '</div>'
-        + (pagado ? '<div class="creds" style="margin-bottom:18px">'
-            + '<div class="cred"><span class="k">Lo que registraste haber pagado</span><span class="v">' + pagado.toFixed(0) + ' €</span></div>'
-            + '<div class="cred"><span class="k">Diferencia</span><span class="v">' + (suma - pagado >= 0 ? '+' : '') + (suma - pagado).toFixed(0) + ' €</span></div>'
-            + '</div>' : '')
-        + '<div class="tl-hd"><h4>Los más valiosos</h4></div><div class="tl">'
-        + con.slice().sort(function(a, b){ return b.tecnica.valor - a.tecnica.valor; }).slice(0, 15).map(function(d){
-            var p = d.tecnica.precio;
-            var cifra = (p && p.tipo === 'suerte')
-              ? [p.bajo, p.media, p.alto].filter(function(x){ return x != null; })
-                  .map(function(x){ return x.toFixed(0); }).join(' / ') + ' ' + (p.moneda === 'EUR' ? '€' : p.moneda)
-              : d.tecnica.valor.toFixed(2) + ' €';
-            return '<div class="trk" data-disco="' + d.id + '" style="cursor:pointer"><span class="nm">' + esc(d.titulo)
-              + '<span style="color:var(--txt3)"> · ' + esc(d.artista) + '</span></span>'
-              + '<span class="dur">' + cifra + '</span></div>';
-          }).join('') + '</div>'
-      : '<div class="tl-empty">Todavía no hay precios. Abre fichas de discos para que se consulten en Discogs, '
-        + 'o pulsa el botón de abajo para revisarlos todos.</div>');
-  var pie = '<span></span><button type="button" class="btn pri" id="valTodos">' + (con.length ? 'Actualizar precios' : 'Consultar precios') + '</button>';
-  var s = sheet('Valor de la colección', body, pie, true);
-  if(con.length){
-    var cEvol = document.createElement('div');
-    s.querySelector('.sheet-bd').appendChild(cEvol);
-    pintaEvolucionValor(cEvol, suma, con.length);
-  }
-  s.querySelectorAll('[data-disco]').forEach(function(el){
-    el.onclick = function(){ s.remove(); openDetail(el.dataset.disco); };
-  });
+  var ds=coleccion(),res=preciosF15(ds),h=historicoValor();
+  var body='<div class="warnb info">'+I.info+'<span>Discogs · precios anunciados o sugeridos por estado, no tasación. Solo Releases con moneda y fecha verificadas, consultados en los últimos 30 días. No se convierten divisas.</span></div>'
+    +'<div class="note">'+res.sin+' sin precio acreditado · '+res.caducados+' caducados · '+ds.length+' discos</div>'
+    +res.grupos.map(function(g){return '<div class="tl-hd"><h4>'+esc(g.moneda)+' · '+g.valor.toFixed(2)+'</h4><span class="n">'+g.filas.length+' de '+ds.length+'</span></div><div class="tl">'+g.filas.slice().sort(function(a,b){return b.valor-a.valor;}).slice(0,15).map(function(x){
+      return '<button type="button" class="trk" data-disco="'+esc(x.d.id)+'"><span class="nm">'+esc(x.d.titulo)+' · '+esc(x.d.artista)+'<small>Discogs · '+esc(x.fecha.slice(0,10))+' · '+(x.tipo==='suerte'?'precio sugerido':'precio anunciado')+'</small></span><span class="dur">'+x.valor.toFixed(2)+' '+esc(x.moneda)+'</span></button>';
+    }).join('')+'</div>';}).join('')
+    +(h.length?'<div class="tl-hd"><h4>Fotos de valor guardadas</h4></div><div class="tl">'+h.slice(-6).reverse().map(function(x){return '<div class="trk"><span class="nm">'+esc(x.fecha)+'</span><span class="dur">'+x.grupos.map(function(g){return Number(g.valor).toFixed(2)+' '+esc(g.moneda)+' ('+Number(g.n)+')';}).join(' · ')+'</span></div>';}).join('')+'</div>':'')
+    +'<div class="note">Precios de compra anotados: '+ds.reduce(function(n,d){return n+(Number(d.precioCompra)||0);},0).toFixed(2)+' EUR. No comparable con una tasación parcial.</div>';
+  var s=sheet('Valor de la colección',body,'<button type="button" class="btn" id="valFoto" '+(res.grupos.length?'':'disabled')+'>Guardar foto local</button><button type="button" class="btn pri" id="valTodos" '+(readOnly?'disabled':'')+'>Consultar precios</button>',true);
+  s.querySelectorAll('[data-disco]').forEach(function(b){b.onclick = function(){openDetail(b.dataset.disco);};});
+  s.querySelector('#valFoto').onclick = function(){
+    var foto={fecha:hoyISO(),grupos:res.grupos.map(function(g){return {moneda:g.moneda,valor:g.valor,n:g.filas.length};})};
+    h=h.filter(function(x){return x.fecha!==foto.fecha;}).concat([foto]).slice(-60);
+    try{localStorage.setItem(K_VALOR_HIST,JSON.stringify(h));toast('Foto de valor guardada en este dispositivo');s.remove();valorColeccion();}catch(e){toast('No se pudo guardar la foto',true);}
+  };
   s.querySelector('#valTodos').onclick = function(){
-    if(!hayDiscogs()){ toast('Configura antes tu token de Discogs', true); return; }
-    var pendientes = ds.filter(function(d){ return !d.tecnica || d.tecnica.valor == null || precioCaducado(d); });
-    if(!pendientes.length){ toast('Ya están todos consultados y al día'); return; }
-    s.remove();
-    consultarPrecios(pendientes);
+    if(readOnly || !hayDiscogs()){toast('Conecta Discogs y GitHub antes de consultar',true);return;}
+    var pendientes=ds.filter(function(d){return Edition.release(d)&&!Edition.contradiccionRelease(d)&&(!precioF15(d)||precioCaducado(d));});
+    if(!pendientes.length){toast('No hay Releases pendientes de consultar');return;}
+    s.remove();consultarPrecios(pendientes);
   };
 }
 async function consultarPrecios(lista){
@@ -852,9 +793,10 @@ async function consultarPrecios(lista){
     bulk.done++;
     paintBanner();
   }
+  var consultados=bulk.ok;
   bulk = null;
   renderAll();
-  toast('Precios consultados en ' + lista.length + ' discos'
+  toast('Precios actualizados en ' + consultados + ' de ' + lista.length + ' discos'
     + (conNiveles ? ' · ' + conNiveles + ' con los tres niveles' : ''));
 }
 
@@ -2198,7 +2140,6 @@ function guardarDG(o){
 }
 function dgUsuario(){
   var e = estadoDG();
-  if(e.user) return Promise.resolve(e.user);
   return dgGet('oauth/identity').then(function(j){
     if(!j.username) throw new Error('sin usuario');
     e.user = j.username;
@@ -2239,121 +2180,125 @@ async function traerDeDiscogs(silencioso){
   try{
     do{
       var j = await dgColeccion(user, pagina);
-      paginas = (j.pagination && j.pagination.pages) || 1;
-      todos = todos.concat(j.releases || []);
+      if(!j || !Array.isArray(j.releases) || !j.pagination || !Number.isInteger(j.pagination.pages) || j.pagination.pages<0)throw Error('Respuesta Discogs incompleta');
+      paginas = Math.max(1,j.pagination.pages);
+      todos = todos.concat(j.releases);
       pagina++;
     }while(pagina <= paginas && pagina <= 12);
   }catch(e){
     if(!silencioso) toast('Error leyendo la colección de Discogs', true);
     return null;
   }
-  /* qué hay allí que no esté aquí, y qué cumple un deseo */
-  var mios = {}, deseados = {};
-  DB.discos.forEach(function(d){
-    var k = plain(d.artista) + '|' + plain(d.titulo);
-    if(d.lista === 'deseos') deseados[k] = d;
-    else mios[k] = d;
-    if(d.discogs){
-      var m = String(d.discogs).match(/release\/(\d+)/);
-      if(m){ if(d.lista === 'deseos') deseados['id' + m[1]] = d; else mios['id' + m[1]] = d; }
-    }
+  if(pagina<=paginas){if(!silencioso)toast('Colección Discogs parcial; no se importará',true);return null;}
+  var plan=analizarColeccionDiscogsF15(todos,DB.discos);
+  var e=estadoDG();e.ultimo=nowISO();e.total=todos.length;guardarDG(e);
+  return Object.assign({user:user,todos:todos},plan);
+}
+/* La colección del usuario se compara por Release y número de ejemplares,
+   no por artista/título. Las coincidencias de obra son solo avisos de revisión. */
+function analizarColeccionDiscogsF15(todos,local){
+  var disponibles=new Map(),instancias=new Set(),nuevos=[],dudosos=[],cumplidos=[],omitidos=0,invalidos=0,deseosUsados=new Set();
+  local.filter(function(d){return d.lista!=='deseos'&&!Edition.contradiccionRelease(d);}).forEach(function(d){
+    var id=Edition.release(d);if(id)disponibles.set(id,(disponibles.get(id)||0)+Math.max(1,Number(d.ejemplares)||1));
   });
-  var nuevos = [], cumplidos = [];
   todos.forEach(function(r){
-    var b = r.basic_information || {};
-    var art = (b.artists || []).map(function(a){ return limpiaNombre(a.name); }).join(', ');
-    var k = plain(art) + '|' + plain(b.title || '');
-    if(mios['id' + r.id] || mios[k]) return;
-    var deseo = deseados['id' + r.id] || deseados[k];
-    if(deseo) cumplidos.push({r:r, d:deseo});
+    var b=r.basic_information||{},id=String(r.id||''),inst=String(r.instance_id||'');
+    var fmt=(b.formats||[]).map(function(f){return f.name;});
+    if(!/^[1-9]\d*$/.test(id) || b.id&&String(b.id)!==id || !b.title || fmt.includes('CD')===fmt.includes('Vinyl')){invalidos++;return;}
+    if(inst){var clave=id+'|'+inst;if(instancias.has(clave)){invalidos++;return;}instancias.add(clave);}
+    if((disponibles.get(id)||0)>0){disponibles.set(id,disponibles.get(id)-1);omitidos++;return;}
+    var art=(b.artists||[]).map(function(a){return limpiaNombre(a.name);}).join(', ');
+    var mismos=local.filter(function(d){return Edition.release(d)===id || plain(d.artista)===plain(art)&&plain(d.titulo)===plain(b.title);});
+    var deseosExactos=mismos.filter(function(d){return d.lista==='deseos' && d.wishScope==='release' && Edition.release(d)===id && !Edition.contradiccionRelease(d) && !deseosUsados.has(d.id) && d.formato===(fmt.includes('CD')?'CD':'Vinilo') && fmt.includes('CD')!==fmt.includes('Vinyl');});
+    if(deseosExactos.length===1){deseosUsados.add(deseosExactos[0].id);cumplidos.push({r:r,d:deseosExactos[0]});}
+    else if(mismos.length)dudosos.push({r:r,local:mismos});
     else nuevos.push(r);
   });
-  var e = estadoDG();
-  e.ultimo = nowISO();
-  e.total = todos.length;
-  guardarDG(e);
-  return {user:user, todos:todos, nuevos:nuevos, cumplidos:cumplidos};
+  return {nuevos:nuevos,dudosos:dudosos,cumplidos:cumplidos,omitidos:omitidos,invalidos:invalidos};
 }
 function dgADisco(r){
   var b = r.basic_information || {};
-  var f = (b.formats || [])[0] || {};
-  var esCD = /cd/i.test(f.name || '');
+  var f = (b.formats || []).find(function(x){return x.name==='CD'||x.name==='Vinyl';}) || {};
+  var esCD = f.name==='CD';
   var art = (b.artists || []).map(function(a){ return limpiaNombre(a.name); }).join(', ');
   var notas = {};
   (r.notes || []).forEach(function(n){ notas[n.field_id] = n.value; });
   return normDisc({
     id: uid(),
     artista: art, titulo: b.title || '',
-    'año': String(b.year || '') === '0' ? '' : String(b.year || ''),
+    anioEdicion: String(b.year || '') === '0' ? '' : String(b.year || ''),
     formato: esCD ? 'CD' : 'Vinilo',
     formatoDetalle: [f.name, (f.descriptions || []).join(', ')].filter(Boolean).join(', '),
     sello: limpiaSello(((b.labels || [])[0] || {}).name || ''),
     numeroCatalogo: ((b.labels || [])[0] || {}).catno || '',
     portada: b.cover_image || b.thumb || '',
-    discogs: 'https://www.discogs.com/release/' + r.id,
+    discogs: 'https://www.discogs.com/release/' + r.id, discogsReleaseId:String(r.id),discogsMasterId:String(b.master_id||''),metadataSource:'discogs',editionStatus:'review',
     genero: clasificar(((b.genres || []).concat(b.styles || [])).join(' '), false, art),
     fechaAlta: r.date_added || nowISO()
   });
 }
-function pantallaDiscogs(){
-  var e = estadoDG();
-  var body = '<div class="warnb info">' + I.info + '<span>Lee tu colección de Discogs y trae los discos que aquí no tengas. '
-    + 'No modifica nada de lo que ya está: tus estrellas, escuchas y notas se quedan como están.</span></div>'
-    + (e.ultimo ? '<div class="creds" style="margin-bottom:14px"><div class="cred"><span class="k">Última consulta</span>'
-      + '<span class="v">' + fdate(e.ultimo) + '</span></div>'
-      + (e.total ? '<div class="cred"><span class="k">Discos en Discogs</span><span class="v">' + e.total + '</span></div>' : '')
-      + '</div>' : '')
-    + '<div id="dgBody"><div class="note busy">Consultando tu cuenta…</div></div>';
-  var s = sheet('Tu colección de Discogs', body, '<span></span><button type="button" class="btn" data-dx>Cerrar</button>', true);
-  s.querySelector('[data-dx]').onclick = function(){ s.remove(); };
-  traerDeDiscogs().then(function(r){
-    if(!r){ s.querySelector('#dgBody').innerHTML = '<div class="note err">No se pudo consultar.</div>'; return; }
-    var cumplidos = r.cumplidos || [];
-    if(!r.nuevos.length && !cumplidos.length){
-      s.querySelector('#dgBody').innerHTML = '<div class="warnb info">' + I.check
-        + '<span>Todo al día: tus <b>' + r.todos.length + ' discos</b> de Discogs ya están aquí.</span></div>';
-      return;
-    }
-    s.querySelector('#dgBody').innerHTML =
-      (cumplidos.length ? '<div class="warnb info">' + I.lampara + '<span><b>' + cumplidos.length
-        + (cumplidos.length === 1 ? ' disco de tu lista de deseos</b> ya lo tienes en Discogs: '
-          : ' discos de tu lista de deseos</b> ya los tienes en Discogs: ')
-        + 'paso su ficha a la colección en vez de crear otra.</span></div>' : '')
-      + (r.nuevos.length ? '<p style="font-size:14.5px;margin:0 0 12px"><b>' + r.nuevos.length
-        + '</b> discos más están en Discogs y no aquí.</p>' : '')
-      + '<div class="cands">' + r.nuevos.slice(0, 40).map(function(x, i){
-          var b = x.basic_information || {};
-          return '<div class="cand" data-i="' + i + '">'
-            + '<img class="cimg" src="' + esc(b.cover_image || b.thumb || '') + '" alt="" loading="lazy" data-img-error="dim">'
-            + '<div class="cinf"><div class="t">' + esc(b.title || '') + '</div>'
-            + '<div class="s">' + esc((b.artists || []).map(function(a){ return a.name; }).join(', ')) + '</div></div></div>';
-        }).join('') + '</div>'
-      + (r.nuevos.length > 40 ? '<div class="sub" style="margin-top:10px">y ' + (r.nuevos.length - 40) + ' más</div>' : '');
-    s.querySelector('.sheet-ft').innerHTML = '<button type="button" class="btn" data-dx>Cerrar</button>'
-      + '<button type="button" class="btn pri" id="dgAdd">Aplicar' + (r.nuevos.length ? ' · ' + r.nuevos.length + ' nuevos' : '') + '</button>';
-    s.querySelector('[data-dx]').onclick = function(){ s.remove(); };
-    s.querySelector('#dgAdd').onclick = function(){
-      /* los deseos cumplidos pasan a la colección, conservando su ficha */
-      cumplidos.forEach(function(c){
-        var b = c.r.basic_information || {};
-        var f = (b.formats || [])[0] || {};
-        c.d.lista = 'coleccion';
-        c.d.fechaCompra = c.d.fechaCompra || (c.r.date_added || nowISO()).slice(0, 10);
-        if(!c.d.discogs) c.d.discogs = 'https://www.discogs.com/release/' + c.r.id;
-        if(!c.d.portada && (b.cover_image || b.thumb)) c.d.portada = b.cover_image || b.thumb;
-        if(!c.d.sello) c.d.sello = limpiaSello(((b.labels || [])[0] || {}).name || '');
-        if(!c.d.numeroCatalogo) c.d.numeroCatalogo = ((b.labels || [])[0] || {}).catno || '';
-        if(f.name) c.d.formato = /cd/i.test(f.name) ? 'CD' : 'Vinilo';
-      });
-      var añadidos = r.nuevos.map(dgADisco);
-      añadidos.forEach(function(d){ DB.discos.push(d); });
-      persist();
-      s.remove();
-      toast((cumplidos.length ? cumplidos.length + ' deseos cumplidos · ' : '')
-        + añadidos.length + ' discos traídos de Discogs');
-      setTimeout(function(){ bulkRun(añadidos.filter(incompleto)); }, 700);
-    };
+async function aplicarImportacionDiscogsF15(nuevos,cumplidos,esperado){
+  if(readOnly||!escrituraSegura(true)||configuracionEnCurso||pullPromiseActual||pushPromiseActual||huellaEstadoLocal(DB)!==esperado)throw Error('La colección cambió; vuelve a consultar Discogs');
+  if(!nuevos.length&&!cumplidos.length)return false;
+  var conexion=destinoConfig(CFG)+'|'+CFG.token,fecha=nowISO(),siguiente=JSON.parse(JSON.stringify(DB));
+  cumplidos.forEach(function(c){
+    var d=siguiente.discos.find(function(x){return x.id===c.d.id;});
+    if(!d||d.lista!=='deseos'||d.wishScope!=='release'||Edition.release(d)!==String(c.r.id)||Edition.contradiccionRelease(d))throw Error('Deseo cambiado');
+    d.lista='coleccion';d.wishScope='';d.mod=fecha;d.modsBase=fecha;
   });
+  nuevos.forEach(function(r){var d=dgADisco(r);d.mod=fecha;d.modsBase=fecha;d.modsCampos={};siguiente.discos.push(d);});
+  siguiente.actualizado=fecha;validarCopia(siguiente);
+  configuracionEnCurso=true;clearTimeout(saveTimer);saveTimer=null;
+  try{
+    await crearPuntoRecuperacion('Antes de importar colección Discogs');
+    if(huellaEstadoLocal(DB)!==esperado||destinoConfig(CFG)+'|'+CFG.token!==conexion||readOnly)throw Error('La colección cambió; importación cancelada');
+    await guardarLocalProtegido(esperado,siguiente);
+    if(huellaEstadoLocal(DB)!==esperado){readOnly=true;remotoValidado='';document.body.classList.add('ro');marcar('err','Cambios simultáneos; exporta y recarga');throw Error('Cambios simultáneos');}
+    DB=siguiente;revisionDatos++;indexarFirmas();aceptarColeccion(DB,origenColeccion);
+    configuracionEnCurso=false;if(configurado()){marcar('pend');programarPush();}renderAll();return true;
+  }finally{configuracionEnCurso=false;if(configurado()&&!readOnly&&syncState==='pend')programarPush();}
+}
+function pantallaDiscogs(){
+  var s=sheet('Tu colección de Discogs','<div class="warnb info">'+I.info+'<span>Discogs es la fuente preferente del Release físico. Las coincidencias por título nunca sustituyen otra edición. Las fichas existentes y sus datos personales se conservan.</span></div><div id="dgBody"><div class="note busy">Consultando tu cuenta…</div></div>','<button type="button" class="btn" data-dx>Cerrar</button>',true);
+  s.querySelector('[data-dx]').onclick = function(){s.remove();};
+  traerDeDiscogs().then(function(r){
+    if(!s.isConnected)return;
+    var caja=s.querySelector('#dgBody');
+    if(!r){caja.innerHTML='<div class="note err">No se pudo consultar la colección completa. No se ha modificado nada.</div>';return;}
+    var esperado=huellaEstadoLocal(DB);
+    var filas=r.nuevos.map(function(x){return {r:x,tipo:'nuevo'};}).concat(r.cumplidos.map(function(x){return {r:x.r,tipo:'deseo',d:x.d};}),r.dudosos.map(function(x){return {r:x.r,tipo:'revisar',local:x.local};}));
+    caja.innerHTML='<div class="note">'+r.omitidos+' ejemplares ya presentes por Release · '+r.nuevos.length+' nuevos · '+r.cumplidos.length+' deseos exactos · '+r.dudosos.length+' posibles ediciones/ejemplares adicionales · '+r.invalidos+' no importables</div>'
+      +'<div class="note">No se interpreta la fecha de alta de Discogs como fecha de compra. Las nuevas fichas usan el Release exacto; Completar consulta esa edición.</div>'
+      +'<div id="dgFilas"></div><button type="button" class="btn" id="dgMas" '+(filas.length>40?'':'hidden')+'>Mostrar más</button>';
+    var seleccion=new Set(filas.map(function(x,i){return x.tipo==='nuevo'?i:-1;}).filter(function(i){return i>=0;})),limite=40;
+    function pinta(){
+      caja.querySelector('#dgFilas').innerHTML=filas.slice(0,limite).map(function(x,i){
+        var b=x.r.basic_information||{},id=String(x.r.id);
+        return '<div class="fila"><label><input type="checkbox" data-dgi="'+i+'" '+(seleccion.has(i)?'checked':'')+(readOnly?' disabled':'')+'> '+esc(b.title)+' · Release '+esc(id)+'<small> '+esc((b.formats||[]).map(function(f){return f.name;}).join(', '))+' · '+(x.tipo==='deseo'?'Mover deseo exacto':x.tipo==='revisar'?'Añadir como ejemplar independiente':'Añadir')+'</small></label>'
+          +(x.local?x.local.slice(0,5).map(function(d,k){return '<button type="button" class="btn xs" data-dgl="'+i+':'+k+'">Revisar ficha '+esc(d.formato)+' · '+esc(Edition.release(d)||'sin Release')+'</button>';}).join(''):'')
+          +'</div>';
+      }).join('');
+      caja.querySelector('#dgMas').hidden=filas.length<=limite;
+      caja.querySelectorAll('[data-dgi]').forEach(function(b){b.onchange = function(){if(b.checked)seleccion.add(+b.dataset.dgi);else seleccion.delete(+b.dataset.dgi);};});
+      caja.querySelectorAll('[data-dgl]').forEach(function(b){b.onclick = function(){
+        var x=b.dataset.dgl.split(':'),fila=filas[+x[0]],d=fila.local[+x[1]];
+        if(readOnly){openDetail(d.id);return;}
+        if(!confirm('Revisar la ficha local para vincularla al Release '+fila.r.id+' de tu cuenta de Discogs. Solo se guardará si lo confirmas en el formulario.'))return;
+        openForm(d);var hojas=document.querySelectorAll('.scrim'),input=hojas[hojas.length-1].querySelector('#fU2');if(input){input.value='https://www.discogs.com/release/'+fila.r.id;input.dispatchEvent(new Event('input',{bubbles:true}));}
+      };});
+    }
+    caja.querySelector('#dgMas').onclick = function(){limite+=40;pinta();};pinta();
+    if(!filas.length)return;
+    s.querySelector('.sheet-ft').innerHTML='<button type="button" class="btn" data-dx>Cerrar</button><button type="button" class="btn pri" id="dgAdd" '+(readOnly?'disabled':'')+'>Aplicar selección</button>';
+    s.querySelector('[data-dx]').onclick = function(){s.remove();};
+    var go=s.querySelector('#dgAdd');go.onclick = async function(){
+      if(!seleccion.size){toast('Selecciona antes los ejemplares');return;}
+      var elegidas=Array.from(seleccion).map(function(i){return filas[i];});
+      go.disabled=true;
+      try{await aplicarImportacionDiscogsF15(elegidas.filter(function(x){return x.tipo!=='deseo';}).map(function(x){return x.r;}),elegidas.filter(function(x){return x.tipo==='deseo';}),esperado);s.remove();toast('Selección de Discogs aplicada · checkpoint guardado');}
+      catch(e){toast(e.message,true);go.disabled=false;}
+    };
+  }).catch(function(){if(s.isConnected)s.querySelector('#dgBody').textContent='No se pudo consultar Discogs.';});
 }
 
 /* ============================================================

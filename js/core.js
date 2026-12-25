@@ -2991,48 +2991,51 @@ function dgPorId(id){if(!/^[1-9]\d*$/.test(String(id)))return Promise.reject(Err
    al dato sencillo, dejando claro en la interfaz cuál de los dos es. */
 var TTL_PRECIO_H = 24 * 30; /* un mes; se puede volver a consultar antes a mano */
 function precioCaducado(d){
-  var f = d.tecnica && d.tecnica.precioFecha;
-  if(!f) return true;
-  return (Date.now() - new Date(f).getTime()) > TTL_PRECIO_H * 3600000;
+  var f = d.tecnica && Date.parse(d.tecnica.precioFecha);
+  return !Number.isFinite(f) || f>Date.now() || Date.now()-f>TTL_PRECIO_H*3600000;
 }
-function idDeRelease(d){
-  return Edition.release(d);
+function idDeRelease(d){ return Edition.release(d); }
+/* Solo cifras con edición, fuente, moneda y fecha verificables. No convertir monedas. */
+function precioF15(d){
+  var t=d.tecnica||{},p=t.precio||{},id=Edition.release(d);
+  var v=p.tipo==='suerte'?(p.media ?? p.bajo ?? p.alto):p.bajo;
+  if(!id || d.lista==='deseos' && d.wishScope!=='release' || Edition.contradiccionRelease(d) || !['suerte','simple'].includes(p.tipo) || p.release!==id || p.fuente!=='Discogs' || !/^[A-Z]{3}$/.test(p.moneda||'') ||
+    !Number.isFinite(v) || v<0 || !Number.isFinite(Date.parse(t.precioFecha)) || Date.parse(t.precioFecha)>Date.now())return null;
+  return {d:d,valor:v,moneda:p.moneda,fecha:t.precioFecha,caducado:precioCaducado(d),tipo:p.tipo};
+}
+function preciosF15(ds){
+  var grupos=new Map(),sin=0,caducados=0;
+  ds.forEach(function(d){
+    var p=precioF15(d);if(!p){sin++;return;}if(p.caducado){caducados++;return;}
+    if(!grupos.has(p.moneda))grupos.set(p.moneda,{moneda:p.moneda,valor:0,filas:[]});
+    var g=grupos.get(p.moneda);g.valor+=p.valor;g.filas.push(p);
+  });
+  return {grupos:Array.from(grupos.values()).sort(function(a,b){return a.moneda.localeCompare(b.moneda);}),sin:sin,caducados:caducados};
 }
 function cargarPrecios(d){
-  if(!hayDiscogs()) return Promise.reject(new Error('sin token'));
-  var rid = idDeRelease(d);
-  var conId = resolverDiscogs(d).then(function(r){ return String(r.id); });
-  return conId.then(function(id){
-    return dgGet('marketplace/price_suggestions/' + id).then(function(precios){
-      var niveles = {
-        bajo: precios['Very Good (VG)'] || precios['Good Plus (G+)'],
-        media: precios['Very Good Plus (VG+)'],
-        alto: precios['Near Mint (NM or M-)'] || precios['Mint (M)']
-      };
-      if(!niveles.bajo && !niveles.media && !niveles.alto) throw new Error('sin niveles');
-      return {
-        tipo: 'suerte',
-        bajo: niveles.bajo ? niveles.bajo.value : null,
-        media: niveles.media ? niveles.media.value : null,
-        alto: niveles.alto ? niveles.alto.value : null,
-        moneda: (niveles.media || niveles.bajo || niveles.alto).currency || 'EUR'
-      };
+  var id=idDeRelease(d);
+  if(!hayDiscogs() || readOnly || !escrituraSegura(false))return Promise.reject(Error('Conecta para consultar precios'));
+  if(!id || Edition.contradiccionRelease(d) || d.lista==='deseos' && d.wishScope!=='release')return Promise.reject(Error('Confirma primero el Release'));
+  function importe(x){return x && Number.isFinite(x.value) && x.value>=0 && /^[A-Z]{3}$/.test(x.currency||'');}
+  return resolverDiscogs(d).then(function(raw){
+    if(String(raw.id)!==id)throw Error('Release distinto');
+    return dgGet('marketplace/price_suggestions/'+id).then(function(precios){
+      var a=[precios['Very Good (VG)']||precios['Good Plus (G+)'],precios['Very Good Plus (VG+)'],precios['Near Mint (NM or M-)']||precios['Mint (M)']];
+      var validos=a.filter(importe);
+      if(!validos.length || validos.some(function(x){return x.currency!==validos[0].currency;}))throw Error('Moneda o sugerencia no acreditada');
+      return {tipo:'suerte',bajo:importe(a[0])?a[0].value:null,media:importe(a[1])?a[1].value:null,alto:importe(a[2])?a[2].value:null,moneda:validos[0].currency};
     }).catch(function(){
-      /* sin cuenta de vendedor, o sin oferta activa para calcular sugerencias:
-         nos quedamos con el precio más bajo en venta ahora, que sí es público */
-      return dgGet('releases/' + id).then(function(r){
-        if(r.lowest_price == null) throw new Error('sin precio');
-        return {tipo:'simple', bajo: r.lowest_price, media: null, alto: null, moneda: 'USD'};
+      return dgGet('marketplace/stats/'+id+'?curr_abbr=EUR').then(function(r){
+        if(!importe(r.lowest_price))throw Error('Sin precio con moneda acreditada');
+        return {tipo:'simple',bajo:r.lowest_price.value,media:null,alto:null,moneda:r.lowest_price.currency};
       });
     });
   }).then(function(p){
-    d.tecnica = d.tecnica || {};
-    d.tecnica.precio = p;
-    d.tecnica.precioFecha = nowISO();
-    /* se mantiene el campo antiguo para no romper lo que ya lee tecnica.valor */
-    d.tecnica.valor = p.media || p.bajo || d.tecnica.valor || null;
-    persist(true);
-    return p;
+    if(readOnly || !escrituraSegura(false) || DB.discos.indexOf(d)<0 || idDeRelease(d)!==id || Edition.contradiccionRelease(d))throw Error('La ficha cambió durante la consulta');
+    p.release=id;p.fuente='Discogs';
+    d.tecnica=d.tecnica||{};d.tecnica.precio=p;d.tecnica.precioFecha=nowISO();
+    d.tecnica.valor=p.media ?? p.bajo ?? p.alto;
+    persist(true);return p;
   });
 }
 

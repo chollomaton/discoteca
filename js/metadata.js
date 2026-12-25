@@ -379,17 +379,10 @@ function pintaTecnica(caja, d){
   Object.keys(t.creditos).forEach(function(k){ f(k, t.creditos[k], true); });
   if(t.nota) f('Nota en Discogs', t.nota.toFixed(2) + ' / 5 (' + t.votos + ' votos)');
   if(t.tienen) f('En Discogs', t.tienen + ' lo tienen · ' + t.quieren + ' lo buscan');
-  if(t.precio && t.precio.tipo === 'suerte'){
-    var s2 = t.precio.moneda === 'EUR' ? '€' : (t.precio.moneda || 'EUR');
-    var niveles = [
-      t.precio.bajo != null ? t.precio.bajo.toFixed(0) + ' ' + s2 : null,
-      t.precio.media != null ? t.precio.media.toFixed(0) + ' ' + s2 : null,
-      t.precio.alto != null ? t.precio.alto.toFixed(0) + ' ' + s2 : null
-    ].filter(Boolean);
-    f('Precio bajo / medio / alto', niveles.join(' · '));
-  }else if(t.valor != null && t.valor > 0){
-    f('Desde', t.valor.toFixed(2) + ' €');
-  }
+  var precio=precioF15(d);
+  if(precio){
+    f('Precio Discogs',precio.valor.toFixed(2)+' '+precio.moneda+' · '+precio.fecha.slice(0,10)+(precio.caducado?' · caducado':'')+(precio.tipo==='suerte'?' · sugerido':' · anunciado'));
+  }else if(t.precio || t.valor){f('Precio anterior','Sin Release, moneda o fecha verificable; excluido de los totales');}
   if(!filas.length){ caja.innerHTML = ''; return; }
   caja.innerHTML = '<details class="plega"><summary>Ficha técnica'
     + '<svg class="ic ch" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></summary>'

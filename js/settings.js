@@ -143,6 +143,9 @@ function paintDb(){
     /* ---- lo que hacen las apps de streaming, adaptado a una colección física ---- */
     + seccion(I.aguja, 'Más allá del catálogo')
     + '<div class="dbact">'
+      + accion(I.layers, 'Colecciones inteligentes', 'Vistas locales y pendientes de escucha.', 'smartF15', '', 'Ver')
+      + accion(I.calDisco, 'Cronología de adquisiciones', 'Fechas reales de compra, sin confundirlas con el alta.', 'cronoF15', '', 'Ver')
+      + accion(I.copy, 'Comparar ediciones', 'Compara tus fichas sin fusionar ejemplares.', 'compareF15', '', 'Ver')
       + accion(I.playF, 'Tu año en un vistazo', 'Un resumen de tu año en formato de historias, para compartir. No necesita ninguna clave.', 'anorepaso', '', 'Ver')
       + (hayTicketmaster() ? accion(I.globe, 'Conciertos cerca de ti', 'Mira si tus artistas con más discos tocan cerca en los próximos meses.', 'conciertos', '', 'Buscar') : '')
       + accion(I.calDisco, 'Discos nuevos de tus artistas', 'Busca si algún artista tuyo ha sacado algo después de lo último que tienes suyo.', 'novedades', '', 'Buscar')
@@ -242,6 +245,9 @@ function paintDb(){
   on('sesion', sesionEscucha);
   on('maquina', maquinaDelTiempo);
   on('anorepaso', tuAnoEnUnVistazo);
+  on('smartF15', coleccionesInteligentes);
+  on('cronoF15', cronologiaAdquisiciones);
+  on('compareF15', compararEdicionesF15);
   on('conciertos', conciertosCerca);
   on('novedades', buscarNovedades);
   on('sonando', queEstaSonando);
@@ -322,6 +328,10 @@ function resultadosPaleta(q,acciones){
   ranked.slice(0,10).forEach(function(x){mete(x.d,x.por,x.pista);});
   Array.from(artistas.values()).slice(0,3).forEach(function(a){out.push({t:a,s:'Colección y deseos · sin conexión',k:'Artista',run:function(){verArtista(a);}});});
   buscarInteligente(q).forEach(function(x){if(out.length<14)mete(x.d,x.por);});
+  if(!readOnly && ranked.length && ranked[0].score>=85 && ranked[0].d.lista!=='deseos' && (ranked.length===1 || ranked[0].score>ranked[1].score)){
+    var mejor=ranked[0].d;
+    out.push({t:(escuchadoHoy(mejor)?'Quitar escucha: ':'Marcar escucha: ')+mejor.titulo,s:'Registro de hoy',k:'Escucha',run:function(){marcarEscucha(mejor.id);renderAll();}});
+  }
   accionesPaletaDisponibles(acciones).filter(function(a){return plain(a.t+' '+a.s).indexOf(term)>=0;}).slice(0,6).forEach(function(a){out.push(a);});
   return out;
 }

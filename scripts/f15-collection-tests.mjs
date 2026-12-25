@@ -1,0 +1,18 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const core=fs.readFileSync('js/core.js','utf8'),feature=fs.readFileSync('js/features.js','utf8');
+const now=new Date().toISOString(),c=vm.createContext({console,DB:{discos:[]},hayDiscogs:()=>true,readOnly:false,escrituraSegura:()=>true,plain:s=>String(s||'').toLowerCase(),limpiaNombre:s=>s,nowISO:()=>now,persist:()=>{},resolverDiscogs:async d=>({id:Number(d.discogsReleaseId)})});
+vm.runInContext(fs.readFileSync('js/edition.js','utf8'),c);vm.runInContext(core.slice(core.indexOf('var TTL_PRECIO_H'),core.indexOf('function dgNormaliza')),c);vm.runInContext(feature.slice(feature.indexOf('function analizarColeccionDiscogsF15'),feature.indexOf('function dgADisco')),c);
+const price=(id,moneda,bajo,fecha=now)=>({discogsReleaseId:id,tecnica:{precio:{tipo:'simple',release:id,fuente:'Discogs',bajo,moneda},precioFecha:fecha}});
+let report=c.preciosF15([price('1','USD',10),price('2','EUR',20),price('3','EUR',8),price('4','EUR',8,'2000-01-01'),{discogsReleaseId:'5',tecnica:{valor:100}},price('6','',2)]);
+assert.deepEqual(JSON.parse(JSON.stringify(report.grupos.map(x=>[x.moneda,x.valor]))),[['EUR',28],['USD',10]]);assert.equal(report.sin,2);assert.equal(report.caducados,1);
+let d={discogsReleaseId:'5',lista:'coleccion'};c.DB.discos=[d];
+c.dgGet=async path=>path.includes('price_suggestions')?{'Very Good (VG)':{currency:'USD',value:5},'Very Good Plus (VG+)':{currency:'EUR',value:7}}:{lowest_price:{currency:'EUR',value:6}};
+assert.equal((await c.cargarPrecios(d)).moneda,'EUR');assert.equal(c.precioF15(d).valor,6);
+c.dgGet=async()=>({lowest_price:{value:8}});const prior=JSON.stringify(d);await assert.rejects(c.cargarPrecios(d),/moneda/);assert.equal(JSON.stringify(d),prior);
+c.dgGet=async()=>({'Very Good Plus (VG+)':{currency:'GBP',value:8}});assert.equal((await c.cargarPrecios(d)).moneda,'GBP');
+let a={artista:'Fixture',titulo:'Album',discogsReleaseId:'10',formato:'Vinilo',lista:'coleccion',ejemplares:1,notas:'private'};
+let w={artista:'Fixture',titulo:'Wish',discogsReleaseId:'30',formato:'Vinilo',lista:'deseos',wishScope:'release',id:'w'};
+const row=(id,instance,title,format='Vinyl')=>({id,instance_id:instance,basic_information:{id,title,artists:[{name:'Fixture'}],formats:[{name:format}]}});
+const plan=c.analizarColeccionDiscogsF15([row(10,1,'Album'),row(10,2,'Album'),row(11,3,'Album','CD'),row(20,4,'New'),row(30,5,'Wish'),row(10,2,'Album'),row(50,6,'Cassette','Cassette')],[a,w]);
+assert.equal(plan.omitidos,1);assert.equal(plan.dudosos.length,2);assert.equal(plan.nuevos[0].id,20);assert.equal(plan.cumplidos[0].d,w);assert.equal(plan.invalidos,2);assert.equal(a.notas,'private');
+console.log('F15 W5: exact Release/instances, wish, unknown format, no lost manual data, currency isolation/expiry, no unverifiable prices PASS');

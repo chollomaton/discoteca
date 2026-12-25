@@ -1194,15 +1194,13 @@ function paintWish(){
   var box = document.getElementById('wishBody');
   if(!box) return;
   var ds = deseos();
-  var valor = ds.reduce(function(a, d){
-    return a + ((d.tecnica && d.tecnica.valor) || 0);
-  }, 0);
+  var estimadas=preciosF15(ds).grupos;
   var head = '<div class="wishhd">'
     + '<div class="wlamp">' + I.lampara + '</div>'
     + '<div class="wtxt"><div class="wt">Lista de deseos</div>'
     + '<div class="ws">' + (ds.length
         ? ds.length + (ds.length === 1 ? ' disco que quieres conseguir' : ' discos que quieres conseguir')
-          + (valor ? ' · desde ' + valor.toFixed(0) + ' €' : '')
+          + (estimadas.length ? ' · '+estimadas.map(function(g){return g.valor.toFixed(0)+' '+g.moneda+' ('+g.filas.length+')';}).join(' · ') : '')
         : 'Aquí van los discos que buscas') + '</div></div>'
     + (readOnly ? '' : '<button type="button" class="btn pri" id="addWish">' + I.plus + 'Añadir</button>') + '</div>';
   if(!ds.length){
