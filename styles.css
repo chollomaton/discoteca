@@ -1765,3 +1765,15 @@ label.trk{cursor:pointer}
 .f15-hifi-info .btn{min-height:44px}
 .sheet.f15-hifi-expandida{max-width:min(1120px,100%);width:100%}
 @media(max-width:600px){.f15-filters{grid-template-columns:1fr}.f15-mag-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.f15-hifi{grid-template-columns:1fr;gap:16px}.f15-hifi-cover{max-width:380px;margin:auto}.f15-hifi-info{text-align:center}.f15-hifi-info .rowb{justify-content:center}}
+
+/* F15 W7 · finishes. Never hide sync state or errors in focus mode. */
+[data-f15-open]:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:var(--r-xs)}
+.selbar[hidden]{display:none}
+body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
+:root[data-concentracion="si"] #v-col #musicHome,:root[data-concentracion="si"] #v-col #kpis,:root[data-concentracion="si"] #v-col #resumen,:root[data-concentracion="si"] #v-col #sugerencias{display:none!important}
+.f15-sin-coleccion #kpis,.f15-sin-coleccion #resumen{display:none}
+.f15-skeleton{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(100%,360px);margin:18px auto}
+.f15-skeleton i{aspect-ratio:1;border-radius:var(--r-sm);background:var(--fill);animation:f15-loading 1.4s ease-in-out infinite alternate}
+@keyframes f15-loading{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.f15-skeleton i{animation:none}}
+@media(max-width:760px){.selbar{width:calc(100% - 20px);max-width:400px;justify-content:space-between;gap:6px}.selbar .btn{min-height:44px;white-space:normal}.selbar .rowb{gap:4px}}

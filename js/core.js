@@ -531,6 +531,7 @@ function anunciarEstado(canal, msg){
 function montarAccesibilidad(){
   function actualizar(){
     montarAyudas(document);
+    document.querySelectorAll('svg.ic:not([aria-hidden])').forEach(function(ic){ic.setAttribute('aria-hidden','true');ic.setAttribute('focusable','false');});
     document.querySelectorAll('.seg button').forEach(function(b){
       b.setAttribute('aria-pressed', String(b.classList.contains('on')));
     });

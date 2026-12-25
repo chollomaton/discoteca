@@ -38,6 +38,8 @@ jobs:
         run: node scripts/f15-recovery-tests.mjs
       - name: F15 · reglas de colección y moneda
         run: node scripts/f15-collection-tests.mjs
+      - name: F15 · operaciones masivas y acabados
+        run: node scripts/f15-finish-tests.mjs
       - name: F15 · reglas musicales y privacidad
         run: node scripts/f15-music-tests.mjs
       - name: F15 · caché de proveedores y deduplicación
@@ -163,6 +165,9 @@ jobs:
       - name: F15 · experiencia musical, mapa y Hi-Fi
         if: ${{ !cancelled() }}
         run: node scripts/f15-music-browser.mjs
+      - name: F15 · acabados, accesibilidad y lote transaccional
+        if: ${{ !cancelled() }}
+        run: node scripts/f15-finish-browser.mjs
       - name: Fase 13 · producto en escritorio, móvil y escala
         if: ${{ !cancelled() }}
         run: node scripts/phase13-browser.mjs

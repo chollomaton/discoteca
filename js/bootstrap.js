@@ -36,6 +36,9 @@ function montarEventos(){
     if(mq.addEventListener) mq.addEventListener('change', function(){ if(temaActual() === 'auto') aplicarTema('auto'); });
   }
   montarAccesibilidad();
+  byId('q').setAttribute('aria-label','Buscar en la colección');
+  ['selGroup','sortBy','fGenre'].forEach(function(id,i){byId(id).setAttribute('aria-label',['Agrupar','Orden','Género'][i]);});
+  byId('btnSel').setAttribute('aria-pressed','false');
   setView(view);
   byId('btnAdd').onclick = function(){ openForm(null); };
   byId('btnAddMob').onclick = function(){ openForm(null); };
@@ -138,10 +141,13 @@ function montarEventos(){
 
   document.addEventListener('keydown', function(e){
     var enCampo = /input|textarea|select/i.test((e.target.tagName || '')) || e.target.isContentEditable;
-    if(e.isComposing || e.defaultPrevented)return;
+    if(e.isComposing || e.defaultPrevented || e.repeat || document.querySelector('.tienda,.lightbox'))return;
+    if(enCampo||document.querySelector('.scrim,.pal'))return;
+    if(e.altKey||e.shiftKey)return;
     if((e.metaKey || e.ctrlKey) && (e.key === 's' || e.key === 'S')){ e.preventDefault(); sincronizarAhora(); return; }
     if((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')){ e.preventDefault(); abrirPaleta(); return; }
-    if(enCampo || document.querySelector('.scrim') || document.querySelector('.pal')) return;
+    if(e.metaKey||e.ctrlKey)return;
+    if(e.key==='Escape'&&selMulti){e.preventDefault();modoSeleccion(false);return;}
     if(e.key === '/'){ e.preventDefault(); document.getElementById('q').focus(); }
     else if(e.key === 'n' && !readOnly){ e.preventDefault(); openForm(null); }
     else if(e.key === 'r'){ e.preventDefault(); discoAlAzar(); }

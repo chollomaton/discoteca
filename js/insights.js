@@ -978,3 +978,36 @@ function pantallaHifiF15(id){
   s.querySelector('#f15HifiExpandir').onclick = function(){var on=sh.classList.toggle('f15-hifi-expandida');this.textContent=on?'Reducir pantalla':'Ampliar pantalla';this.setAttribute('aria-pressed',String(on));};
   b.onclick = function(){if(!b.disabled&&DB.discos.indexOf(d)>=0&&!readOnly&&escrituraSegura(false)&&!escuchadoHoy(d)){marcarEscucha(d.id);paintCol();pinta();}};pinta();
 }
+
+// W7: controles de carga y navegación. Sin modificar colección o credenciales.
+function pintarCargaF15(base){
+  var desconocida=!DB.discos.length&&cargaColeccion!=='empty_confirmed';
+  document.getElementById('v-col').classList.toggle('f15-sin-coleccion',desconocida);
+  if(readOnly&&selMulti){selMulti=false;seleccion=Object.create(null);document.body.classList.remove('modosel');document.getElementById('btnSel').setAttribute('aria-pressed','false');pintarBarraSel();}
+  if(!desconocida){document.getElementById('board').removeAttribute('aria-busy');return false;}
+  pararCargaIncremental();pintarAZ([]);paintBanner();
+  ['musicHome','kpis','resumen','sugerencias'].forEach(function(id){var el=document.getElementById(id);if(el)el.replaceChildren();});
+  var board=document.getElementById('board'),cargando=cargaColeccion==='loading';
+  board.setAttribute('aria-busy',String(cargando));
+  var mensaje=cargando?'Cargando colección…':!configurado()?'Conecta GitHub para cargar tu colección':'No se ha podido cargar tu colección';
+  board.innerHTML='<div class="blank"><h3>'+mensaje+'</h3><p>'+(cargando?'Comprobando la última copia disponible.':'No se ha reemplazado tu colección.')+'</p>'+(cargando?'<div class="f15-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>':!configurado()?'<button type="button" class="btn pri" id="f15Conectar">'+I.key+'Conectar GitHub</button>':'')+'</div>';
+  var b=board.querySelector('#f15Conectar');if(b)b.onclick = pantallaSync;
+  return true;
+}
+function animarVistaF15(el){
+  if(el)microFeedback(el,'reveal');
+}
+function enlazarFichaF15(t,d){
+  // La acción principal es independiente de los botones de escucha y completar.
+  var k=t.querySelector('.meta,.c1')||t;
+  if(!d)return;
+  k.dataset.f15Open='1';k.tabIndex=0;k.setAttribute('role','button');k.setAttribute('aria-label',d.titulo+' · '+d.artista);
+  k.setAttribute('aria-keyshortcuts',selMulti?'Enter Space':'Enter Space Shift+F10');if(selMulti)k.removeAttribute('aria-haspopup');else k.setAttribute('aria-haspopup','dialog');
+  t.classList.toggle('sel',!!(selMulti&&seleccion[d.id]));
+  if(selMulti)k.setAttribute('aria-pressed',String(!!seleccion[d.id]));else k.removeAttribute('aria-pressed');
+  k.onkeydown = function(e){
+    if(e.target!==k||e.isComposing||e.repeat)return;
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();t.click();}
+    else if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10'){e.preventDefault();e.stopPropagation();menuRapido(d.id);}
+  };
+}

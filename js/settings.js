@@ -4,26 +4,34 @@
 var K_APARIENCIA_F15='discoteca.apariencia.f15';
 function aparienciaF15(){
   var a={};try{a=JSON.parse(localStorage.getItem(K_APARIENCIA_F15)||'{}')||{};}catch(e){}
-  return {densidad:['compacta','equilibrada','grande'].includes(a.densidad)?a.densidad:'equilibrada',estudio:a.estudio===true};
+  return {densidad:['compacta','equilibrada','grande'].includes(a.densidad)?a.densidad:'equilibrada',estudio:a.estudio===true,concentracion:a.concentracion===true};
 }
 function aplicarAparienciaF15(cambio){
   var a=aparienciaF15();if(cambio){
     a=Object.assign(a,cambio);
     if(!['compacta','equilibrada','grande'].includes(a.densidad))a.densidad='equilibrada';
-    a.estudio=a.estudio===true;
+    a.estudio=a.estudio===true;a.concentracion=a.concentracion===true;
     try{localStorage.setItem(K_APARIENCIA_F15,JSON.stringify(a));}catch(e){}
   }
   document.documentElement.dataset.densidad=a.densidad;
   document.documentElement.dataset.estudio=a.estudio?'si':'no';
+  document.documentElement.dataset.concentracion=a.concentracion?'si':'no';
   return a;
 }
 function controlesAparienciaF15(){
   var a=aparienciaF15();
   return '<div class="card f15-apariencia"><div class="fila"><div><div class="ft">Tamaño de las portadas</div><div class="fs">Preferencia de este dispositivo</div></div><div class="seg" id="f15Densidad" aria-label="Tamaño de portadas">'
     +[['compacta','Compacta'],['equilibrada','Normal'],['grande','Grande']].map(function(x){return '<button type="button" data-density="'+x[0]+'" aria-pressed="'+(x[0]===a.densidad)+'" class="'+(x[0]===a.densidad?'on':'')+'">'+x[1]+'</button>';}).join('')
-    +'</div></div><div class="fila"><div><div class="ft">Ficha estudio</div><div class="fs">Portada protagonista y ambiente de color. Sin cambiar tus datos.</div></div><button type="button" class="btn sm" id="f15Estudio" aria-pressed="'+a.estudio+'">'+(a.estudio?'Activada':'Activar')+'</button></div></div>';
+    +'</div></div><div class="fila"><div><div class="ft">Ficha estudio</div><div class="fs">Portada protagonista y ambiente de color. Sin cambiar tus datos.</div></div><button type="button" class="btn sm" id="f15Estudio" aria-pressed="'+a.estudio+'">'+(a.estudio?'Activada':'Activar')+'</button></div><div class="fila"><div><div class="ft">Modo concentración</div><div class="fs">Oculta resúmenes y sugerencias, no los avisos de sincronización.</div></div><button type="button" class="btn sm" id="f15Concentracion" aria-pressed="'+a.concentracion+'">'+(a.concentracion?'Activado':'Activar')+'</button></div><div class="fila"><button type="button" class="btn sm" id="f15ResetVista">Restablecer filtros y vista</button></div></div>';
+}
+function alternarConcentracionF15(){
+  var a=aplicarAparienciaF15({concentracion:!aparienciaF15().concentracion}),b=document.getElementById('f15Concentracion');
+  if(b){b.setAttribute('aria-pressed',String(a.concentracion));b.textContent=a.concentracion?'Activado':'Activar';}
+  return a;
 }
 function enlazarAparienciaF15(box){
+  var foco=box.querySelector('#f15Concentracion');if(foco)foco.onclick = alternarConcentracionF15;
+  var reset=box.querySelector('#f15ResetVista');if(reset)reset.onclick = function(){aplicarFiltros({});};
   box.querySelectorAll('[data-density]').forEach(function(b){b.onclick = function(){
     aplicarAparienciaF15({densidad:b.dataset.density});
     box.querySelectorAll('[data-density]').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -313,7 +321,7 @@ function abrirRendimientoLocal(){
 /* Búsqueda universal: ranking determinista y acotado, exclusivamente datos locales. */
 function accionesPaletaDisponibles(acciones){
   if(!readOnly)return acciones.slice();
-  return acciones.filter(function(a){return !['Añadir disco','Añadir a deseos','Escanear código de barras','Completar fichas','Revisar y actualizar todo'].includes(a.t);});
+  return acciones.filter(function(a){return !['Añadir disco','Añadir a deseos','Escanear código de barras','Completar fichas','Revisar y actualizar todo','Seleccionar varios discos'].includes(a.t);});
 }
 function resultadosPaleta(q,acciones){
   var term=plain(q);if(!term)return [];

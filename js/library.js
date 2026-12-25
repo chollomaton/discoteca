@@ -402,11 +402,12 @@ function pintarVistaActiva(){
 function renderAll(){ paintNav(); pintarVistaActiva(); montarAyudas(document); }
 function paintNav(){
   var n = coleccion().length, w = deseos().length;
-  document.getElementById('navCount').textContent = n + (n === 1 ? ' disco' : ' discos') + (w ? ' · ' + w + ' en deseos' : '');
+  document.getElementById('navCount').textContent = !DB.discos.length&&cargaColeccion!=='empty_confirmed'?'Colección no disponible': n + (n === 1 ? ' disco' : ' discos') + (w ? ' · ' + w + ' en deseos' : '');
   pintarSync();
 }
 function setView(v){
   var anterior = view;
+  if(v!=='col'&&selMulti)modoSeleccion(false);
   view = v;
   document.querySelectorAll('#tabs button, #tabbar button[data-v]').forEach(function(b){
     b.className = b.dataset.v === v ? 'on' : '';
@@ -415,7 +416,7 @@ function setView(v){
   });
   ['col','wish','stats','db'].forEach(function(x){ document.getElementById('v-' + x).className = 'view' + (x === v ? ' on' : ''); });
   document.getElementById('azbar').style.display = (v === 'col') ? '' : 'none';
-  if(anterior !== v) pintarVistaActiva();
+  if(anterior !== v){pintarVistaActiva();animarVistaF15(document.getElementById('v-'+v));}
   window.scrollTo({top:0, behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 function colorDe(d){
@@ -869,6 +870,7 @@ function pintarBiblioteca(){
   if(!document.getElementById('board')) return;
   var base = coleccion();
   pintarAppleHome();
+  if(pintarCargaF15(base))return;
   var dups = Edition.duplicates(base);
 
   var gsel = document.getElementById('fGenre');
@@ -1099,13 +1101,14 @@ function configurarCargaIncremental(board, listaCompleta, dups){
 
 
 function enlazarTiles(root, dups){
+  var fichas=new Map(DB.discos.map(function(d){return [d.id,d];}));
   root.querySelectorAll('.tile,.lrow,.spine').forEach(function(t){
     t.onclick = function(e){
       if(e.target.closest('[data-ai]') || e.target.closest('[data-oir]') || e.target.closest('[data-comprado]')) return;
       if(selMulti){ alternarSeleccion(t.dataset.id); return; }
       openDetail(t.dataset.id, t.querySelector('.art') || t.querySelector('.mini'));
     };
-    if(selMulti && seleccion[t.dataset.id]) t.classList.add('sel');
+    enlazarFichaF15(t,fichas.get(t.dataset.id));
   });
   root.querySelectorAll('[data-oir]').forEach(function(b){
     b.onclick = function(e){
@@ -1271,7 +1274,7 @@ function buscarInteligente(q){
   return out;
 }
 function abrirPaleta(){
-  if(document.querySelector('.pal')) return;
+  if(document.querySelector('.pal,.tienda')) return;
   var origen = document.activeElement;
   var p = document.createElement('div');
   p.className = 'pal';
@@ -1295,6 +1298,8 @@ function abrirPaleta(){
     {t:'Completar fichas', s:'Rellena lo que esté incompleto', k:'Acción', i:I.spark, run:function(){ setView('col'); bulkRun(); }},
     {t:'Revisar y actualizar todo', s:'Repasa la colección entera', k:'Acción', i:I.refresh, run:pantallaRevision},
     {t:'Sorpréndeme', s:'Un disco al azar', k:'Acción', i:I.aleatorio, run:function(){ discoAlAzar(); }},
+    {t:'Seleccionar varios discos',s:'Acciones con confirmación y copia',k:'Acción',i:I.check,run:function(){setView('col');modoSeleccion(true);}},
+    {t:'Modo concentración',s:'Ocultar o mostrar resúmenes',k:'Acción',i:I.eye,run:alternarConcentracionF15},
     {t:'Estadísticas', s:'Gráficos de la colección', k:'Ir a', i:I.aguja, run:function(){ setView('stats'); }},
     {t:'Radar de la colección', s:'Lo que merece tu atención', k:'Acción', i:I.warn, run:radarColeccion},
     {t:'Qué escucho ahora', s:'Sesión por tiempo disponible', k:'Acción', i:I.playF, run:sesionEscucha},

@@ -52,3 +52,6 @@ Baseline 4f3a1948b144596522e7ee3d67e430a909726bf9.
 - W5 B2 CI #604 a7245a2: SUCCESS 62/62. Regresión ampliada de navegador PASS, incluida consulta voluntaria de conciertos sin GPS/error 503, novedades de catálogo Discogs, coincidencia por título no confirmada, foto local ilegible y modo tienda sin acceso a alta o consulta pagada, checkpoint y DB intacta. W5 cerrado. El fallo #603 no se acepta; B2 sí.
 
 - W6: VM de mapa, agrupaciones, roles exactos, identidad de Release y exclusión de secretos; Chromium sintético de filtros y desconocidos, créditos, revista móvil, descarga PNG 1080×1350, pantalla manual y registro explícito de escucha. Exactitud de MusicBrainz y preservación de código físico reforzadas. Pendiente CI completa.
+
+- W6 CI #607 36248c2 SUCCESS 64/64: nuevos mapa/creditos/revista/postal/Hi-Fi y resto de regresiones, benchmark y datos protegidos. Gate W6 cerrado.
+- W7 VM: lote clonado, campos manuales, no-op, escucha única, deseos por Release, límites de tombstones y notas intactas. Chromium sintético: controles y menú por teclado, concentración persistente, cancelación/confirmación, checkpoint/undo, vista obsoleta abortada, móvil y estados de carga no confundidos. Pendiente CI completa.

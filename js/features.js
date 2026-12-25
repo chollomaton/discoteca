@@ -288,56 +288,29 @@ function compartirDisco(d){
 
 /* ---------- menú rápido al mantener pulsado ---------- */
 function menuRapido(id){
-  var d = DB.discos.filter(function(x){ return x.id === id; })[0];
-  if(!d || readOnly) return;
-  var q = document.createElement('div');
-  q.className = 'quick';
-  q.innerHTML = '<div class="quickbox">'
-    + '<div class="quickhd">' + (d.portada ? '<img src="' + esc(d.portada) + '" alt="">' : '<div class="phb"></div>')
-    + '<div style="min-width:0"><div class="qt">' + esc(d.titulo) + '</div><div class="qa">' + esc(d.artista) + '</div></div></div>'
-    + '<div class="quickstars" id="qStars">' + estrellasHtml(d.valoracion, true, d.id) + '</div>'
-    + '<div class="quickop" data-q="oir">' + (escuchadoHoy(d) ? I.check : I.playF)
-      + (escuchadoHoy(d) ? 'Quitar la escucha de hoy' : 'Lo he escuchado hoy') + '</div>'
-    + '<div class="quickop" data-q="abrir">' + I.eye + 'Abrir la ficha</div>'
-    + '<div class="quickop" data-q="editar">' + I.pencil + 'Editar</div>'
-    + '<div class="quickop" data-q="compartir">' + I.compartir + 'Compartir</div>'
-    + '</div>';
-  document.body.appendChild(q);
-  var cerrar = function(){ q.remove(); };
-  q.addEventListener('click', function(e){ if(e.target === q) cerrar(); });
-  montarEstrellas(q.querySelector('#qStars'), d, function(){ paintCol(); });
-  q.querySelectorAll('[data-q]').forEach(function(el){
-    el.onclick = function(){
-      var a = el.dataset.q;
-      cerrar();
-      if(a === 'oir'){ marcarEscucha(d.id); paintCol(); }
-      else if(a === 'abrir') openDetail(d.id);
-      else if(a === 'editar') openForm(d);
-      else if(a === 'compartir') compartirDisco(d);
-    };
-  });
+  var d=DB.discos.find(function(x){return x.id===id;});
+  if(!d||selMulti||document.querySelector('.scrim,.pal,.tienda'))return;
+  var botones=[['abrir',I.eye,'Abrir ficha'],['hifi',I.disc,'Escucha Hi-Fi'],['compartir',I.compartir,'Compartir disco']];
+  if(!readOnly)botones.push(['oir',I.playF,escuchadoHoy(d)?'Quitar escucha de hoy':'Registrar escucha de hoy'],['editar',I.pencil,'Editar ficha']);
+  var s=sheet('Acciones · '+d.titulo,'<p class="note">'+esc(d.artista)+'</p>'+(!readOnly?'<div class="quickstars" id="qStars">'+estrellasHtml(d.valoracion,true,d.id)+'</div>':'')+'<div class="f15-local-list">'+botones.map(function(x){return '<button type="button" class="trk" data-q="'+x[0]+'">'+x[1]+'<span class="nm">'+x[2]+'</span></button>';}).join('')+'</div>',null);
+  if(!readOnly)montarEstrellas(s.querySelector('#qStars'),d,function(){paintCol();});
+  s.querySelectorAll('[data-q]').forEach(function(b){b.onclick = function(){
+    var accion=b.dataset.q,actual=DB.discos.find(function(x){return x.id===id;});s.querySelector('[data-close]').click();
+    if(!actual)return;
+    if(accion==='abrir')openDetail(id);
+    else if(accion==='hifi')pantallaHifiF15(id);
+    else if(accion==='compartir')compartirDisco(actual);
+    else if(!readOnly&&escrituraSegura(false)){if(accion==='oir'){marcarEscucha(id);paintCol();}else if(accion==='editar')openForm(actual);}
+  };});
 }
 function montarPulsacionLarga(root){
-  root.querySelectorAll('.tile,.lrow').forEach(function(el){
-    if(el.dataset.pulsa) return;
-    el.dataset.pulsa = '1';
-    var t = null, movido = false;
-    var arranca = function(){
-      movido = false;
-      t = setTimeout(function(){
-        if(!movido){ menuRapido(el.dataset.id); }
-      }, 480);
-    };
-    var para = function(){ clearTimeout(t); };
-    el.addEventListener('touchstart', arranca, {passive:true});
-    el.addEventListener('touchmove', function(){ movido = true; para(); }, {passive:true});
-    el.addEventListener('touchend', para);
-    el.addEventListener('touchcancel', para);
-    el.addEventListener('contextmenu', function(e){
-      if(window.innerWidth > 760) return;
-      e.preventDefault();
-      menuRapido(el.dataset.id);
-    });
+  root.querySelectorAll('.tile,.lrow,.spine').forEach(function(el){
+    if(el.dataset.pulsa)return;el.dataset.pulsa='1';var t=null,abierto=false;
+    function parar(){clearTimeout(t);}
+    el.addEventListener('touchstart',function(e){if(selMulti||e.target.closest('button,a,input'))return;abierto=false;t=setTimeout(function(){abierto=true;menuRapido(el.dataset.id);},480);},{passive:true});
+    el.addEventListener('touchmove',parar,{passive:true});el.addEventListener('touchend',parar);el.addEventListener('touchcancel',parar);
+    el.addEventListener('click',function(e){if(abierto){abierto=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+    el.addEventListener('contextmenu',function(e){if(selMulti||e.target.closest('button,a,input'))return;e.preventDefault();menuRapido(el.dataset.id);});
   });
 }
 
@@ -562,110 +535,67 @@ function calendarioEscuchas(nivel, ref){
 /* ============================================================
    19. SELECCIÓN MÚLTIPLE Y ACCIONES EN LOTE
    ============================================================ */
-var selMulti = false, seleccion = {};
-function nSel(){ return Object.keys(seleccion).length; }
+var selMulti=false,seleccion=Object.create(null);
+function nSel(){return Object.keys(seleccion).length;}
 function alternarSeleccion(id){
-  if(seleccion[id]) delete seleccion[id];
-  else seleccion[id] = 1;
+  if(readOnly||!selMulti)return;
+  if(seleccion[id])delete seleccion[id];else seleccion[id]=1;
+  document.querySelectorAll('#board [data-id]').forEach(function(t){if(t.dataset.id===id){t.classList.toggle('sel',!!seleccion[id]);var k=t.querySelector('[data-f15-open]')||t;k.setAttribute('aria-pressed',String(!!seleccion[id]));}});
   pintarBarraSel();
-  var t = document.querySelector('.tile[data-id="' + id + '"],.lrow[data-id="' + id + '"]');
-  if(t) t.classList.toggle('sel', !!seleccion[id]);
 }
 function modoSeleccion(activo){
-  selMulti = activo;
-  if(!activo) seleccion = {};
-  document.body.classList.toggle('modosel', activo);
-  paintCol();
-  pintarBarraSel();
+  selMulti=!!activo&&!readOnly&&view==='col';if(!selMulti)seleccion=Object.create(null);
+  document.body.classList.toggle('modosel',selMulti);
+  document.getElementById('btnSel').setAttribute('aria-pressed',String(selMulti));
+  if(view==='col')paintCol();pintarBarraSel();
 }
 function pintarBarraSel(){
-  var b = document.getElementById('selbar');
-  if(!b){
-    b = document.createElement('div');
-    b.id = 'selbar';
-    b.className = 'selbar';
-    document.body.appendChild(b);
-  }
-  if(!selMulti){ b.classList.remove('on'); return; }
-  b.classList.add('on');
-  b.innerHTML = '<button type="button" class="btn sm" id="selNada">Cancelar</button>'
-    + '<div class="sn">' + nSel() + (nSel() === 1 ? ' disco' : ' discos') + '</div>'
-    + '<div class="rowb"><button type="button" class="btn sm" id="selTodo">Todos</button>'
-    + '<button type="button" class="btn pri sm" id="selAcc"' + (nSel() ? '' : ' disabled') + '>Acciones</button></div>';
-  b.querySelector('#selNada').onclick = function(){ modoSeleccion(false); };
-  b.querySelector('#selTodo').onclick = function(){
-    ordenar(filtrados(coleccion())).forEach(function(d){ seleccion[d.id] = 1; });
-    paintCol(); pintarBarraSel();
-  };
+  var b=document.getElementById('selbar');
+  if(!b){b=document.createElement('div');b.id='selbar';b.className='selbar';document.body.appendChild(b);}
+  b.classList.toggle('on',selMulti);b.hidden=!selMulti;if(!selMulti)return;
+  b.innerHTML='<button type="button" class="btn sm" id="selNada">Cancelar</button><div class="sn" role="status">'+nSel()+' discos</div><div class="rowb"><button type="button" class="btn sm" id="selTodo">Todos los resultados</button><button type="button" class="btn pri sm" id="selAcc"'+(nSel()?'':' disabled')+'>Acciones</button></div>';
+  b.querySelector('#selNada').onclick = function(){modoSeleccion(false);};
+  b.querySelector('#selTodo').onclick = function(){seleccion=Object.create(null);ordenVisualBiblioteca(coleccion(),Edition.duplicates(coleccion())).forEach(function(d){seleccion[d.id]=1;});paintCol();pintarBarraSel();};
   b.querySelector('#selAcc').onclick = accionesLote;
 }
 function accionesLote(){
-  var ids = Object.keys(seleccion);
-  var ds = DB.discos.filter(function(d){ return seleccion[d.id]; });
-  if(!ds.length) return;
-  var body = '<p style="font-size:14.5px;color:var(--txt2);margin:0 0 16px">Se aplicará a '
-    + '<b style="color:var(--txt)">' + ds.length + ' discos</b>.</p>'
-    + '<div class="group">'
-      + '<div class="grow"><label>Dónde está</label><input id="lUb" type="text" placeholder="Estantería 2, caja azul…"></div>'
-      + '<div class="grow"><label>Añadir etiqueta</label><input id="lEt" type="text" placeholder="firmado, para vender…"></div>'
-      + '<div class="grow"><label>Estado</label><select id="lEs"><option value="">Sin cambios</option>'
-        + ESTADOS.map(function(e){ return '<option value="' + esc(e) + '">' + esc(e) + '</option>'; }).join('')
-      + '</select>' + CHEV + '</div>'
-      + '<div class="grow"><label>Género</label><select id="lGe"><option value="">Sin cambios</option>'
-        + GENEROS.map(function(g){ return '<option value="' + esc(g) + '">' + esc(g) + '</option>'; }).join('')
-      + '</select>' + CHEV + '</div>'
-    + '</div>'
-    + '<div class="dbact">'
-      + accion(I.playF, 'Marcar escucha de hoy', 'Registra hoy en los ' + ds.length + ' discos seleccionados.', 'oir', '', 'Marcar')
-      + accion(I.heart, 'Mover a deseos', 'Pásalos a la lista de deseos.', 'wish', '', 'Mover')
-      + accion(I.spark, 'Completar fichas', 'Busca lo que falte en cada uno.', 'comp', '', 'Completar')
-      + accion(I.trash, 'Eliminar', 'Los borra de la colección. Podrás deshacerlo.', 'del', 'destr', 'Eliminar')
-    + '</div>';
-  var s = sheet('Acciones sobre ' + ds.length + ' discos', body,
-    '<button type="button" class="btn" data-lx>Cerrar</button><button type="button" class="btn pri" id="lOk">Aplicar cambios</button>');
-  s.querySelector('[data-lx]').onclick = function(){ s.remove(); };
-  s.querySelector('#lOk').onclick = function(){
-    var ub = s.querySelector('#lUb').value.trim(), et = s.querySelector('#lEt').value.trim();
-    var es = s.querySelector('#lEs').value, ge = s.querySelector('#lGe').value;
-    if(!ub && !et && !es && !ge){ toast('No has indicado ningún cambio', true); s.remove(); return; }
-    guardarDeshacer(ds, 'cambio en ' + ds.length + ' discos');
-    ds.forEach(function(d){
-      if(ub) d.ubicacion = ub;
-      if(es) d.estado = es;
-      if(ge) d.genero = ge;
-      if(et) et.split(',').map(function(x){ return x.trim(); }).filter(Boolean).forEach(function(t){
-        if(d.etiquetas.indexOf(t) < 0) d.etiquetas.push(t);
-      });
-    });
-    persist();
-    s.remove();
-    modoSeleccion(false);
-    toast(ds.length + ' discos actualizados');
+  if(readOnly||!escrituraSegura(true))return;
+  var ids=Object.keys(seleccion),ds=coleccion().filter(function(d){return seleccion[d.id];}),esperado=huellaEstadoLocal(DB);
+  if(!ds.length||ds.length!==ids.length)return;
+  var body='<p class="note">Se aplicará a '+ds.length+' discos seleccionados. Se guardará un checkpoint antes de cambiar nada.</p><div class="group">'
+    +'<div class="grow"><label for="lUb">Dónde está</label><input id="lUb" type="text"></div><div class="grow"><label for="lEt">Añadir etiqueta</label><input id="lEt" type="text"></div>'
+    +'<div class="grow"><label for="lEs">Estado</label><select id="lEs"><option value="">Sin cambios</option>'+ESTADOS.map(function(e){return '<option>'+esc(e)+'</option>';}).join('')+'</select></div>'
+    +'<div class="grow"><label for="lGe">Género</label><select id="lGe"><option value="">Sin cambios</option>'+GENEROS.map(function(g){return '<option>'+esc(g)+'</option>';}).join('')+'</select></div></div><div class="dbact">'
+    +accion(I.playF,'Marcar escucha de hoy','Solo añade las que falten.','oir','','Marcar')
+    +accion(I.heart,'Mover a deseos','Conserva datos personales.','wish','','Mover')
+    +accion(I.spark,'Completar seleccionados','Consulta metadatos de los incompletos; conserva checkpoint.','comp','','Completar')
+    +accion(I.trash,'Eliminar','Crea una copia recuperable.','del','destr','Eliminar')+'</div>';
+  var s=sheet('Acciones sobre '+ds.length+' discos',body,'<button type="button" class="btn pri" id="lOk">Aplicar cambios</button>');
+  var ocupado=false;
+  async function aplicar(tipo,campos){
+    if(ocupado)return;
+    if(huellaEstadoLocal(DB)!==esperado){toast('La colección ha cambiado. Vuelve a seleccionar.',true);return;}
+    if(!confirm('¿'+({editar:'Aplicar cambios',oir:'Registrar escucha',wish:'Mover a deseos',del:'Eliminar'})[tipo]+' en '+ds.length+' discos?'))return;
+    ocupado=true;s.querySelectorAll('button').forEach(function(b){b.disabled=true;});
+    try{
+      var n=await aplicarLoteF15(ids,tipo,campos,esperado);
+      s.querySelector('[data-close]').disabled=false;s.querySelector('[data-close]').click();modoSeleccion(false);
+      toast(n?n+' discos actualizados · checkpoint guardado':'No había cambios que aplicar');
+    }catch(e){toast(e.message||'Operación no aplicada',true);}
+    finally{ocupado=false;if(s.isConnected)s.querySelectorAll('button').forEach(function(b){b.disabled=false;});}
+  }
+  s.querySelector('#lOk').onclick = function(){aplicar('editar',{ubicacion:s.querySelector('#lUb').value.trim(),etiqueta:s.querySelector('#lEt').value.trim(),estado:s.querySelector('#lEs').value,genero:s.querySelector('#lGe').value});};
+  s.querySelector('[data-a=comp]').onclick = async function(){
+    if(ocupado||readOnly||!escrituraSegura(true)||configuracionEnCurso||pullPromiseActual||pushPromiseActual||bulk||huellaEstadoLocal(DB)!==esperado)return;
+    if(!confirm('¿Consultar metadatos de '+ds.length+' discos seleccionados?'))return;
+    ocupado=true;configuracionEnCurso=true;
+    try{await crearPuntoRecuperacion('Antes de completar selección');
+      if(readOnly||huellaEstadoLocal(DB)!==esperado||!escrituraSegura(true))throw Error('La colección cambió');
+      s.querySelector('[data-close]').click();modoSeleccion(false);configuracionEnCurso=false;await bulkRun(ds.filter(incompleto));
+    }catch(e){toast(e.message||'Operación no aplicada',true);}
+    finally{configuracionEnCurso=false;ocupado=false;}
   };
-  var on = function(a, fn){ var el = s.querySelector('[data-a=' + a + ']'); if(el) el.onclick = fn; };
-  on('oir', function(){
-    ds.forEach(function(d){ if(!escuchadoHoy(d)) marcarEscucha(d.id, true); });
-    persist(); s.remove(); modoSeleccion(false);
-    toast('Escucha registrada en ' + ds.length + ' discos');
-  });
-  on('wish', function(){
-    guardarDeshacer(ds, 'mover a deseos');
-    ds.forEach(function(d){ d.lista = 'deseos'; });
-    persist(); s.remove(); modoSeleccion(false);
-    toast(ds.length + ' discos movidos a deseos');
-  });
-  on('comp', function(){
-    s.remove(); modoSeleccion(false);
-    bulkRun(ds.filter(incompleto));
-  });
-  on('del', function(){
-    if(!confirm('¿Eliminar ' + ds.length + ' discos?')) return;
-    if(DB.discos.every(function(d){return seleccion[d.id];})){vaciarColeccionProtegido(true).then(function(ok){if(ok){s.remove();modoSeleccion(false);}});return;}
-    guardarDeshacer(ds, 'eliminar ' + ds.length + ' discos');
-    DB.discos = DB.discos.filter(function(d){ return !seleccion[d.id]; });
-    persist(); s.remove(); modoSeleccion(false);
-    toast(ds.length + ' discos eliminados');
-  });
+  ['oir','wish','del'].forEach(function(a){var b=s.querySelector('[data-a='+a+']');if(b)b.onclick = function(){aplicar(a);};});
 }
 
 /* ============================================================

@@ -636,3 +636,50 @@ function restaurarCheckpoint(){
     });
   }).catch(function(e){toast(e.message || 'No se pudo recuperar el checkpoint',true);return false;});
 }
+
+// F15: operaciones masivas pequeñas, clonadas y comparadas antes de confirmar.
+function construirLoteF15(doc,ids,tipo,campos,fecha,dia){
+  if(!['editar','oir','wish','del'].includes(tipo)||!Array.isArray(ids)||!ids.length)throw Error('Operación no válida');
+  var seleccionados=new Set(ids),siguiente=JSON.parse(JSON.stringify(doc)),previos=[],borrados=new Map((siguiente.borrados||[]).map(function(b){return [b.id,b];}));campos=campos||{};
+  if(doc.discos.filter(function(d){return seleccionados.has(d.id)&&d.lista!=='deseos';}).length!==seleccionados.size)throw Error('La selección ha cambiado');
+  siguiente.discos=siguiente.discos.filter(function(d){
+    if(!seleccionados.has(d.id))return true;
+    var antes=JSON.parse(JSON.stringify(d));
+    if(tipo==='del'){previos.push(antes);borrados.set(d.id,{id:d.id,fecha:fecha});return false;}
+    if(tipo==='wish'){d.lista='deseos';d.wishScope=Edition.release(d)?'release':'work';}
+    if(tipo==='oir'&&!(d.escuchasFechas||[]).includes(dia)){
+      d.escuchasFechas=(d.escuchasFechas||[]).concat(dia).sort().slice(-600);d.escuchas=(Number(d.escuchas)||0)+1;d.ultimaEscucha=d.escuchasFechas.at(-1);
+    }
+    if(tipo==='editar'){
+      ['ubicacion','estado','genero'].forEach(function(k){if(typeof campos[k]==='string'&&campos[k]&&d[k]!==campos[k]){d[k]=campos[k];d.editado=Object.assign({},d.editado,{[k]:true});if(k==='genero'){d.fuentesCampos=Object.assign({},d.fuentesCampos,{genero:{fuente:'manual'}});refrescarFaltan(d);}}});
+      if(campos.etiqueta)d.etiquetas=Array.from(new Set((d.etiquetas||[]).concat(String(campos.etiqueta).split(',').map(function(x){return x.trim();}).filter(Boolean))));
+    }
+    var a=firmasDeCampos(antes),b=firmasDeCampos(d);
+    if(firma(antes)!==firma(d)){
+      previos.push(antes);d.modsBase=d.modsBase||d.mod||d.fechaAlta||fecha;d.modsCampos=Object.assign({},d.modsCampos);
+      Object.keys(b).forEach(function(k){if(a[k]!==b[k])d.modsCampos[k]=fecha;});d.mod=fecha;
+    }
+    return true;
+  });
+  if(borrados.size>400)throw Error('Demasiados borrados pendientes. Sincroniza antes de continuar.');
+  if(previos.length){siguiente.borrados=Array.from(borrados.values());siguiente.actualizado=fecha;}
+  validarCopia(siguiente);return {doc:siguiente,previos:previos};
+}
+async function aplicarLoteF15(ids,tipo,campos,esperado){
+  if(readOnly||!escrituraSegura(true)||configuracionEnCurso||pullPromiseActual||pushPromiseActual||bulk)throw Error('Conecta y espera a que termine la sincronización');
+  if(huellaEstadoLocal(DB)!==esperado)throw Error('La colección cambió');
+  var lote=construirLoteF15(DB,ids,tipo,campos,nowISO(),hoyISO());
+  if(!lote.previos.length)return 0;
+  if(!lote.doc.discos.length){if(await vaciarColeccionProtegido(true))return lote.previos.length;throw Error('No se pudo vaciar la colección');}
+  var conexion=destinoConfig(CFG)+'|'+CFG.token;
+  configuracionEnCurso=true;clearTimeout(saveTimer);saveTimer=null;
+  try{
+    await crearPuntoRecuperacion('Antes de operación sobre '+lote.previos.length+' discos');
+    if(huellaEstadoLocal(DB)!==esperado||destinoConfig(CFG)+'|'+CFG.token!==conexion||readOnly)throw Error('La colección o conexión cambió');
+    await guardarLocalProtegido(esperado,lote.doc);
+    if(huellaEstadoLocal(DB)!==esperado||destinoConfig(CFG)+'|'+CFG.token!==conexion||readOnly){readOnly=true;remotoValidado='';document.body.classList.add('ro');marcar('err','Cambios simultáneos; exporta y recarga');throw Error('Cambios simultáneos');}
+    guardarDeshacer(lote.previos,'operación en lote');DB=lote.doc;revisionDatos++;indexarFirmas();aceptarColeccion(DB,origenColeccion);
+    pilaDeshacer.despues=huellaEstadoLocal(DB);pilaDeshacer.guardado=Promise.resolve();
+    configuracionEnCurso=false;if(configurado()){marcar('pend');programarPush();}renderAll();return lote.previos.length;
+  }finally{configuracionEnCurso=false;if(configurado()&&!readOnly&&syncState==='pend')programarPush();}
+}

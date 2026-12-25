@@ -57,3 +57,5 @@ W5 B #603 no aceptado por timeout de la prueba de novedades. B2 corrige localiza
 W5 cerrado: a7245a2537da26e80288f17e9d674d6f5f0d22d0 CI #604 SUCCESS 62/62. 45/60 criterios cubiertos (75% por cantidad, no por esfuerzo). Restan W6 (5 mejoras), W7 (10 mejoras) y W8 (validación integral/publicación). Se detiene por indicación de Carlos. Producción sin modificar, datos.json idéntico al checkpoint W0.
 
 W6 candidato: 11, 14, 15, 16, 17 implementados. Mapa local, créditos exactos y procedencia, revista, postal PNG privada por defecto y pantalla Hi-Fi manual. No reproducir audio ni controlar equipos; no geolocalizar ni consultar automáticamente. Gate pendiente de Chromium completo. Carlos autoriza continuar W7–W8 y publicar únicamente tras validación integral.
+
+W6 cerrado: 36248c24d34d47f5039f381abcf71f2791dfd8b2, CI #607 SUCCESS 64/64. 50/60 criterios cubiertos. W7 candidato: lote con CAS, checkpoint, confirmación y undo; estado de carga honesto, menú contextual accesible y foco, reducción de movimiento, iconos decorativos, persistencia de vista y concentración opcional. Estáticas PASS. Pendiente navegador remoto. No publicar.
