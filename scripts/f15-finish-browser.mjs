@@ -22,7 +22,7 @@ const doc={version:4,discos:[
  {id:'b',titulo:'Fixture album B',artista:'Other Band',formato:'CD',lista:'coleccion',año:'2001',pais:'XE',portada:cover,discogsReleaseId:'11',tecnica:{releaseId:'11',creditos:{'Ingeniería':'Ann'}},tracklist:[]},
  {id:'c',titulo:'Fixture album C',artista:'Other Band',formato:'CD',lista:'coleccion',año:'1999',portada:'',tecnica:{creditos:{'Producción':'Anna'}}},
  {id:'w',titulo:'Wish Fixture',artista:'Fixture Band',formato:'Vinilo',lista:'deseos',año:'1999',pais:'ES',portada:cover}
-],borrados:[]};
+].map(d=>({...d,fechaAlta:'2024-01-01T00:00:00Z',mod:'2024-01-01T00:00:00Z'})),borrados:[]};
 
 try{
  const context=await browser.newContext({viewport:{width:1440,height:1000},serviceWorkers:'block',reducedMotion:'reduce'});

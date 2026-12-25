@@ -55,3 +55,5 @@ Baseline 4f3a1948b144596522e7ee3d67e430a909726bf9.
 
 - W6 CI #607 36248c2 SUCCESS 64/64: nuevos mapa/creditos/revista/postal/Hi-Fi y resto de regresiones, benchmark y datos protegidos. Gate W6 cerrado.
 - W7 VM: lote clonado, campos manuales, no-op, escucha única, deseos por Release, límites de tombstones y notas intactas. Chromium sintético: controles y menú por teclado, concentración persistente, cancelación/confirmación, checkpoint/undo, vista obsoleta abortada, móvil y estados de carga no confundidos. Pendiente CI completa.
+
+- W7 #608 no aceptada: el selector global de comparación encuentra ficha de biblioteca y fila del diálogo gracias a la nueva accesibilidad. B: acotarlo semánticamente al diálogo. El fixture W7 carecía de fechaAlta/mod, que normDisc completa al cargar; B aporta fechas estables como una colección persistida y conserva igualdad exacta del documento. No se suprimen aserciones; repetir CI.

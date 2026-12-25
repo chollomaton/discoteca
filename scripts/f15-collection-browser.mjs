@@ -72,7 +72,7 @@ try{
  const after=await page.evaluate(()=>DB.discos.map(d=>({id:d.id,r:Edition.release(d),lista:d.lista,fechaCompra:d.fechaCompra,notas:d.notas,formato:d.formato})));
  assert(after.some(x=>x.r==='11'&&x.formato==='CD'));assert(after.some(x=>x.r==='20'&&!x.fechaCompra));assert.equal(after.find(x=>x.id==='wish').lista,'coleccion');assert.equal(after.find(x=>x.id==='wish').notas,'Wish note');assert.equal(after.find(x=>x.id==='work').lista,'deseos');
  assert.equal(await page.evaluate(async()=>{const c=await leerPuntoRecuperacion();await comprobarCheckpoint(c);return c.discos.length;}),5);
- await page.evaluate(()=>compararEdicionesF15());await page.getByRole('button',{name:/Same title/}).click();assert.match(await page.locator('#f15CmpDetalle').innerText(),/Releases distintos/);
+ await page.evaluate(()=>compararEdicionesF15());await page.getByRole('dialog',{name:'Comparar ediciones'}).getByRole('button',{name:/Same title/}).click();assert.match(await page.locator('#f15CmpDetalle').innerText(),/Releases distintos/);
  await page.keyboard.press('Escape');await page.keyboard.press('Escape');
  const beforeRadar=await page.evaluate(()=>JSON.stringify(DB));
  await page.evaluate(()=>{window.geoCalls=0;if(navigator.geolocation)navigator.geolocation.getCurrentPosition=()=>{window.geoCalls++;throw Error('Geolocation prohibited');};conciertosCerca();});
