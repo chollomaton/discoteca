@@ -3,7 +3,7 @@ Fecha: 25/12/2026. Repositorio chollomaton/discoteca. PR #26.
 
 ## Estado y custodia
 
-60/60 criterios del plan cubiertos en checkpoints W1–W7. No equivalen a 60 funciones independientes: se reutilizaron funciones F14 compatibles y se descartaron mecanismos injustificados por medición. W8 valida la entrega completa antes de permitir fusión. El commit de código aceptado W7 es `34e9cd51f567e2ddb965c7573499b56aebc5d560`; el commit de producción será el merge de PR #26 tras superar W8 y se consignará en el cierre de la PR. No se escribe ni incluye datos.json en el diff de F15.
+60/60 criterios del plan cubiertos en checkpoints W1–W7. No equivalen a 60 funciones independientes: se reutilizaron funciones F14 compatibles y se descartaron mecanismos injustificados por medición. W8 validó la entrega completa: CI #613 SUCCESS 68/68. El commit de código aceptado W7 es `34e9cd51f567e2ddb965c7573499b56aebc5d560`; el checkpoint de validación integral es `fb5f40f72e7312b2edf0c282414cee79b20ea87f`. El commit de producción será el merge de PR #26 y se consignará en su cierre verificable. No se escribe ni incluye datos.json en el diff de F15.
 
 | Gate | Checkpoint | CI |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Fecha: 25/12/2026. Repositorio chollomaton/discoteca. PR #26.
 | W5 | a7245a2 | #604 · 62/62 |
 | W6 | 36248c2 | #607 · 64/64 |
 | W7 | 34e9cd5 | #609 · 66/66 |
-| W8 | candidato del PR | CI integral de publicación, pendiente al redactar |
+| W8 | fb5f40f | #613 · 68/68 |
 
 ## Matriz de los 60 criterios
 
@@ -84,7 +84,9 @@ Fecha: 25/12/2026. Repositorio chollomaton/discoteca. PR #26.
 
 ## Rendimiento e integridad
 
-Benchmark W2 #592 frente a W1, misma máquina y Chromium, 5000 fichas sintéticas: inicio 461→324 ms; búsqueda 21,5→2,8 ms; render 33→20,3 ms; 80 nodos iniciales, cero tráfico externo inicial; heap 31,2→32,7 MiB. Entrar a estadísticas sube de 28,4 a 76 ms por cálculo diferido. Magnitudes no extrapolables a todos los dispositivos; consultar resultados de CI final para datos nuevos.
+Benchmark W2 #592 frente a W1, misma máquina y Chromium, 5000 fichas sintéticas: inicio 461→324 ms; búsqueda 21,5→2,8 ms; render 33→20,3 ms; 80 nodos iniciales, cero tráfico externo inicial; heap 31,2→32,7 MiB. Entrar a estadísticas sube de 28,4 a 76 ms por cálculo diferido. Magnitudes no extrapolables a todos los dispositivos. CI integral #613: 5000 fichas, inicio 365→328 ms, búsqueda 16,3→2,4 ms, render 27,6→17,9 ms, orden 3,9→2,2 ms, heap 31,2→33,8 MiB, estadísticas 19,8→55,3 ms, 80 nodos, cero tráfico externo inicial y datos iguales.
+
+La prueba Chromium de release ejecutó exacta F14 productiva v64, F15 v65, recarga, offline, reconexión, rollback F14, regreso F15 y reapertura de perfil persistente; seis tokens sintéticos y configuración de destino intactos, notas, estado, escuchas, distintas ediciones y deseos conservados, cero PUT. Guardián PR #613: 306 registros, SHA-256 1d41dcd84219cd8273e5896d91401576b77529eb06f4b54d3c9f88cbff9e533b conservado en merge virtual.
 
 MCI PRO: reutilizado el aprendizaje de transacciones y journal COMMITTED, control de versiones/estado obsoleto y pruebas con dos conexiones reales; adaptación al modelo sin framework, no incorporación de código comercial ni dependencias de escritorio. 
 

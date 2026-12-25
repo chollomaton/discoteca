@@ -1,7 +1,7 @@
-# Estado F15 — 2026-12-24
+# Estado F15 — 2026-12-25
 Rama: codex/f15-private-edition. Base/rollback: 4f3a1948b144596522e7ee3d67e430a909726bf9.
 datos.json: 306 registros, SHA-256 3d2a33b63068f8e7a39fea5c4a616fd441a6a2266b5e32c8403107efa7fbdca7.
-PR #26. Fusión autorizada únicamente después del gate W8.
+PR #26. W8 aceptado. Fusión autorizada tras revalidación de este cierre documental sin cambiar la aplicación.
 
 | Gate | Estado |
 |---|---|
@@ -13,7 +13,7 @@ PR #26. Fusión autorizada únicamente después del gate W8.
 | W5 | PASS: checkpoint a7245a2537da26e80288f17e9d674d6f5f0d22d0, CI #604 verde 62/62 |
 | W6 | PASS: checkpoint 36248c24d34d47f5039f381abcf71f2791dfd8b2, CI #607 verde 64/64 |
 | W7 | PASS: checkpoint 34e9cd51f567e2ddb965c7573499b56aebc5d560, CI #609 verde 66/66 |
-| W8 | En validación: transición F14 real, rollback, integridad de fusión y CI completa |
+| W8 | PASS: checkpoint fb5f40f72e7312b2edf0c282414cee79b20ea87f, CI #613 verde 68/68 |
 
 ## Historial de aceptación y decisiones
 
@@ -71,3 +71,5 @@ W7 cerrado: 34e9cd51f567e2ddb965c7573499b56aebc5d560, CI #609 SUCCESS 66/66. 60/
 W8 #611 no aceptada: el evento PR suministró base.sha de apertura (blob 5837a67), mientras el checkout de merge contenía correctamente el blob más reciente a2d7dda. El guardián detectó diferencia de base y abortó antes de instalar Playwright; los pasos posteriores que exigían Chromium fallaron por no estar instalado. B valida la identidad del segundo padre (head F15) y la ascendencia del base.sha de evento, y compara el blob con el primer padre real del merge. No se rebaja la protección; CI completa pendiente.
 
 W8 B #612: 66 pasos exitosos, única prueba nueva de transición detenida al conectar inicialmente F14 (timeout en espera loaded). F14 exige confirmar cambio de ubicación; el harness no aceptaba el diálogo y Chromium lo descartó. C acepta explícitamente esa confirmación solo en el perfil sintético y añade diagnóstico de estado sin credenciales. Resto de regresiones, guardián de merge y benchmarks PASS; gate aún no aceptado.
+
+W8 C cerrado: fb5f40f72e7312b2edf0c282414cee79b20ea87f, CI #613 SUCCESS 68/68. F14 productiva v64 → F15 v65 → recarga → offline → reconexión → F14 v64 → de nuevo F15 v65 → reapertura del perfil: PASS. Seis tokens sintéticos y destino, notas, estado, escuchas, ediciones diferenciadas y deseos intactos, cero PUT. Guardián de merge: 306 registros base y blob idéntico, SHA-256 1d41dcd84219cd8273e5896d91401576b77529eb06f4b54d3c9f88cbff9e533b. 60/60 criterios de mejora cubiertos, W0–W8 gates PASS. Este cierre solo modifica documentos; revalidar HEAD y preservar el padre remoto actual al fusionar. SHA de producción se consignará en la PR.
