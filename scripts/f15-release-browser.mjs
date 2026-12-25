@@ -61,7 +61,9 @@ try{
  await open();await page.evaluate(()=>pantallaSync());
  for(const [id,key] of Object.entries({sOwner:'owner',sRepo:'repo',sToken:'token',sDisc:'discogs',sAntropic:'anthropic',sLastfm:'lastfm',sTM:'ticketmaster',sAudd:'audd'}))await page.locator('#'+id).fill(expected[key]);
  if(await page.locator('#sRecordar').count())await page.locator('#sRecordar').uncheck();
- await page.locator('#sOk').click();await page.waitForFunction(()=>cargaColeccion==='loaded'&&!configuracionEnCurso&&syncState==='ok');
+ page.once('dialog',d=>d.accept()); // Explicit fixture-only destination confirmation in the F14 UI.
+ await page.locator('#sOk').click();
+ try{await page.waitForFunction(()=>cargaColeccion==='loaded'&&!configuracionEnCurso&&syncState==='ok');}catch(e){console.error('F14 connection fixture state',await page.evaluate(()=>({state:cargaColeccion,sync:syncState,configured:configurado(),readOnly,dialog:!!document.querySelector('#sOk'),message:(document.querySelector('#snote')||{}).textContent||''})));throw e;}
  await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await check('F14 productiva exacta, perfil y credenciales',oldCache);
  await update('F15',newCache);await page.reload();await check('F15 reload normal',newCache);
  failNetwork=true;await page.reload();await check('F15 offline conserva copia y claves',newCache,false);failNetwork=false;
