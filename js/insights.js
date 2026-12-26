@@ -1223,7 +1223,7 @@ function elegirPaletaF16(){
   s.querySelectorAll('[data-palette]').forEach(function(b){b.onclick = function(){aplicarPaletaF16(b.dataset.palette);s.querySelectorAll('[data-palette]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});};});
 }
 function estadoClavesF16(mem,local,idb,idbOk,localOk){
-  return CLAVES_CFG.map(function(k){var a=mem&&mem[k]||'',b=local&&local[k]||'',c=idb&&idb[k]||'';return {k:k,estado:!a?'No configurada':a===b&&a===c?'Dos copias coincidentes':a===b&&(!idbOk||!c)?'Solo copia local confirmada':a===c&&(!localOk||!b)?'Solo IndexedDB confirmada':'Revisar copias'};});
+  return CLAVES_CFG.map(function(k){var a=mem&&mem[k]||'',b=local&&local[k]||'',c=idb&&idb[k]||'';return {k:k,estado:!a?(b||c?'Copia guardada sin cargar':!idbOk||!localOk?'No comprobable':'No configurada'):a===b&&a===c?'Dos copias coincidentes':a===b&&(!idbOk||!c)?'Solo copia local confirmada':a===c&&(!localOk||!b)?'Solo IndexedDB confirmada':'Revisar copias'};});
 }
 function diagnosticoClavesF16(){
   var s=sheet('Diagnóstico de credenciales','<p class="note">Comprobación de las copias guardadas, sin mostrar valores, hacer peticiones ni modificar credenciales.</p><div id="f16CredRows" role="status">Comprobando…</div><button class="btn" id="f16CredAgain">Repetir comprobación</button>',null,true);

@@ -23,5 +23,7 @@ assert(JSON.stringify(c.limitarHistoriaF16(Array.from({length:300},()=>({antes:'
 const creds=c.estadoClavesF16({token:'fixture-secret'},{token:'fixture-secret'},{token:'fixture-secret'},true,true);assert.equal(creds[0].estado,'Dos copias coincidentes');assert(!JSON.stringify(creds).includes('fixture-secret'));
 assert.equal(c.estadoClavesF16({token:'a'},{token:'a'},{},false,true)[0].estado,'Solo copia local confirmada');
 assert.equal(c.estadoClavesF16({token:'a'},{token:'b'},{token:'c'},true,true)[0].estado,'Revisar copias');
+assert.equal(c.estadoClavesF16({},{token:'fixture-secret'},{},true,true)[0].estado,'Copia guardada sin cargar');
+assert.equal(c.estadoClavesF16({},{},{},false,true)[0].estado,'No comprobable');
 assert(c.tablaComparacionF16([['Campo','<script>','42']]).includes('&lt;script&gt;'));
 console.log('F16: audit exact identity, ambiguity, safe artwork, actual dates, bounded/redacted history, no credential values, comparison escaping PASS');
