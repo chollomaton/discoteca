@@ -1,0 +1,7 @@
+# F19 — refinamiento profesional
+- Punto de partida: F18 Signature Edition, código de producción idéntico al commit de la PR 31. Los cambios posteriores a F18 son exclusivamente datos.json y se preservan mediante fusión sin modificar dicho archivo.
+- Biblioteca: acceso directo desde cabecera a los discos; modo concentración con el control existente y retorno explícito a portada; sin resultados permite quitar filtros conservando orden, agrupación y presentación. Sin reconstruir la cabecera editorial en concentración.
+- Estadísticas: cabecera editorial, recuento y proporción real de discos escuchados, actividad del mes/año, incorporaciones y valoración; enlaces a capítulos y curiosidades/quiz opcionales plegados. Se conservan informes completos.
+- Deseos: búsqueda local por artista, título, sello, catálogo, código, soporte, año y Release; orden por fecha/artista/título; preferencia exacta frente a cualquier edición; precios vigentes Discogs por moneda y valores manuales EUR separados, sin reestimación ni conversiones. La acción Ya lo tengo se mantiene visible e independiente de la portada.
+- Sin cambios en datos reales, credenciales, reglas Discogs, persistencia de credenciales, dependencias o proveedores. Consultas de deseos transitorias, no se guardan tras cerrar/recargar. Apariencia clásica conservada.
+- Regresiones F18 y F19, tres motores, capturas reales con fixtures sintéticos: acceso directo, concentración, cero resultados, capítulos, filtros y orden de deseos, precios, preservación de datos y red. PWA v71 íntegra.

@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: '22'
       - name: F15 · integridad de fusión sin modificar datos reales
-        if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'codex/f15-') || startsWith(github.head_ref, 'codex/f16-') || startsWith(github.head_ref, 'codex/f17-') || startsWith(github.head_ref, 'codex/f18-'))
+        if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'codex/f15-') || startsWith(github.head_ref, 'codex/f16-') || startsWith(github.head_ref, 'codex/f17-') || startsWith(github.head_ref, 'codex/f18-') || startsWith(github.head_ref, 'codex/f19-'))
         env:
           F15_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           F15_HEAD_SHA: ${{ github.event.pull_request.head.sha }}

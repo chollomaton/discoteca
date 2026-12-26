@@ -290,7 +290,8 @@ function paintStats(){
   var ds = coleccion();
   if(!ds.length){ box.innerHTML = '<div class="blank">' + I.music + '<h3>Sin datos</h3><p>Añade discos para ver tus estadísticas.</p></div>'; return; }
 
-  var nv = ds.filter(function(d){ return d.formato === 'Vinilo'; }).length, nc = ds.length - nv;
+  var colorVin=aparienciaF15().visual==='premium'?'var(--vinilo)':'#af52de',colorCD=aparienciaF15().visual==='premium'?'var(--cd)':'#30b0c7';
+  var nv = ds.filter(function(d){ return d.formato === 'Vinilo'; }).length, nc = ds.filter(function(d){return d.formato==='CD';}).length, otros=ds.length-nv-nc;
   var artistas = tally(ds, function(d){ return d.artista; });
   var generos = tally(ds, function(d){ return d.genero || 'Sin clasificar'; });
   var sellos = tally(ds, function(d){ return d.sello; });
@@ -357,10 +358,10 @@ function paintStats(){
       + (sub ? '<div class="ss">' + sub + '</div>' : '') + '</div></div>';
   };
   box.innerHTML =
-    (function(){ var r = resumenUso(ds, hoyISO()); return '<section class="card" aria-label="Uso de tu colección"><h3>Tu colección este mes</h3><p>'
+    (aparienciaF15().visual==='premium'?cabeceraEstadisticasF19(ds):(function(){ var r = resumenUso(ds, hoyISO()); return '<section class="card" aria-label="Uso de tu colección"><h3>Tu colección este mes</h3><p>'
       + r.total + ' discos · ' + r.escuchados + ' escuchados · ' + r.pendientes + ' pendientes</p><p>'
       + r.mes + ' escuchas este mes · ' + r.anio + ' este año · ' + r.recientes + ' incorporaciones este mes</p><p>Valoración media: '
-      + (r.media === null ? 'Sin valoraciones' : r.media.toFixed(1) + ' de 5') + '</p></section>'; })()
+      + (r.media === null ? 'Sin valoraciones' : r.media.toFixed(1) + ' de 5') + '</p></section>'; })())
     + '<div id="efemeride"></div>'
     + '<div id="curiosidad"></div>'
     + '<div id="quiz"></div>'
@@ -417,12 +418,12 @@ function paintStats(){
         + '<div class="cards" style="margin-bottom:16px">' + tarjetaOlvidados() + '</div>')
     + secc(I.estanteria, 'Tu colección')
     + '<div class="cards">'
-      + '<div class="card"><h3>Soportes</h3><div class="sub">Vinilo frente a CD</div><div class="ringwrap">'
-        + donut([{k:'Vinilo', v:nv, c:'#af52de'}, {k:'CD', v:nc, c:'#30b0c7'}], 158, 22)
+      + '<div class="card"><h3>Soportes</h3><div class="sub">'+(otros?'Vinilo, CD y otros soportes':'Vinilo frente a CD')+'</div><div class="ringwrap">'
+        + donut([{k:'Vinilo', v:nv, c:colorVin}, {k:'CD', v:nc, c:colorCD}].concat(otros?[{k:'Otros',v:otros,c:'var(--txt3)'}]:[]), 158, 22)
         + '<div class="legend" style="flex-direction:column;align-items:flex-start;margin:0">'
-        + '<div class="lg"><i style="background:#af52de"></i>Vinilo <b>' + nv + '</b> · ' + Math.round(nv / ds.length * 100) + '%</div>'
-        + '<div class="lg"><i style="background:#30b0c7"></i>CD <b>' + nc + '</b> · ' + Math.round(nc / ds.length * 100) + '%</div>'
-        + '</div></div></div>'
+        + '<div class="lg"><i style="background:'+colorVin+'"></i>Vinilo <b>' + nv + '</b> · ' + Math.round(nv / ds.length * 100) + '%</div>'
+        + '<div class="lg"><i style="background:'+colorCD+'"></i>CD <b>' + nc + '</b> · ' + Math.round(nc / ds.length * 100) + '%</div>'
+        + (otros?'<div class="lg"><i style="background:var(--txt3)"></i>Otros <b>'+otros+'</b> · '+Math.round(otros/ds.length*100)+'%</div>':'')+' </div></div></div>'
       + '<div class="card"><h3>Géneros</h3><div class="sub">Pulsa para filtrar</div><div class="ringwrap">'
         + donut(generos.slice(0, 9).map(function(g, i){ return {k:g.k, v:g.v, c:PAL[i % PAL.length]}; }), 158, 22)
         + '<div class="legend" id="lgGen" style="flex-direction:column;align-items:flex-start;margin:0;max-height:172px;overflow:auto">'
@@ -499,6 +500,7 @@ function paintStats(){
   box.querySelectorAll('.olvt').forEach(function(el){
     el.onclick = function(){ openDetail(el.dataset.disco); };
   });
+  organizarEstadisticasF19(box);
   pintaEfemeride(box.querySelector('#efemeride'));
   pintaCuriosidad(box.querySelector('#curiosidad'));
   pintaQuiz(box.querySelector('#quiz'));
@@ -548,3 +550,25 @@ function paintStats(){
   if(va) va.onclick = adnMusical;
 }
 
+
+
+/* F19: meaningful local monthly dashboard, plus navigation to the existing reports. */
+function cabeceraEstadisticasF19(ds){
+  var r=resumenUso(ds,hoyISO()),pct=r.total?Math.round(r.escuchados/r.total*100):0;
+  return '<header class="f19-page-head"><div><h2>Estadísticas</h2><p>Tu colección y tu forma de escuchar música</p></div></header>'+
+    '<section class="f19-stats-hero" aria-label="Uso de tu colección"><div><h3>Tu colección este mes</h3><div class="f19-stat-main"><strong>'+r.total+'</strong><span>discos</span></div><div class="f19-progress-label"><span>'+r.escuchados+' escuchados</span><strong>'+pct+' %</strong></div><progress value="'+r.escuchados+'" max="'+Math.max(1,r.total)+'" aria-label="Colección escuchada">'+pct+' %</progress><p>'+r.pendientes+' pendientes de escuchar</p></div>'+
+    '<div class="f19-stats-metrics">'+[['Escuchas este mes',r.mes],['Este año',r.anio],['Incorporaciones este mes',r.recientes],['Valoración media',r.media===null?'—':r.media.toFixed(1)+' / 5']].map(function(x){return '<div><span>'+x[0]+'</span><strong>'+x[1]+'</strong></div>';}).join('')+'</div></section>'+
+    '<nav class="f19-stats-chapters" aria-label="Secciones de estadísticas">'+[['Resumen','resumen'],['Escuchas','escuchas'],['Colección','coleccion'],['Mapa y más','mapa'],['Informes','informes']].map(function(x){return '<button type="button" class="btn sm" data-f19-chapter="'+x[1]+'">'+x[0]+'</button>';}).join('')+'</nav>';
+}
+function organizarEstadisticasF19(box){
+  if(aparienciaF15().visual!=='premium')return;
+  var claves=['resumen','escuchas','coleccion','mapa','informes'];
+  box.querySelectorAll('.secc').forEach(function(el,i){if(claves[i]){el.id='f19Stats-'+claves[i];el.tabIndex=-1;}});
+  box.querySelectorAll('[data-f19-chapter]').forEach(function(b){b.onclick = function(){
+    var el=document.getElementById('f19Stats-'+b.dataset.f19Chapter);if(!el)return;
+    el.focus({preventScroll:true});el.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  };});
+  var extras=document.createElement('details');extras.className='f19-stats-extras';extras.innerHTML='<summary>Curiosidades, aniversarios y juego musical</summary>';
+  ['efemeride','curiosidad','quiz'].forEach(function(id){var el=box.querySelector('#'+id);if(el)extras.appendChild(el);});
+  box.appendChild(extras);
+}
