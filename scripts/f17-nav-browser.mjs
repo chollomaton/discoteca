@@ -52,9 +52,9 @@ try{
  await page.evaluate(()=>{readOnly=false;document.body.classList.remove('ro');syncState='ok';syncMsg='';pintarSync();});
  await page.screenshot({path:'visual-results/f17-sidebar-desktop-'+engine+'.png',animations:'disabled'});
  await page.setViewportSize({width:1280,height:720});await check(()=>document.querySelector('#syncBadge').getBoundingClientRect().bottom<=innerHeight+1,'sync visible on short laptop');
- await page.locator('#btnDice').scrollIntoViewIfNeeded();assert(await page.locator('#btnDice').isVisible());await page.setViewportSize({width:1440,height:960});
+ await page.locator('#btnDice').scrollIntoViewIfNeeded();assert(await page.locator('#btnDice').isVisible());await page.setViewportSize({width:1440,height:960});await page.waitForFunction(()=>innerWidth===1440&&innerHeight===960);
  assert(await page.locator('#btnAdd').isVisible());await page.locator('#btnScan').click();await page.getByRole('dialog',{name:'Modo tienda'}).waitFor();await page.keyboard.press('Escape');
- await page.locator('#f17NavToggle').click();assert.equal(await page.locator('#f17NavToggle').getAttribute('aria-expanded'),'false');assert((await page.locator('#nav').boundingBox()).width<=77);
+ await page.locator('#f17NavToggle').click();assert.equal(await page.locator('#f17NavToggle').getAttribute('aria-expanded'),'false');await page.waitForFunction(()=>document.querySelector('#nav').getBoundingClientRect().width<=77);assert((await page.locator('#nav').boundingBox()).width<=77);
  assert(await page.locator('#btnPal').isVisible());assert.equal(await page.locator('#btnPal').getAttribute('aria-label'),'Buscar en la colección');
  await page.screenshot({path:'visual-results/f17-compact-desktop-'+engine+'.png',animations:'disabled'});
  await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===28);
