@@ -24,7 +24,7 @@ try{
  const before=await page.evaluate(()=>JSON.stringify(DB));const raw=await page.evaluate(()=>localStorage.getItem('discoteca.local.v4'));
  const check=async(fn,label)=>assert(await page.evaluate(fn),label);
  const shot=async label=>{await page.evaluate(()=>window.scrollTo(0,0));await page.locator('.private-cover img,.album-sheet .cov img,.f15-hifi-cover img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode().catch(()=>{}))));await page.screenshot({path:'visual-results/f18-'+label+'-'+engine+'.png',animations:'disabled'});};
- const fit=async label=>check(()=>document.documentElement.scrollWidth<=innerWidth+1,label+' overflow');
+ const fit=async label=>{await check(()=>document.documentElement.scrollWidth<=innerWidth+1,label+' overflow');await check(()=>{const h=document.querySelector('.private-hero');if(!h||!h.getBoundingClientRect().height)return true;const bounds=h.getBoundingClientRect();return [...h.querySelectorAll('.private-cover,.f18-hero-listen button')].every(e=>e.getBoundingClientRect().bottom<=bounds.bottom-6)},label+' hero clipping');};
  fs.mkdirSync('visual-results',{recursive:true});
  // Dark palette, hero layout, direct density control and contextual menu.
  assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#c5ab83');

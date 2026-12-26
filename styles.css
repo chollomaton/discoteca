@@ -2226,7 +2226,7 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
 
 /* Editorial front page. No full-size background downloads: the hero uses registered color. */
 :root[data-visual="premium"] .private-hero{
- isolation:isolate;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);min-height:0;
+ isolation:isolate;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);min-height:0;max-height:none;
  background:radial-gradient(ellipse at 93% 22%,#514232 0,transparent 58%),linear-gradient(115deg,#17171a 12%,#252126 100%);
  color:#f2efe9;padding:26px clamp(22px,3vw,42px);gap:clamp(16px,3vw,38px);
  border:1px solid #e6d3b521;border-radius:20px;box-shadow:0 12px 30px #0002;margin-bottom:12px;
@@ -2246,7 +2246,7 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
 :root[data-visual="premium"] .f18-hero-listen{margin-top:8px}
 :root[data-visual="premium"] .f18-hero-listen .collection-action{display:inline-flex;justify-content:center;min-height:42px;width:min(100%,320px);border:1px solid #d5bc9080;border-radius:8px;background:#c5ab83;color:#171513;font-weight:700;font-size:13px}
 :root[data-visual="premium"] .f18-hero-listen .collection-action:hover{background:#ddc39c}
-:root[data-visual="premium"] .private-covers{grid-template-columns:minmax(0,1.28fr) repeat(2,minmax(0,.86fr));align-items:center;gap:12px;padding:0;max-width:none}
+:root[data-visual="premium"] .private-covers{grid-template-columns:minmax(0,1.28fr) repeat(2,minmax(0,.86fr));align-items:center;gap:12px;padding:0;max-width:620px;width:100%;justify-self:center}
 :root[data-visual="premium"] .private-cover:nth-child(2){transform:none}
 :root[data-visual="premium"] .private-cover>span{border-radius:5px;border:1px solid #eee8de20;box-shadow:0 10px 24px #0005;transition:transform .19s ease,box-shadow .19s ease;max-height:none}
 :root[data-visual="premium"] .private-cover:hover>span{transform:translateY(-3px);box-shadow:0 18px 30px #0006}
@@ -2337,7 +2337,7 @@ body.modosel .f18-tile-menu{display:none!important}
 :root[data-visual="premium"] .f15-hifi-cover{border-radius:6px}
 :root[data-visual="premium"] .f15-hifi-info h3{font-family:var(--f18-editorial);font-weight:400;letter-spacing:-.045em;line-height:1.06}
 :root[data-visual="premium"] .sheet.f16-exhibition{
- --txt:#f2efe9;--txt2:#c3b9ab;--txt3:#978e82;--elev:#1c1c20;--sunk:#111113;--blue:#c5ab83;--blue-h:#ddc39c;--f18-on-accent:#171513;
+ --txt:#f5f2eb;--txt2:#c3b9ab;--txt3:#978e82;--elev:#1c1c20;--sunk:#111113;--blue:#c5ab83;--blue-h:#ddc39c;--f18-on-accent:#171513;
  background:radial-gradient(ellipse at 14% 20%,rgba(var(--f16-ambient,112,92,66),.26),transparent 58%),linear-gradient(150deg,#242124,#111113 68%);
 }
 :root[data-visual="premium"] .f16-exhibition .sheet-hd,:root[data-visual="premium"] .f16-exhibition .sheet-ft{background:#171719ee}
@@ -2353,7 +2353,7 @@ body.modosel .f18-tile-menu{display:none!important}
  :root[data-visual="premium"] .page{padding-inline:14px}
  :root[data-visual="premium"] .nav{background:var(--glass)}
  :root[data-visual="premium"] .nav .logo h1{font-size:19px}
- :root[data-visual="premium"] .private-hero{grid-template-columns:1fr;padding:18px 15px 15px;gap:18px;border-radius:14px}
+ :root[data-visual="premium"] .private-hero{display:grid;grid-template-columns:1fr;padding:18px 15px 15px;gap:18px;border-radius:14px}
  :root[data-visual="premium"] .private-intro h2{font-size:44px}
  :root[data-visual="premium"] .private-edition{margin-bottom:7px}
  :root[data-visual="premium"] .private-metrics{margin-bottom:11px}
