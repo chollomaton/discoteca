@@ -1,0 +1,61 @@
+import {chromium,webkit,firefox} from 'playwright';
+import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {createServer} from 'node:http';
+const engine=process.env.F15_BROWSER||'chromium',root=process.cwd();
+const server=createServer((req,res)=>{try{
+ const filePath=path.resolve(root,'.'+new URL(req.url,'http://local').pathname),f=fs.statSync(filePath).isDirectory()?path.join(filePath,'index.html'):filePath;
+ if(!f.startsWith(root+path.sep)||f.endsWith('/datos.json'))throw Error('real collection prohibited');
+ res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webmanifest':'application/manifest+json'})[path.extname(f)]||'text/html');res.end(fs.readFileSync(f));
+}catch{res.statusCode=404;res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
+const browser=await ({chromium,webkit,firefox}[engine]).launch({headless:true});
+const fixture=Array.from({length:182},(_,i)=>({id:'s'+i,titulo:['Horizonte lunar','Onda de medianoche','El sonido del silencio','Luz del norte','Tiempo suspendido','Cinta de estudio'][i%6]+' '+String(i+1).padStart(3,'0'),artista:['Estudio Ámbar','Norte Magnético','Julio Vega','Trío Horizonte','Colectivo Atlas','Dúo Niebla'][i%6],formato:i%2?'CD':'Vinilo',lista:i>=180?'deseos':'coleccion',fechaAlta:'2025-01-01T00:00:00.000Z',mod:'2025-01-01T00:00:00.000Z',valoracion:i%5,escuchas:i%3,discogsReleaseId:String(9000+i),'año':'2001',genero:['Jazz','Rock','Electrónica'][i%3],sello:'Edición de prueba',tracklist:[{titulo:'Primera toma',duracion:'4:12'},{titulo:'Segunda toma',duracion:'5:25'}],color:['87,68,49','20,61,72','93,45,38'][i%3],notas:'Fixture local'}));
+try{
+ const ctx=await browser.newContext({viewport:{width:1440,height:1000},colorScheme:'dark',reducedMotion:'reduce',serviceWorkers:'block'});
+ await ctx.addInitScript(discs=>{
+  if(localStorage.getItem('discoteca.local.v4'))return;
+  const colors=[['#141c22','#ca8f55'],['#151923','#81b6b9'],['#211a20','#d28569'],['#211b17','#e1bf87'],['#172327','#abc2a0'],['#211b2a','#bc9acc']];
+  // Original synthetic artwork for QA only; no external artwork or protected user data.
+  const covers=colors.map(([dark,light],i)=>{const c=document.createElement('canvas');c.width=c.height=480;const g=c.getContext('2d');const grad=g.createLinearGradient(0,0,480,480);grad.addColorStop(0,dark);grad.addColorStop(1,light);g.fillStyle=grad;g.fillRect(0,0,480,480);g.strokeStyle=light;g.lineWidth=2;for(let j=0;j<14;j++){g.beginPath();g.ellipse(245+i*7,210,42+j*13,42+j*13,i*.15,0,Math.PI*2);g.stroke();}g.fillStyle=dark;g.fillRect(0,360,480,120);g.fillStyle='#efe9df';g.font='600 25px Georgia';g.fillText(['HORIZONTE','MEDIANOCHE','SILENCIO','NORTE','TIEMPO','ESTUDIO'][i],24,411);g.font='15px Arial';g.fillText('Grabación de ensayo • '+(i+1),25,440);return c.toDataURL('image/jpeg',.84);});
+  const thumbs=covers.map((src,i)=>{const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d');g.fillStyle=colors[i][0];g.fillRect(0,0,160,160);g.strokeStyle=colors[i][1];g.lineWidth=2;for(let j=0;j<7;j++){g.beginPath();g.arc(80,80,10+j*10,0,Math.PI*2);g.stroke();}return c.toDataURL('image/jpeg',.75);});discs.forEach((d,i)=>d.portada=i<12?covers[i%6]:thumbs[i%6]);localStorage.setItem('discoteca.local.v4',JSON.stringify({version:4,discos:discs,borrados:[]}));
+ },fixture);
+ let requests=0,puts=0;await ctx.route('https://**/*',r=>{requests++;if(r.request().method()==='PUT')puts++;return r.abort();});
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(url);await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===182&&document.querySelector('.f18-results'));
+ const before=await page.evaluate(()=>JSON.stringify(DB));const raw=await page.evaluate(()=>localStorage.getItem('discoteca.local.v4'));
+ const check=async(fn,label)=>assert(await page.evaluate(fn),label);
+ const shot=async label=>{await page.evaluate(()=>window.scrollTo(0,0));await page.locator('.private-cover img,.album-sheet .cov img,.f15-hifi-cover img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode().catch(()=>{}))));await page.screenshot({path:'visual-results/f18-'+label+'-'+engine+'.png',animations:'disabled'});};
+ const fit=async label=>{await check(()=>document.documentElement.scrollWidth<=innerWidth+1,label+' overflow');await check(()=>{const h=document.querySelector('.private-hero');if(!h||!h.getBoundingClientRect().height)return true;const bounds=h.getBoundingClientRect();return [...h.querySelectorAll('.private-cover,.f18-hero-listen button')].every(e=>e.getBoundingClientRect().bottom<=bounds.bottom-6)},label+' hero clipping');};
+ fs.mkdirSync('visual-results',{recursive:true});
+ // Dark palette, hero layout, direct density control and contextual menu.
+ assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#c5ab83');
+ assert.equal(await page.locator('#nav').evaluate(x=>getComputedStyle(x).backgroundColor),'rgb(25, 25, 28)');
+ assert.equal(await page.locator('.f18-hero-listen [data-collection-action="sesion"]').count(),1);
+ assert.equal(await page.locator('.f18-home-tools button').count(),7);
+ assert.match(await page.locator('.f18-results').innerText(),/1–120 de 180/);
+ await page.evaluate(()=>{readOnly=false;document.body.classList.remove('ro');syncState='ok';syncMsg='';pintarSync();paintCol();});
+ await shot('desktop-dark');await fit('desktop dark');
+ await page.locator('#f18Density').selectOption('compacta');const compact=await page.locator('#board .grid').evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length);
+ await page.locator('#f18Density').selectOption('grande');const large=await page.locator('#board .grid').evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length);assert(compact>large);
+ await page.locator('#f18Density').selectOption('equilibrada');
+ await page.locator('.tile .f18-tile-menu').first().focus();await page.keyboard.press('Enter');await page.getByRole('dialog',{name:/Acciones ·/}).waitFor();await page.keyboard.press('Escape');
+ await page.locator('[data-premium-album]').first().click();await page.locator('.album-sheet .private-personal').waitFor();await shot('detail-dark');await page.keyboard.press('Escape');
+ await page.evaluate(()=>pantallaHifiF15('s0'));await page.getByRole('dialog',{name:/Escucha Hi-Fi ·/}).waitFor();await page.locator('#f16Exposicion').click();await shot('hifi-dark');await page.keyboard.press('Escape');
+ await page.evaluate(()=>aplicarTema('claro'));assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#785b33');await shot('desktop-light');
+ await page.locator('#tabs [data-v="db"]').click();await page.locator('#f18Retomar').waitFor();await shot('settings-light');
+ await page.locator('#tabs [data-v="stats"]').click();await shot('statistics-light');
+ await page.locator('#tabs [data-v="col"]').click();await page.evaluate(()=>aplicarTema('oscuro'));
+ // Adaptive small screens and accessible density/menu actions.
+ for(const w of [1100,768,390,320]){await page.setViewportSize({width:w,height:844});await page.waitForFunction(w=>innerWidth===w,w);await fit('viewport '+w);}
+ await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>innerWidth===390);await shot('mobile-dark');
+ // Retain page, position and filters on reload; search text is intentionally not persisted.
+ await page.setViewportSize({width:1440,height:1000});await page.waitForFunction(()=>innerWidth===1440);await page.locator('[data-pagina="1"]').click();await page.waitForFunction(()=>paginaBiblioteca===1);
+ await page.evaluate(()=>window.scrollTo(0,800));await page.waitForFunction(()=>scrollY>700);await page.reload();
+ await page.waitForFunction(()=>cargaColeccion==='auth_required'&&paginaBiblioteca===1&&scrollY>650);assert.match(await page.locator('.f18-results').innerText(),/121–180 de 180/);
+ await page.locator('#tabs [data-v="wish"]').click();await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required'&&view==='wish');assert(await page.locator('#wishBody').isVisible());
+ await page.locator('#tabs [data-v="col"]').click();await page.locator('#q').fill('Norte');await page.waitForFunction(()=>document.querySelector('.f18-results')?.textContent.includes('Resultados'));await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required');assert.equal(await page.locator('#q').inputValue(),'');
+ await page.locator('#tabs [data-v="db"]').click();await page.locator('#f18Retomar').click();assert.equal(await page.locator('#f18Retomar').getAttribute('aria-pressed'),'false');await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required'&&view==='col');
+ assert.equal(await page.evaluate(()=>JSON.stringify(DB)),before);assert.equal(await page.evaluate(()=>localStorage.getItem('discoteca.local.v4')),raw);assert.equal(puts,0);assert.equal(requests,0);assert.deepEqual(errors,[]);
+ await ctx.close();
+ const noData=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'});await noData.route('https://**/*',r=>r.abort());await noData.addInitScript(()=>localStorage.setItem('discoteca.vista.f18',JSON.stringify({v:'wish',pagina:0,y:500,firma:'{}'})));const p=await noData.newPage();await p.goto(url);await p.waitForFunction(()=>cargaColeccion==='auth_required'&&view==='col');await p.locator('#tabs [data-v="wish"]').click();assert.match(await p.locator('#wishBody').innerText(),/Conecta GitHub/);await p.locator('#tabs [data-v="stats"]').click();assert.match(await p.locator('#statsBody').innerText(),/Conecta GitHub/);await noData.close();
+ console.log('F18 '+engine+': Signature dark/light, artwork, 4 breakpoints, density, context, pager/scroll/view, no-token, opt-out, no writes/network PASS');
+}finally{await browser.close();await new Promise(r=>server.close(r));}

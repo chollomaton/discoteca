@@ -286,7 +286,7 @@ function resumenUso(ds, hoy){
 }
 function paintStats(){
   var box = document.getElementById('statsBody');
-  if(!box) return;
+  if(!box||pintarVistaNoDisponibleF18(box)) return;
   var ds = coleccion();
   if(!ds.length){ box.innerHTML = '<div class="blank">' + I.music + '<h3>Sin datos</h3><p>Añade discos para ver tus estadísticas.</p></div>'; return; }
 

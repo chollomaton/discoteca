@@ -24,9 +24,9 @@ function aplicarAparienciaF15(cambio){
 }
 function controlesAparienciaF15(){
   var a=aparienciaF15();
-  return '<div class="card f15-apariencia"><div class="fila"><div><div class="ft">Diseño de Discoteca</div><div class="fs">Elige la presentación de tu biblioteca.</div></div><button type="button" class="btn sm" id="f15Visual">'+(a.visual==='premium'?'Volver a clásica':'Usar Private Edition')+'</button></div><div class="fila"><div><div class="ft">Tamaño de las portadas</div><div class="fs">Preferencia de este dispositivo</div></div><div class="seg" id="f15Densidad" aria-label="Tamaño de portadas">'
-    +[['compacta','Compacta'],['equilibrada','Normal'],['grande','Grande']].map(function(x){return '<button type="button" data-density="'+x[0]+'" aria-pressed="'+(x[0]===a.densidad)+'" class="'+(x[0]===a.densidad?'on':'')+'">'+x[1]+'</button>';}).join('')
-    +'</div></div><div class="fila"><div><div class="ft">Ficha estudio</div><div class="fs">Portada protagonista y ambiente de color. Sin cambiar tus datos.</div></div><button type="button" class="btn sm" id="f15Estudio" aria-pressed="'+a.estudio+'">'+(a.estudio?'Activada':'Activar')+'</button></div><div class="fila"><div><div class="ft">Modo concentración</div><div class="fs">Oculta resúmenes y sugerencias, no los avisos de sincronización.</div></div><button type="button" class="btn sm" id="f15Concentracion" aria-pressed="'+a.concentracion+'">'+(a.concentracion?'Activado':'Activar')+'</button></div><div class="fila"><div><div class="ft">Audiophile Edition</div><div class="fs">Historial, Discogs, compra y paletas</div></div><button type="button" class="btn sm" id="f16Centro">Abrir herramientas</button></div><div class="fila"><button type="button" class="btn sm" id="f15ResetVista">Restablecer filtros y vista</button></div></div>';
+  return '<div class="card f15-apariencia"><div class="fila"><div><div class="ft">Diseño de Discoteca</div><div class="fs">Elige la presentación de tu biblioteca.</div></div><button type="button" class="btn sm" id="f15Visual">'+(a.visual==='premium'?'Volver a clásica':'Usar Signature Edition')+'</button></div><div class="fila"><div><div class="ft">Tamaño de las portadas</div><div class="fs">Preferencia de este dispositivo</div></div><div class="seg" id="f15Densidad" aria-label="Tamaño de portadas">'
+    +[['compacta','Compacta'],['equilibrada','Equilibrada'],['grande','Cinemática']].map(function(x){return '<button type="button" data-density="'+x[0]+'" aria-pressed="'+(x[0]===a.densidad)+'" class="'+(x[0]===a.densidad?'on':'')+'">'+x[1]+'</button>';}).join('')
+    +'</div></div>'+controlesRetomarF18(a.visual)+'<div class="fila"><div><div class="ft">Ficha estudio</div><div class="fs">Portada protagonista y ambiente de color. Sin cambiar tus datos.</div></div><button type="button" class="btn sm" id="f15Estudio" aria-pressed="'+a.estudio+'">'+(a.estudio?'Activada':'Activar')+'</button></div><div class="fila"><div><div class="ft">Modo concentración</div><div class="fs">Oculta resúmenes y sugerencias, no los avisos de sincronización.</div></div><button type="button" class="btn sm" id="f15Concentracion" aria-pressed="'+a.concentracion+'">'+(a.concentracion?'Activado':'Activar')+'</button></div><div class="fila"><div><div class="ft">Audiophile Edition</div><div class="fs">Historial, Discogs, compra y paletas</div></div><button type="button" class="btn sm" id="f16Centro">Abrir herramientas</button></div><div class="fila"><button type="button" class="btn sm" id="f15ResetVista">Restablecer filtros y vista</button></div></div>';
 }
 function alternarConcentracionF15(){
   var a=aplicarAparienciaF15({concentracion:!aparienciaF15().concentracion}),b=document.getElementById('f15Concentracion');
@@ -35,9 +35,10 @@ function alternarConcentracionF15(){
 }
 function enlazarAparienciaF15(box){
   var centro=box.querySelector('#f16Centro');if(centro)centro.onclick = centroF16;
-  var visual=box.querySelector('#f15Visual');if(visual)visual.onclick = function(){var a=aplicarAparienciaF15({visual:aparienciaF15().visual==='premium'?'clasica':'premium'});visual.textContent=a.visual==='premium'?'Volver a clásica':'Usar Private Edition';};
+  var visual=box.querySelector('#f15Visual');if(visual)visual.onclick = function(){var a=aplicarAparienciaF15({visual:aparienciaF15().visual==='premium'?'clasica':'premium'});visual.textContent=a.visual==='premium'?'Volver a clásica':'Usar Signature Edition';};
   var foco=box.querySelector('#f15Concentracion');if(foco)foco.onclick = alternarConcentracionF15;
-  var reset=box.querySelector('#f15ResetVista');if(reset)reset.onclick = function(){aplicarFiltros({});};
+  var reset=box.querySelector('#f15ResetVista');if(reset)reset.onclick = function(){borrarVistaF18();aplicarFiltros({});};
+  var retomar=box.querySelector('#f18Retomar');if(retomar)retomar.onclick = function(){var on=!retomarF18();try{localStorage.setItem(K_RETOMAR_F18,on?'si':'no');}catch(e){return;}if(!on)borrarVistaF18();retomar.setAttribute('aria-pressed',String(on));retomar.textContent=on?'Activado':'Desactivado';};
   box.querySelectorAll('[data-density]').forEach(function(b){b.onclick = function(){
     aplicarAparienciaF15({densidad:b.dataset.density});
     box.querySelectorAll('[data-density]').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on));});
@@ -456,4 +457,53 @@ function prepararBusquedaAjustesF17(box,seleccion){
   q.oninput = pinta;clear.onclick = function(){q.value='';pinta();q.focus();};
   q.onkeydown = function(e){if(e.key==='Escape'&&q.value){e.stopPropagation();q.value='';pinta();}};
   pinta();if(seleccion){q.focus({preventScroll:true});try{q.setSelectionRange(seleccion[0],seleccion[1]);}catch(e){}}
+}
+
+/* F18: only non-sensitive, local view state. Saved filters use the existing v1 preference;
+   transient text searches, settings dialogs, credentials and collection data are never stored here. */
+var K_VISTA_F18='discoteca.vista.f18',K_RETOMAR_F18='discoteca.retomar.f18';
+function retomarF18(){try{return localStorage.getItem(K_RETOMAR_F18)!=='no';}catch(e){return false;}}
+function borrarVistaF18(){try{localStorage.removeItem(K_VISTA_F18);}catch(e){}}
+function controlesRetomarF18(visual){return visual==='premium'?'<div class="fila"><div><div class="ft">Retomar la última vista</div><div class="fs">Recuerda página, posición y sección en este dispositivo. Las búsquedas escritas no se guardan.</div></div><button type="button" class="btn sm" id="f18Retomar" aria-pressed="'+retomarF18()+'">'+(retomarF18()?'Activado':'Desactivado')+'</button></div>':'';}
+function firmaVistaF18(){var f=filtrosActuales();delete f.q;return JSON.stringify(f);}
+function validarVistaF18(x){
+  if(!x||!['col','wish','stats'].includes(x.v)||!Number.isInteger(x.pagina)||x.pagina<0||x.pagina>1000||!Number.isFinite(x.y)||x.y<0||x.y>2000000||typeof x.firma!=='string'||x.firma.length>5000)return null;
+  return {v:x.v,pagina:x.pagina,y:x.y,firma:x.firma};
+}
+function vistaDisponibleF18(){return DB.discos.length>0&&aparienciaF15().visual==='premium'&&retomarF18();}
+function guardarVistaF18(){
+  if(!vistaDisponibleF18())return;
+  var v=['col','wish','stats'].includes(view)?view:'col',sinBusqueda=!(document.getElementById('q')||{}).value;
+  var e={v:v,pagina:v==='col'&&sinBusqueda&&view==='col'?paginaBiblioteca:0,y:v===view&&(v!=='col'||sinBusqueda)?Math.max(0,Math.round(window.scrollY||0)):0,firma:firmaVistaF18()};
+  try{localStorage.setItem(K_VISTA_F18,JSON.stringify(e));}catch(e){}
+}
+function prepararVistaF18(){
+  if(!vistaDisponibleF18())return null;
+  var x;try{x=validarVistaF18(JSON.parse(localStorage.getItem(K_VISTA_F18)||'null'));}catch(e){return null;}
+  if(!x)return null;
+  view=x.v;
+  if(x.v==='col'&&x.firma===firmaVistaF18()){paginaBiblioteca=x.pagina;firmaPaginaBiblioteca=JSON.stringify(filtrosActuales());}
+  else if(x.v==='col')x.y=0;
+  return x;
+}
+function instalarVistaF18(x){
+  if(instalarVistaF18.lista)return;instalarVistaF18.lista=true;
+  try{if(aparienciaF15().visual==='premium'&&retomarF18())history.scrollRestoration='manual';}catch(e){}
+  window.addEventListener('pagehide',guardarVistaF18);
+  document.addEventListener('visibilitychange',function(){if(document.hidden)guardarVistaF18();});
+  if(!x)return;
+  // Wait for the initial render; render the remainder of this bounded page before restoring scroll.
+  requestAnimationFrame(function(){requestAnimationFrame(function(){
+    if(!vistaDisponibleF18()||view!==x.v)return;
+    if(x.v==='col'&&x.y>0&&_paginacion.cargarHasta&&_paginacion.lista.length)_paginacion.cargarHasta(_paginacion.lista.length-1);
+    window.scrollTo({top:Math.min(x.y,Math.max(0,document.documentElement.scrollHeight-innerHeight)),behavior:'auto'});
+  });});
+}
+
+function pintarVistaNoDisponibleF18(box){
+  if(aparienciaF15().visual!=='premium'||DB.discos.length||cargaColeccion==='empty_confirmed')return false;
+  var msg=cargaColeccion==='loading'?'Cargando colección…':!configurado()?'Conecta GitHub para cargar tu colección':'No se ha podido cargar tu colección';
+  box.innerHTML='<div class="blank"><h3>'+msg+'</h3><p>Tu colección no se ha reemplazado.</p>'+(!configurado()?'<button type="button" class="btn pri" data-f18-connect>Conectar GitHub</button>':'')+'</div>';
+  var b=box.querySelector('[data-f18-connect]');if(b)b.onclick = pantallaSync;
+  return true;
 }

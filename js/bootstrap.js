@@ -39,7 +39,8 @@ function montarEventos(){
   byId('q').setAttribute('aria-label','Buscar en la colección');
   ['selGroup','sortBy','fGenre'].forEach(function(id,i){byId(id).setAttribute('aria-label',['Agrupar','Orden','Género'][i]);});
   byId('btnSel').setAttribute('aria-pressed','false');
-  setView(view);
+  var vistaF18=prepararVistaF18();
+  setView(view);instalarVistaF18(vistaF18);
   byId('btnAdd').onclick = function(){ openForm(null); };
   byId('btnAddMob').onclick = function(){ openForm(null); };
   byId('qClear').onclick = function(){

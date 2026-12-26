@@ -7,7 +7,7 @@ const fail=(m)=>{console.error('✗ '+m);process.exitCode=1;};
 const ok=(m)=>console.log('✓ '+m);
 const assert=(c,m)=>c?ok(m):fail(m);
 
-assert(/var CACHE = 'discoteca-v69'/.test(sw),'service worker usa discoteca-v69');
+assert(/var CACHE = 'discoteca-v70'/.test(sw),'service worker usa discoteca-v70');
 assert(/e\.respondWith\(obtenerShell\('\.\/index\.html'\)\)/.test(sw)&&/function obtenerShell\(asset\)\{\s*return caches\.open\(CACHE\)/.test(sw),
   'navegación busca index.html solo en la caché activa');
 assert(/if\(indexShell>=0\)\{e\.respondWith\(obtenerShell\(SHELL\[indexShell\]\)\)/.test(sw),'assets de shell usan recuperación verificada');
