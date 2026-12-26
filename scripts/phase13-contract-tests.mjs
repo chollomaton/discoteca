@@ -43,12 +43,17 @@ await ctx.restaurarCheckpoint();assert.equal(ctx.DB.discos[0].id,'d0');assert(ct
 const before=JSON.stringify(ctx.DB);fail=true;await ctx.restaurarCheckpoint();assert.equal(JSON.stringify(ctx.DB),before);assert.equal(writes,1,'failed checkpoint prevents mutation');
 fail=false;ctx.guardarLocalProtegido=async()=>{throw Error('disk full');};await ctx.restaurarCheckpoint();assert.equal(JSON.stringify(ctx.DB),before,'failed persistence rolls memory back');assert.equal(ctx.configuracionEnCurso,false);
 // Execute the actual worker install: mismatched assets must write nothing and never activate.
-const sw=fs.readFileSync('sw.js','utf8');let events={},puts=0,skips=0,corrupt=false;
-const swctx=vm.createContext({URL,Request,Response,Uint8Array,Array,Promise,Error,crypto:webcrypto,self:{registration:{scope:'https://example.test/'},addEventListener:(n,f)=>events[n]=f,skipWaiting:()=>skips++,clients:{claim:()=>{}}},location:{origin:'https://example.test'},fetch:async req=>new Response(corrupt?'bad':fs.readFileSync(new URL(req.url).pathname.slice(1))),caches:{open:async()=>({put:async()=>puts++}),keys:async()=>[]}});
+const sw=fs.readFileSync('sw.js','utf8');let events={},puts=0,skips=0,corrupt=false;const storage=new Map();
+const swctx=vm.createContext({URL,Request,Response,Uint8Array,Array,Promise,Error,crypto:webcrypto,self:{registration:{scope:'https://example.test/'},addEventListener:(n,f)=>events[n]=f,skipWaiting:()=>skips++,clients:{claim:()=>{}}},location:{origin:'https://example.test'},fetch:async req=>new Response(corrupt?'bad':fs.readFileSync(new URL(req.url).pathname.slice(1))),caches:{open:async()=>({put:async(key,response)=>{puts++;storage.set(String(key),response);},match:async key=>storage.get(String(key))?.clone()}),keys:async()=>[]}});
 // Relative Request URLs need a base in Node (browsers resolve against worker URL).
 swctx.Request=class extends Request{constructor(url,opts){super(new URL(url,'https://example.test/'),opts);}};
 vm.runInContext(sw,swctx);let pending;corrupt=true;events.install({waitUntil:p=>pending=p});await assert.rejects(pending);assert.equal(puts,0);assert.equal(skips,0);
 corrupt=false;events.install({waitUntil:p=>pending=p});await pending;assert.equal(puts,swctx.SHELL.length);assert.equal(skips,0);
+// A missing cache entry can only be recovered from verified bytes, never from a different release.
+const styleUrl='https://example.test/styles.css';storage.delete(styleUrl);let recovered;
+events.fetch({request:new Request(styleUrl),respondWith:p=>recovered=p});assert.equal(await (await recovered).text(),fs.readFileSync('styles.css','utf8'));assert(storage.has(styleUrl));
+storage.delete(styleUrl);corrupt=true;const shellWrites=puts;
+events.fetch({request:new Request(styleUrl),respondWith:p=>recovered=p});await assert.rejects(recovered,/incoherente/);assert.equal(puts,shellWrites);assert(!storage.has(styleUrl));corrupt=false;
 for(const p of ['https://example.test/datos.json','https://example.test/backups/a.json','https://api.github.com/a']){let intercepted=false;events.fetch({request:new Request(p),respondWith:()=>intercepted=true});assert(!intercepted,p);}
 let intercepted=false;events.fetch({request:new Request('https://example.test/styles.css',{headers:{Authorization:'Bearer fake'}}),respondWith:()=>intercepted=true});assert(!intercepted);
 const event=process.env.GITHUB_EVENT_PATH ? JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')) : {};

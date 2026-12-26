@@ -16,24 +16,46 @@ var SHELL = ['./index.html', './styles.css', './js/edition.js', './js/core.js', 
 var SHELL_HASHES = {"./index.html":"2bae94b4363c1dfad7d9038a915643acc8b58ef50bfca3133c68a201d4934e98","./styles.css":"6183c5620d896b5315ae08c327027ddd61ab1d69ecd271e9f7b6c8646a06f6d0","./js/edition.js":"05a9179522ab5600f4a4725c1397b6576b27db8a1dd9fb015e7ddd56199d2e91","./js/core.js":"4a1682442fc2d7b53a67b9cdd747c033d0456bce7278e690116fa58f6170003a","./js/library.js":"e356c114d0c8d0408260237de88526f8b9fd357964287b066c74b08b66b6131c","./js/transfer.js":"9ba14c5e8d2d75b732abfbf456398b504c7fbc3df29934c74be15cd93b721c81","./js/features.js":"5eaaad01af72d8a4c87fbe768cf8c26635e32747e7a36415c9487569e3084f3d","./js/metadata.js":"89379c8f3c76f610393e249d8d45fac407c07051c61fd09cf58726e19eed697e","./js/insights.js":"72d642fdc9e74e85da69ceb44cc250bc4b391445e1e5f74846698fa9251a2f98","./js/stats.js":"881a255742df76ae07c265d7e0336d1060191d55c49525d6143c40fea343adec","./js/settings.js":"8c31216efbd05ab74195ea0263565faaf8ad31965cbdc4ff99c4a4a3a6d8639f","./js/quality.js":"2eaa674ed77001e02acc13c0605f82f837dd8b4b6edb9a8e8eff86605694b2d6","./js/bootstrap.js":"c8b01bd698a5db15b808b49dc00584439b9e4290803eae8ba7f81e3578a2e484","./manifest.webmanifest":"6822de0b53c61950604936028b2bf68b8b808489beb9f83a1d58cb6ae9e675ef","./icon-192-v2.png":"30e6ca39a01723e31b07279b16218460bec66e56873cfe57d7e11f96751b36c3","./icon-512-v2.png":"d0999059f09cb76533ae26d70afbdbbb3f47b6beb7bbc95cf0e1868b05989dbb","./icon-512-maskable.png":"c9e9bf1037baab7a6715fb5cd3ef9ee29c51914ee7ef0b391c73a5e10c7216f6","./apple-touch-icon-v2.png":"ceaaf14c4e4fb852ceaf8db8720b67096242a960fc6b5f61a2be10a4d57482cb"};
 var SHELL_PATHS = SHELL.map(function(s){ return new URL(s, self.registration.scope).pathname; });
 
-self.addEventListener('install', function(e){
-  /* Sin skipWaiting() aquí: el service worker nuevo se queda "esperando" hasta
-     que la propia app (tras avisar al usuario) le pida saltar con el mensaje
-     'saltar' de abajo. Así nunca se activa una versión nueva sin que la persona
-     lo sepa y lo confirme. */
-  e.waitUntil(Promise.all(SHELL.map(function(asset){
-    return fetch(new Request(asset, {cache:'no-store'})).then(function(response){
-      if(!response.ok || response.type === 'opaque') throw new Error('Shell incompleto');
-      return response.clone().arrayBuffer().then(function(bytes){
-        return crypto.subtle.digest('SHA-256', bytes).then(function(hash){
-          var digest = Array.from(new Uint8Array(hash)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
-          if(digest !== SHELL_HASHES[asset]) throw new Error('Versión de asset incoherente');
-          return {asset:asset, response:response};
-        });
+/* Solo se sirve código de la generación activa, incluso si Safari/una cuota
+   elimina entradas del Cache Storage. Se verifica antes de escribir o servir. */
+function assetSeguro(asset){
+  var url=new URL(asset,self.registration.scope).href;
+  return fetch(new Request(url,{cache:'no-store'})).then(function(response){
+    if(!response.ok||response.type==='opaque')throw new Error('Shell incompleto');
+    return response.clone().arrayBuffer().then(function(bytes){
+      return crypto.subtle.digest('SHA-256',bytes).then(function(hash){
+        var digest=Array.from(new Uint8Array(hash)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+        if(digest!==SHELL_HASHES[asset])throw new Error('Versión de asset incoherente');
+        return response;
       });
     });
+  });
+}
+function almacenarShell(c,asset,response){
+  /* URL canónica y escrituras serializadas evitan carreras de CacheStorage. */
+  return c.put(new URL(asset,self.registration.scope).href,response);
+}
+function obtenerShell(asset){
+  return caches.open(CACHE).then(function(c){
+    return c.match(new URL(asset,self.registration.scope).href).catch(function(){return null;}).then(function(r){
+      if(r)return r;
+      return assetSeguro(asset).then(function(response){
+        /* Si se supera la cuota, sigue siendo posible abrir online con bytes
+           comprobados; nunca se remedia con datos.json ni otra generación. */
+        return almacenarShell(c,asset,response.clone()).catch(function(){}).then(function(){return response;});
+      });
+    });
+  },function(){return assetSeguro(asset);});
+}
+self.addEventListener('install', function(e){
+  /* La actualización queda en waiting hasta la confirmación de usuario.
+     Descargar y validar todo antes de escribir; no instalar un shell mixto. */
+  e.waitUntil(Promise.all(SHELL.map(function(asset){
+    return assetSeguro(asset).then(function(response){return {asset:asset,response:response};});
   })).then(function(assets){
-    return caches.open(CACHE).then(function(c){ return Promise.all(assets.map(function(a){ return c.put(a.asset, a.response); })); });
+    return caches.open(CACHE).then(function(c){
+      return assets.reduce(function(p,a){return p.then(function(){return almacenarShell(c,a.asset,a.response);});},Promise.resolve());
+    });
   }));
 });
 self.addEventListener('activate', function(e){
@@ -63,21 +85,14 @@ self.addEventListener('fetch', function(e){
   if(url.origin !== location.origin || /datos\.json/.test(url.pathname)) return;
   if(e.request.headers.has('Authorization')) return;
   if(e.request.mode === 'navigate'){
-    e.respondWith(
-      caches.open(CACHE).then(function(c){
-        return c.match('./index.html');
-      }).then(function(cacheado){
-        if(cacheado) return cacheado;
-        return fetch(e.request).catch(function(){ return Promise.reject('offline'); });
-      })
-    );
+    e.respondWith(obtenerShell('./index.html'));
     return;
   }
   if(SHELL_PATHS.indexOf(url.pathname) < 0 && url.pathname !== new URL('./zxing-0.21.3.js', self.registration.scope).pathname) return;
-  var esArchivoShell = SHELL_PATHS.indexOf(url.pathname) >= 0;
+  var indexShell=SHELL_PATHS.indexOf(url.pathname);
+  if(indexShell>=0){e.respondWith(obtenerShell(SHELL[indexShell]));return;}
   e.respondWith(
     caches.open(CACHE).then(function(c){ return c.match(e.request); }).then(function(cacheado){
-      if(esArchivoShell) return cacheado || Promise.reject(new Error('Shell incompleto'));
       var actualizar = fetch(e.request).then(function(r){
         if(r && r.ok){
           var copia = r.clone();

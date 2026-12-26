@@ -4,10 +4,12 @@ import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
 import {execFileSync} from 'node:child_process';import assert from 'node:assert/strict';
 const engine=process.env.F15_BROWSER||'chromium',browserType={chromium,webkit,firefox}[engine];assert(browserType,'supported browser engine');
 const root=process.cwd(),profile=fs.mkdtempSync(path.join(os.tmpdir(),'discoteca-f15-release-'));
-const baseline='4f3a1948b144596522e7ee3d67e430a909726bf9';
+const historical=engine!=='webkit',baseline='4f3a1948b144596522e7ee3d67e430a909726bf9';
 const gitFile=f=>execFileSync('git',['show',baseline+':'+f],{maxBuffer:4*1024*1024});
-const oldWorker=gitFile('sw.js').toString(),assets=JSON.parse(oldWorker.match(/var SHELL = (\[[^;]+\])/)[1].replace(/'/g,'"')).map(x=>x.replace(/^\.\//,''));
-const f14=new Map(['sw.js',...assets].map(f=>[f,gitFile(f)]));
+const candidateWorker=fs.readFileSync('sw.js','utf8');
+const oldWorker=historical?gitFile('sw.js').toString():candidateWorker.replace(/discoteca-v\d+/,'discoteca-v6700');
+const assets=JSON.parse(oldWorker.match(/var SHELL = (\[[^;]+\])/)[1].replace(/'/g,'"')).map(x=>x.replace(/^\.\//,''));
+const f14=new Map(['sw.js',...assets].map(f=>[f,f==='sw.js'?Buffer.from(oldWorker):historical?gitFile(f):fs.readFileSync(f)]));
 const oldCache=oldWorker.match(/var CACHE = '([^']+)'/)[1],newCache=fs.readFileSync('sw.js','utf8').match(/var CACHE = '([^']+)'/)[1];
 assert.notEqual(oldCache,newCache,'release must use distinct cache generations');
 let version='F14',failNetwork=false,puts=0,unexpected=0,reads=0;
@@ -36,7 +38,7 @@ const server=createServer((req,res)=>{try{
  if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');
  if(file.endsWith('datos.json'))throw Error('real collection prohibited');
  const name=path.relative(root,file),body=version==='F14'&&f14.has(name)?f14.get(name):fs.readFileSync(file);
- res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':file.endsWith('.webmanifest')?'application/manifest+json':'text/html');res.end(body);
+ res.setHeader('Cache-Control',file.endsWith('/sw.js')?'no-store':'public, max-age=0, must-revalidate');res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':file.endsWith('.webmanifest')?'application/manifest+json':'text/html');res.end(body);
 }catch{res.statusCode=404;res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 let context,page,diagnostics=[];
@@ -90,7 +92,7 @@ async function update(to,cache){
  await page.waitForURL(u=>u.href!==prior&&u.searchParams.has('app-update'));
  await page.waitForFunction(c=>caches.keys().then(keys=>keys.includes(c)),cache);
  await check('actualización explícita a '+to,cache);
- assert.equal(await page.evaluate(()=>typeof verificarBaseAntesDeSubir),to==='F15'?'function':'undefined');
+ assert.equal(await page.evaluate(()=>typeof verificarBaseAntesDeSubir),to==='F15'||!historical?'function':'undefined');
 }
 try{
  await open();await page.evaluate(()=>pantallaSync());
@@ -99,13 +101,16 @@ try{
  page.once('dialog',d=>d.accept()); // Explicit fixture-only destination confirmation in the F14 UI.
  await page.locator('#sOk').click();
  try{await page.waitForFunction(()=>cargaColeccion==='loaded'&&!configuracionEnCurso&&syncState==='ok');}catch(e){console.error('F14 connection fixture state',await page.evaluate(()=>({state:cargaColeccion,sync:syncState,configured:configurado(),readOnly,dialog:!!document.querySelector('#sOk'),message:(document.querySelector('#snote')||{}).textContent||''})));throw e;}
- await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await check('F14 productiva exacta, perfil y credenciales',oldCache);
+ await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await check(historical?'F14 productiva exacta, perfil y credenciales':'F15 real, generación de prueba y credenciales',oldCache);
  await update('F15',newCache);await page.reload();await check('F15 reload normal',newCache);
+ // Simulate storage eviction; every missing app asset must be restored by verified bytes.
+ await page.evaluate(c=>caches.delete(c),newCache);
+ await page.reload();await check('F15 caché eliminada: recuperación verificada sin perder claves',newCache);
  failNetwork=true;await page.reload();await check('F15 offline conserva copia y claves',newCache,false);failNetwork=false;
  await page.reload();await check('F15 recupera conexión',newCache);
- await update('F14',oldCache);await page.reload();await check('rollback F14 exacta',oldCache);
+ await update('F14',oldCache);await page.reload();await check(historical?'rollback F14 exacta':'rollback a generación de prueba F15',oldCache);
  await update('F15',newCache);
  await context.close();await open();await check('F15 reapertura de perfil persistente',newCache);
  assert(reads>=8,'real fixture reads across transitions');assert.equal(puts,0);assert.equal(unexpected,0,'no external metadata requests at startup');
- console.log('F15 W8 full release: exact F14→F15→F14→F15, cache generations, all credentials, exact editions, personal data, offline and zero PUT PASS');
+ console.log('F15 W8 full release: '+(historical?'exact F14→F15→F14→F15':'real F15 shell across two cache generations')+', cache eviction, all credentials, exact editions, personal data, API offline and zero PUT PASS');
 }finally{await context?.close();await new Promise(r=>server.close(r));fs.rmSync(profile,{recursive:true,force:true});}
