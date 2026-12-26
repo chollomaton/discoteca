@@ -2073,7 +2073,7 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
 @media(min-width:1100px){
  :root[data-visual="premium"][data-f17-nav="compacta"]{--f17-nav-width:76px}
  :root[data-visual="premium"] .nav{width:var(--f17-nav-width);background:var(--f17-panel);color:var(--f17-ink);border-right:1px solid var(--f17-line);padding:0;box-shadow:none}
- :root[data-visual="premium"] .nav-in{padding:21px 12px 12px;gap:12px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;align-items:stretch}
+ :root[data-visual="premium"] .nav-in{padding:21px 12px 12px;gap:12px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;align-items:stretch;scroll-padding-bottom:72px}
  :root[data-visual="premium"] .f17-brand{display:flex;align-items:center;gap:5px;min-width:0;margin:0 0 2px}
  :root[data-visual="premium"] .nav .logo{margin:0;min-width:0;flex:1;gap:8px;align-items:center}
  :root[data-visual="premium"] .nav .logo .disc{width:34px;height:34px;flex-shrink:0}
@@ -2087,6 +2087,8 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
  :root[data-visual="premium"] .f17-primary,:root[data-visual="premium"] .f17-nav-group,:root[data-visual="premium"] .f17-utility,:root[data-visual="premium"] .f17-footer{display:flex!important;flex-direction:column;gap:4px;min-width:0}
  :root[data-visual="premium"] .f17-section-label{display:block!important;letter-spacing:.065em;text-transform:uppercase;font-size:10px;font-weight:700;color:var(--f17-muted);padding:2px 9px 5px}
  :root[data-visual="premium"] #tabs{gap:3px;flex-wrap:nowrap}
+ :root[data-visual="premium"] #tabs .f17-settings-icon{display:inline-block!important}
+ :root[data-visual="premium"] #tabs .f17-classic-settings-icon{display:none!important}
  :root[data-visual="premium"] #tabs button,
  :root[data-visual="premium"] .f17-nav-group button,
  :root[data-visual="premium"] .f17-utility .btn.icon{
@@ -2112,7 +2114,7 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
  :root[data-visual="premium"] #f17Filters button{min-height:38px}
  :root[data-visual="premium"] .f17-utility{gap:1px;margin-top:-8px}
  :root[data-visual="premium"] .f17-utility .btn.icon{min-height:38px}
- :root[data-visual="premium"] .f17-footer{margin-top:auto;padding-top:10px;border-top:1px solid var(--f17-line)}
+ :root[data-visual="premium"] .f17-footer{margin-top:auto;padding-top:10px;border-top:1px solid var(--f17-line);position:sticky;bottom:0;background:var(--f17-panel);z-index:1;flex-shrink:0}
  :root[data-visual="premium"] .nav .sync{display:flex;gap:9px;padding:10px;background:var(--f17-hover);color:var(--f17-ink);border:1px solid var(--f17-line);border-radius:10px;justify-content:flex-start;font-size:12px;white-space:normal;overflow-wrap:anywhere;min-height:44px}
  :root[data-visual="premium"] .nav .sync.err{color:var(--red);background:var(--f17-hover)}
  :root[data-visual="premium"] .nav .sync.local .dot{background:var(--orange)}
