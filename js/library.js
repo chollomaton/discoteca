@@ -1809,7 +1809,7 @@ function openDetail(id, desde, volverSesion, contexto){
     s.querySelector('.sheet-bd').prepend(retorno);
   }
   s.classList.add('album-sheet');
-  if(aparienciaF15().visual==='premium')fichaPremiumF15(s);
+  if(aparienciaF15().visual==='premium')fichaPremiumF15(s,d);
   var $ = function(q){ return s.querySelector(q); };
 
   var rgb=colorAmbienteLocal(d),tint=rgb?'linear-gradient(180deg, rgba('+rgb+',.30), rgba('+rgb+',.05))':'var(--sunk)';

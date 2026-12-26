@@ -1979,3 +1979,87 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
  :root[data-visual="premium"] .album-sheet .cov .caraA,
  :root[data-visual="premium"] .album-sheet .cov .caraB{transition:none!important}
 }
+
+/* F16 Audiophile: local palette, explicit tools, full-resolution artwork. */
+.f16-entry{display:inline-flex;align-items:center;min-height:44px;background:transparent;border:0;border-bottom:1px solid #ffffff50;padding:0 0 0;color:#e8ddd0;text-align:left;cursor:pointer}
+.f16-entry::after{content:'›';font-size:20px;margin-left:9px;line-height:1}
+.f16-entry:focus-visible,.f16-palette:focus-visible,.f16-result:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+:root[data-visual="premium"][data-f16-palette="nogal"] .private-hero{background:radial-gradient(ellipse at 95% 10%,#98714a,transparent 58%),linear-gradient(125deg,#211710,#4e3827)}
+:root[data-visual="premium"][data-f16-palette="oceano"] .private-hero{background:radial-gradient(ellipse at 95% 10%,#416b85,transparent 58%),linear-gradient(125deg,#10212c,#284754)}
+:root[data-visual="premium"][data-f16-palette="grafito"] .private-hero{background:radial-gradient(ellipse at 95% 10%,#61676a,transparent 58%),linear-gradient(125deg,#15191d,#33393e)}
+:root[data-visual="premium"][data-f16-palette="arte"] .private-hero{background:radial-gradient(ellipse at 95% 10%,rgba(var(--f16-ambient,112,92,66),.75),transparent 65%),linear-gradient(125deg,#151b21,#303b39)}
+.f16-dashboard,.f16-palettes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.f16-result{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;width:100%;min-width:0;min-height:56px;padding:15px;margin:6px 0;border:1px solid var(--sep);border-radius:13px;background:var(--elev);color:var(--txt);font:inherit;text-decoration:none;overflow-wrap:anywhere;cursor:pointer}
+.f16-result strong{font-size:15px;font-weight:650}.f16-result span{font-size:13px;color:var(--txt2);line-height:1.45}
+.f16-dashboard .f16-result{margin:0;min-height:84px;justify-content:center}
+.f16-art-stage{display:grid;place-items:center;min-height:120px;background:#15191b;border-radius:14px;overflow:hidden;color:#ddd;padding:12px}
+.f16-art-stage img{width:100%;max-height:62vh;object-fit:contain;display:block}
+.f16-detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 8px}
+.f16-detail-actions .btn,.f16-palette{min-height:44px}
+.private-artist-art.f16-artist-photo{display:block}
+.private-artist-art.f16-artist-photo img{width:100%;height:100%;object-fit:cover;opacity:.85}
+.f16-photo-status{overflow-wrap:anywhere}
+.f16-kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--sep);overflow-wrap:anywhere}
+.f16-kv span{color:var(--txt2);min-width:0}.f16-kv strong{text-align:right;min-width:0}
+.f16-comparison{border:1px solid var(--sep);border-radius:12px;overflow:hidden;margin:12px 0}
+.f16-compare-head,.f16-compare-row{display:grid;grid-template-columns:minmax(0,.8fr) repeat(2,minmax(0,1fr));gap:8px;align-items:start;padding:11px 9px;overflow-wrap:anywhere}
+.f16-compare-head{background:var(--sunk);font-size:12px}.f16-compare-row{border-top:1px solid var(--sep);font-size:13px}
+.f16-compare-row.diff{box-shadow:inset 3px 0 var(--orange);background:var(--sunk)}.f16-compare-row>span:first-child{color:var(--txt2)}
+.f16-year-hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:16px;border-radius:14px;background:var(--sunk);margin:12px 0}
+.f16-year-hero>strong{font-size:clamp(38px,8vw,66px);letter-spacing:-.06em}.f16-year-hero>div{flex:1;min-width:150px}
+.f16-month{display:grid;grid-template-columns:34px minmax(0,1fr) 64px;gap:8px;align-items:center;padding:6px 0;font-size:12px}
+.f16-month>div{display:grid;gap:3px}.f16-month i,.f16-month b{height:5px;border-radius:5px;display:block;background:var(--blue)}.f16-month b{background:var(--orange)}.f16-month small{text-align:right}
+.f16-palette{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--sep);border-radius:12px;color:var(--txt);background:var(--elev);font:inherit;text-align:left;cursor:pointer}
+.f16-palette[aria-pressed="true"]{border:2px solid var(--blue)}.f16-palette i{width:28px;height:28px;flex:0 0 28px;border-radius:50%;background:#75513f}
+.f16-palette[data-palette="nogal"] i{background:#795535}.f16-palette[data-palette="oceano"] i{background:#416b85}.f16-palette[data-palette="grafito"] i{background:#555d65}.f16-palette[data-palette="arte"] i{background:conic-gradient(#765745,#477999,#849255,#765745)}
+.f16-history{border-bottom:1px solid var(--sep);padding:14px 0;overflow-wrap:anywhere}
+.f16-history small{display:block;color:var(--txt2);font-size:12px;margin:5px 0}
+.f16-history-diff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.f16-history-diff span{background:var(--sunk);border-radius:8px;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.f16-history-diff span:first-child{border-left:3px solid var(--orange)}.f16-history-diff span:last-child{border-left:3px solid var(--green)}
+.f15-hifi-cover #f16HifiArte{display:block;margin:10px auto 0}
+.sheet.f16-exhibition{width:100%;max-width:100%;max-height:100dvh;border-radius:0}
+.f16-exhibition .f15-hifi{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:clamp(16px,4vw,48px)}
+.f16-exhibition .f15-hifi-cover img{max-height:65vh;object-fit:contain}
+.f16-exhibition .f15-hifi-info h3{font-size:clamp(24px,4vw,52px);line-height:1.05;overflow-wrap:anywhere}
+.f16-exhibition #f15HifiPistas{display:none}
+@media(max-width:600px){
+ .f16-exhibition .f15-hifi{grid-template-columns:1fr;gap:12px}
+ .f16-exhibition .f15-hifi-cover img{max-height:33vh;width:100%}
+ .f16-exhibition .f15-hifi-info h3{font-size:25px}
+ .f16-compare-head,.f16-compare-row{font-size:12px;gap:5px;padding:10px 6px}
+ .f16-dashboard,.f16-palettes{gap:7px}
+ .f16-dashboard .f16-result{padding:10px}
+}
+.f15-hifi-info #f16HifiArte{margin:8px 0}
+.f16-exhibition .f15-hifi-cover{aspect-ratio:auto;background:transparent;box-shadow:none}
+.f16-compare-row.diff span:first-child{font-weight:650}
+.f16-big-art{display:grid;place-items:center;min-height:120px;background:#15191b;border-radius:12px;padding:8px}
+.f16-big-art img{width:100%;height:auto;max-height:78vh;object-fit:contain;display:block}
+/* Exhibition is an opt-in immersive surface independent of the app theme. */
+.sheet.f16-exhibition{
+ --txt:#f5f2eb;--txt2:#c8ccc9;--txt3:#a1aaa6;--elev:#171e21;--sunk:#10171a;--fill:#ffffff17;--fill2:#ffffff28;--sep:#ffffff24;--sep2:#ffffff35;--blue:#376f9d;--blue-h:#467fac;
+ background:radial-gradient(ellipse at 14% 20%,rgba(var(--f16-ambient,112,92,66),.34),transparent 58%),linear-gradient(150deg,#242a2c,#111719 68%);
+ color:var(--txt);height:100dvh;max-height:100dvh;min-height:0;margin:0;display:flex;flex-direction:column;overflow:hidden;
+}
+.f16-exhibition .sheet-hd,.f16-exhibition .sheet-ft{background:#12191cef;flex-shrink:0}
+.f16-exhibition .sheet-hd h2,.f16-exhibition .sheet-hd .atras{color:var(--txt)}
+.f16-exhibition .sheet-bd{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;padding:clamp(16px,4vw,48px)}
+.f16-exhibition .f15-hifi{width:100%;max-width:1260px;margin:auto}
+.f16-exhibition .f15-hifi-cover{max-width:min(100%,65vh);margin:auto;box-shadow:0 12px 40px #0007;border:1px solid #ffffff24;border-radius:12px}
+.f16-exhibition .f15-hifi-cover img{aspect-ratio:1;width:100%;height:auto;object-fit:contain}
+.f16-exhibition .f15-hifi-info h3{letter-spacing:-.045em;font-weight:750}
+.f16-exhibition .f15-hifi-current{border-top:1px solid var(--sep);margin-top:14px}
+.f16-exhibition .f15-hifi-info .btn{border:1px solid var(--sep);border-radius:11px}
+.f16-exhibition #f15HifiExpandir{display:none}
+.f16-exhibition .sheet-ft{justify-content:flex-end}
+.f16-exhibition .sheet-ft .btn{min-height:44px;border-radius:11px}
+@media(max-width:600px){
+ .f16-exhibition .sheet-bd{padding:14px 16px}
+ .f16-exhibition .f15-hifi-cover{max-width:min(100%,29vh)}
+ .f16-exhibition .f15-hifi-info h3{line-height:1.04}
+ .f16-exhibition .f15-hifi-current{margin-top:6px;min-height:0;padding:10px 0}
+ .f16-exhibition .sheet-ft .btn{flex:1;min-width:0;font-size:13px;padding:8px 10px}
+ .f16-exhibition .f15-hifi-info .note{font-size:12px}
+}
+.scrim.f16-exhibition-scrim{padding:0;overflow:hidden;align-items:stretch;background:#111719}

@@ -781,6 +781,7 @@ function guardarLocal(){
     return typeof navigator!=='undefined' && navigator.locks ?
       navigator.locks.request('discoteca.coleccion.v1',escribir) : escribir();
   }).then(function(){
+    try{if(typeof registrarHistoriaF16==='function')registrarHistoriaF16(baseCache&&baseCache.huella,payload);}catch(e){}
     registrarBaseCache(payload);aceptarColeccion(payload,origen);
   }).catch(function(e){
     if(e.code==='CACHE_CONFLICT')bloquearConflictoLocal(payload);
@@ -807,7 +808,7 @@ function guardarLocalProtegido(esperado, siguiente){
     return new Promise(function(res,rej){
       var tx=db.transaction(IDB_STORE,'readwrite'), store=tx.objectStore(IDB_STORE);
       var conflicto=false;
-      tx.oncomplete=function(){registrarBaseCache(payload);res(payload);};
+      tx.oncomplete=function(){try{if(typeof registrarHistoriaF16==='function')registrarHistoriaF16(esperado,payload);}catch(e){}registrarBaseCache(payload);res(payload);};
       tx.onerror = function(){rej(tx.error);};
       tx.onabort=function(){rej(new Error(conflicto?'La colección cambió en otra pestaña. Recarga antes de recuperar.':'No se pudo guardar la recuperación'));};
       var req=store.get(K_DATOS);
