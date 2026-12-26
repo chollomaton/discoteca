@@ -53,6 +53,8 @@ function montarEventos(){
   byId('btnScan').onclick = modoTienda;
   byId('fabTienda').onclick = modoTienda;
   byId('logo').onclick = function(){ setView('col'); };
+  byId('logo').onkeydown = function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();setView('col');}};
+  montarNavF17();
   byId('syncBadge').onclick = function(){ configurado() ? sincronizarAhora() : pantallaSync(); };
   byId('q').oninput = function(){
     byId('searchw').classList.toggle('lleno', !!byId('q').value);

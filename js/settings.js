@@ -18,6 +18,8 @@ function aplicarAparienciaF15(cambio){
   document.documentElement.dataset.estudio=a.estudio?'si':'no';
   document.documentElement.dataset.concentracion=a.concentracion?'si':'no';
   if(typeof aplicarPaletaF16==='function')aplicarPaletaF16();
+  if(typeof reorganizarNavF17==='function')reorganizarNavF17();
+  if(cambio&&Object.prototype.hasOwnProperty.call(cambio,'visual')&&view==='db'){busquedaAjustesF17='';paintDb();}
   return a;
 }
 function controlesAparienciaF15(){
@@ -45,6 +47,7 @@ function enlazarAparienciaF15(box){
 function paintDb(){
   var box = document.getElementById('dbBody');
   if(!box) return;
+  var focoBusqueda=document.activeElement&&document.activeElement.id==='f17SettingsSearch',seleccionBusqueda=focoBusqueda?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
   var estados = {
     local:['Sin conectar', 'var(--orange)'], ok:['Al día', 'var(--green)'],
     pend:['Cambios sin subir', 'var(--orange)'], busy:['Sincronizando', 'var(--blue)'],
@@ -75,7 +78,7 @@ function paintDb(){
           ? '<button type="button" class="btn sm" data-a="sync">' + I.refresh + 'Sincronizar</button>'
           : '<button type="button" class="btn pri sm" data-a="cfg">Conectar</button>') + '</div>'
       + '<div class="efilas">'
-        + '<div><span>Discos</span><b>' + DB.discos.length + '</b></div>'
+        + '<div><span>Discos</span><b>' + (!DB.discos.length&&cargaColeccion!=='empty_confirmed'?'Sin confirmar':DB.discos.length) + '</b></div>'
         + '<div><span>Última sincronía</span><b>' + (lastSync ? fdate(lastSync) : '—') + '</b></div>'
         + '<div><span>Último cambio</span><b>' + fdate(DB.actualizado) + '</b></div>'
         + '<div><span>Tamaño</span><b>' + bytes(pesoDatos) + '</b></div>'
@@ -311,6 +314,7 @@ function paintDb(){
     toast('Registro limpiado');
   };
   montarAyudas(box);
+  prepararBusquedaAjustesF17(box,seleccionBusqueda);
 }
 
 
@@ -356,4 +360,100 @@ function resultadosPaleta(q,acciones){
   }
   accionesPaletaDisponibles(acciones).filter(function(a){return plain(a.t+' '+a.s).indexOf(term)>=0;}).slice(0,6).forEach(function(a){out.push(a);});
   return out;
+}
+
+/* F17: one navigation surface, same original buttons and handlers; local preference only. */
+var K_NAV_F17='discoteca.nav.f17', navEscritorioF17=null, busquedaAjustesF17='';
+function compactaNavF17(){
+  try{return localStorage.getItem(K_NAV_F17)==='compacta';}catch(e){return false;}
+}
+function aplicarNavF17(compacta,guardar){
+  if(guardar)try{localStorage.setItem(K_NAV_F17,compacta?'compacta':'amplia');}catch(e){}
+  document.documentElement.dataset.f17Nav=compacta?'compacta':'amplia';
+  var b=document.getElementById('f17NavToggle');if(!b)return;
+  var label=compacta?'Expandir menú lateral':'Plegar menú lateral';
+  b.setAttribute('aria-expanded',String(!compacta));b.setAttribute('aria-label',label);b.dataset.tip=label;b.title=label;
+}
+function reorganizarNavF17(){
+  if(!window.matchMedia||!document.getElementById||!document.getElementById('navActions'))return;
+  var escritorio=document.documentElement.dataset.visual==='premium'&&window.matchMedia('(min-width:1100px)').matches;
+  if(escritorio===navEscritorioF17)return;
+  navEscritorioF17=escritorio;
+  var foco=document.activeElement,el=function(id){return document.getElementById(id);};
+  if(escritorio){
+    [['f17Primary',['btnPal','btnAdd']],['f17Utility',['btnScan','btnSel','btnDice']],['f17Footer',['syncBadge']]].forEach(function(grupo){grupo[1].forEach(function(id){el(grupo[0]).appendChild(el(id));});});
+    aplicarNavF17(compactaNavF17(),false);pintarNavF17();
+  }else ['syncBadge','btnSel','btnPal','btnDice','btnScan','btnAddMob','btnAdd'].forEach(function(id){el('navActions').appendChild(el(id));});
+  if(foco&&foco!==document.body&&foco.isConnected&&foco.offsetParent!==null&&document.activeElement!==foco)foco.focus({preventScroll:true});
+}
+function resumenNavF17(ds){
+  var c={all:0,wish:0,Vinilo:0,CD:0,fav:0,noesc:0};
+  ds.forEach(function(d){
+    if(d.lista==='deseos'){c.wish++;return;}
+    c.all++;if(d.formato==='Vinilo'||d.formato==='CD')c[d.formato]++;
+    if((d.valoracion||0)>=4)c.fav++;
+    if(totalEscuchas(d)===0)c.noesc++;
+  });
+  return c;
+}
+function pintarFiltroF17(){
+  document.querySelectorAll('[data-f17-filter]').forEach(function(b){
+    var activo=view==='col'&&fType===b.dataset.f17Filter;
+    b.setAttribute('aria-pressed',String(activo));b.classList.toggle('on',activo);
+  });
+}
+function pintarNavF17(){
+  if(!navEscritorioF17)return;
+  var disponible=DB.discos.length>0||cargaColeccion==='empty_confirmed',c=disponible?resumenNavF17(DB.discos):null;
+  document.querySelectorAll('[data-f17-count]').forEach(function(el){
+    var t=c?String(c[el.dataset.f17Count]):'';
+    if(el.textContent!==t)el.textContent=t;
+  });
+  pintarFiltroF17();
+}
+function montarNavF17(){
+  var toggle=document.getElementById('f17NavToggle');if(!toggle)return;
+  toggle.onclick = function(){aplicarNavF17(document.documentElement.dataset.f17Nav!=='compacta',true);};
+  document.querySelectorAll('[data-f17-filter]').forEach(function(b){b.onclick = function(){
+    var tipo=view==='col'&&fType===b.dataset.f17Filter?'all':b.dataset.f17Filter;
+    aplicarFiltros({tipo:tipo,orden:sortBy,grupo:grupo,modo:modo});
+  };});
+  document.getElementById('f17Hifi').onclick = seleccionarHifiF15;
+  document.getElementById('f17Audiophile').onclick = centroF16;
+  var k=document.getElementById('f17SearchKey');if(k)k.textContent=/Mac|iPhone|iPad|iPod/.test(navigator.platform||navigator.userAgent)?'⌘ K':'Ctrl K';
+  if(window.matchMedia){var mq=window.matchMedia('(min-width:1100px)');if(mq.addEventListener)mq.addEventListener('change',reorganizarNavF17);else if(mq.addListener)mq.addListener(reorganizarNavF17);}
+  reorganizarNavF17();
+}
+// Filter only settings content, not status, warnings, or the collapsed sensitive zone.
+function prepararBusquedaAjustesF17(box,seleccion){
+  if(aparienciaF15().visual!=='premium')return;
+  var grupos=[],grupo=null;
+  Array.from(box.children).forEach(function(el){
+    if(el.classList.contains('secc')){grupo={cabecera:el,bloques:[]};grupos.push(grupo);}
+    else if(grupo&&(el.classList.contains('card')||el.classList.contains('dbact')))grupo.bloques.push(el);
+    else if(el.tagName==='DETAILS')grupo=null;
+  });
+  var cab=document.createElement('div');cab.className='f17-settings-head';
+  cab.innerHTML='<div><h2>Ajustes</h2><p>Busca una herramienta o una preferencia de Discoteca.</p></div><div class="f17-settings-search">'+I.search+'<input type="search" id="f17SettingsSearch" placeholder="Buscar ajustes…" aria-label="Buscar ajustes" autocomplete="off"><button type="button" id="f17SettingsClear" class="btn sm" aria-label="Borrar búsqueda de ajustes">Borrar</button></div><div id="f17SettingsResults" role="status" aria-live="polite"></div>';
+  box.prepend(cab);
+  var q=cab.querySelector('#f17SettingsSearch'),clear=cab.querySelector('#f17SettingsClear'),status=cab.querySelector('#f17SettingsResults');
+  q.value=busquedaAjustesF17;
+  function pinta(){
+    busquedaAjustesF17=q.value;var terms=q.value.trim().split(/\s+/).map(plain).filter(Boolean),n=0;
+    grupos.forEach(function(g){
+      var cabecera=plain(g.cabecera.textContent),cuenta=0;
+      g.bloques.forEach(function(block){
+        var rows=Array.from(block.children).filter(function(x){return x.classList.contains('fila')||x.classList.contains('act');});
+        if(!rows.length)rows=[block];
+        var visibles=0;
+        rows.forEach(function(row){var text=cabecera+' '+plain(row.textContent),visible=!terms.length||terms.every(function(t){return text.includes(t);});row.hidden=!visible;if(visible)visibles++;});
+        block.hidden=visibles===0;cuenta+=visibles;
+      });
+      g.cabecera.hidden=!!terms.length&&!cuenta;n+=cuenta;
+    });
+    clear.hidden=!terms.length;status.textContent=terms.length?(n?n+' opciones encontradas':'No hay ajustes que coincidan. Prueba otro término.'):'';
+  }
+  q.oninput = pinta;clear.onclick = function(){q.value='';pinta();q.focus();};
+  q.onkeydown = function(e){if(e.key==='Escape'&&q.value){e.stopPropagation();q.value='';pinta();}};
+  pinta();if(seleccion){q.focus({preventScroll:true});try{q.setSelectionRange(seleccion[0],seleccion[1]);}catch(e){}}
 }

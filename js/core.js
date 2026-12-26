@@ -1159,6 +1159,7 @@ function pintarSync(){
   pintarSync.ultimo = syncState;
   b.className = 'sync ' + syncState;
   t.textContent = syncMsg || textos[syncState] || '';
+  b.setAttribute('aria-label','Sincronización: '+t.textContent);
   b.title = lastSync ? 'Última sincronización: ' + fdate(lastSync) : 'Pulsa para configurar la sincronización';
 }
 function marcar(estado, msg){
