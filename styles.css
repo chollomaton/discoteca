@@ -2438,7 +2438,7 @@ body.modosel .f18-tile-menu{display:none!important}
 :root[data-visual="premium"] #statsBody .firma .fv{font:400 27px/1.2 var(--f18-editorial);letter-spacing:-.035em}
 :root[data-visual="premium"] .f19-stats-extras{margin:24px 0;border:1px solid var(--sep2);border-radius:12px;background:var(--elev);padding:0 14px}
 :root[data-visual="premium"] .f19-stats-extras summary{min-height:44px;padding:13px 0;font-weight:650;color:var(--txt2);cursor:pointer}
-:root[data-visual="premium"] .f19-stats-extras :is(.efem,.quiz,.curio){background:var(--sunk);border:1px solid var(--sep);box-shadow:none}
+:root[data-visual="premium"] .f19-stats-extras :is(.efem,.quiz,.tip){background:var(--sunk);border:1px solid var(--sep);box-shadow:none}
 :root[data-visual="premium"] .f19-wish-prices{padding:18px 20px;margin:0 0 18px;border:1px solid var(--sep2);border-radius:13px;background:var(--elev)}
 :root[data-visual="premium"] .f19-wish-prices h3{font-size:14px;font-weight:650;color:var(--txt);margin:0 0 13px}
 :root[data-visual="premium"] .f19-wish-prices p{color:var(--txt2);font-size:12px;margin:9px 0 0;line-height:1.4}
@@ -2452,6 +2452,7 @@ body.modosel .f18-tile-menu{display:none!important}
 :root[data-visual="premium"] .f19-wish-tools .searchw{height:44px;border:1px solid var(--sep2);border-radius:9px;background:var(--elev)}
 :root[data-visual="premium"] .f19-wish-tools label:not(.sr-only){display:flex;align-items:center;gap:7px;min-width:0;color:var(--txt2);font-size:12px}
 :root[data-visual="premium"] .f19-wish-tools select{min-width:0;max-width:100%;height:44px;border:1px solid var(--sep2);border-radius:8px;padding:0 9px;font:inherit;background:var(--elev);color:var(--txt)}
+:root[data-visual="premium"] #f19WishReset[hidden]{display:none!important}
 :root[data-visual="premium"] .f19-wish-results{display:flex;justify-content:space-between;align-items:center;min-height:36px;margin-bottom:15px;color:var(--txt2);font-size:12px}
 :root[data-visual="premium"] #f19WishGrid .grid{gap:26px 19px}
 :root[data-visual="premium"][data-densidad="compacta"] #f19WishGrid .grid{grid-template-columns:repeat(auto-fill,minmax(134px,1fr))}

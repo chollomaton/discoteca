@@ -35,10 +35,10 @@ try{
  assert.match(await page.locator('.f18-results').innerText(),/1–120 de 180/);
  await page.evaluate(()=>{readOnly=false;document.body.classList.remove('ro');syncState='ok';syncMsg='';pintarSync();paintCol();});
  await shot('desktop-dark');await fit('desktop dark');
- await page.getByRole('button',{name:'Ver discos'}).click();await page.waitForFunction(()=>document.activeElement?.classList.contains('f18-results'));
+ await page.getByRole('button',{name:'Ver discos',exact:true}).click();await page.waitForFunction(()=>document.activeElement?.classList.contains('f18-results'));
  await page.locator('#f19Focus').click();assert.equal(await page.locator('html').getAttribute('data-concentracion'),'si');assert(!(await page.locator('.private-hero').count()));await shot('focus-dark');
  await page.locator('#f19Focus').click();assert.equal(await page.locator('html').getAttribute('data-concentracion'),'no');await page.locator('.private-hero').waitFor();
- await page.locator('#q').fill('qzqxnoexiste');await page.waitForFunction(()=>document.querySelector('.f18-results')?.textContent.includes('0 discos'));await page.getByRole('button',{name:'Quitar filtros'}).click();await page.locator('.private-hero').waitFor();
+ await page.locator('#q').fill('qzqxnoexiste');await page.waitForFunction(()=>document.querySelector('.f18-results')?.textContent.includes('0 discos'));await page.getByRole('button',{name:'Quitar filtros',exact:true}).click();await page.locator('.private-hero').waitFor();
  await page.locator('#f18Density').selectOption('compacta');const compact=await page.locator('#board .grid').evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length);
  await page.locator('#f18Density').selectOption('grande');const large=await page.locator('#board .grid').evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length);assert(compact>large);
  await page.locator('#f18Density').selectOption('equilibrada');
@@ -52,7 +52,7 @@ try{
  await page.locator('[data-f19-chapter="escuchas"]').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'f19Stats-escuchas');
  assert.equal(await page.locator('.f19-stats-extras').getAttribute('open'),null);await page.locator('.f19-stats-extras summary').click();assert(await page.locator('#quiz').isVisible());
  await page.locator('#tabs [data-v="wish"]').click();assert.match(await page.locator('.f19-wish-prices').innerText(),/12 EUR/);assert.match(await page.locator('.f19-manual-price').innerText(),/15 €/);
- await shot('wishes-light');await page.locator('#f19WishScope').selectOption('release');assert.equal(await page.locator('#f19WishGrid .tile').count(),1);
+ await shot('wishes-light');assert(!(await page.locator('#f19WishReset').isVisible()));await page.locator('#f19WishScope').selectOption('release');assert.equal(await page.locator('#f19WishGrid .tile').count(),1);
  await page.locator('#f19WishScope').selectOption('work');assert.equal(await page.locator('#f19WishGrid .tile').count(),1);
  await page.locator('#f19WishQ').fill('qzqxnoexiste');assert.equal(await page.locator('#f19WishGrid .tile').count(),0);
  await page.locator('#f19WishReset').click();assert.equal(await page.locator('#f19WishGrid .tile').count(),2);await page.locator('#f19WishSort').selectOption('titulo');assert.equal(await page.locator('#f19WishGrid .tile').count(),2);
