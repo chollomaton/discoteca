@@ -45,8 +45,10 @@ try{
   const close=sheet.locator('[data-close]:visible').first();const closeRect=await close.boundingBox();assert(closeRect.y>=-1,w+' close control in viewport');
   if(w===390||w===1440){
    await cover.focus();await page.keyboard.press('Enter');assert.equal(await cover.getAttribute('aria-pressed'),'true');
+   await cover.locator('.caraB').waitFor({state:'visible',timeout:2000});await cover.locator('.caraA').waitFor({state:'hidden',timeout:2000});
    assert(await cover.locator('.caraB').isVisible());assert.equal(await cover.locator('.caraA').isVisible(),false);
    await page.keyboard.press('Space');assert.equal(await cover.getAttribute('aria-pressed'),'false');
+   await cover.locator('.caraA img').waitFor({state:'visible',timeout:2000});await cover.locator('.caraB').waitFor({state:'hidden',timeout:2000});
    assert(await cover.locator('.caraA img').isVisible());assert.equal(await cover.locator('.caraB').isVisible(),false);
    await page.evaluate(()=>document.querySelector('.album-sheet').scrollTop=0);
   }

@@ -2034,3 +2034,5 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
 .f15-hifi-info #f16HifiArte{margin:8px 0}
 .f16-exhibition .f15-hifi-cover{aspect-ratio:auto;background:transparent;box-shadow:none}
 .f16-compare-row.diff span:first-child{font-weight:650}
+.f16-big-art{display:grid;place-items:center;min-height:120px;background:#15191b;border-radius:12px;padding:8px}
+.f16-big-art img{width:100%;height:auto;max-height:78vh;object-fit:contain;display:block}

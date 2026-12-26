@@ -1085,12 +1085,13 @@ function imagenDiscogsF16(raw){
 }
 function portadaF16(d){
   var s=sheet('Carátula · '+d.titulo,'<div class="f16-art-stage"></div><p data-f16-status role="status" class="note">Portada registrada. No se aumenta artificialmente la resolución.</p><div class="rowb"><button class="btn pri" id="f16ArteHD">Consultar original Discogs</button><button class="btn" id="f16ArteZoom">Ver a pantalla grande</button></div>',null,true);
-  var actual=arteSeguroF15(d,true),stage=s.querySelector('.f16-art-stage'),bot=s.querySelector('#f16ArteHD'),zoom=s.querySelector('#f16ArteZoom'),rid=Edition.release(d);
+  var actual=arteSeguroF15(d,true),stage=s.querySelector('.f16-art-stage'),bot=s.querySelector('#f16ArteHD'),zoom=s.querySelector('#f16ArteZoom'),rid=Edition.release(d),peticion=0;
   function mostrar(uri,fuente,token){
+    var orden=++peticion;
     if(!uri){stage.textContent='Sin imagen disponible';zoom.disabled=true;return;}
     var img=document.createElement('img');img.alt='Carátula de '+d.titulo;img.referrerPolicy='no-referrer';
-    img.onload = function(){if(s.isConnected&&(token===undefined||CFG.discogs===token)){stage.replaceChildren(img);mensajeF16(s,fuente+' · '+img.naturalWidth+' × '+img.naturalHeight+' px');actual=uri;zoom.disabled=false;}};
-    img.onerror = function(){if(s.isConnected)mensajeF16(s,'La imagen no está disponible. Conserva la portada registrada.');};
+    img.onload = function(){if(s.isConnected&&orden===peticion&&(token===undefined||CFG.discogs===token)){stage.replaceChildren(img);mensajeF16(s,fuente+' · '+img.naturalWidth+' × '+img.naturalHeight+' px');actual=uri;zoom.disabled=false;}};
+    img.onerror = function(){if(s.isConnected&&orden===peticion)mensajeF16(s,'La imagen no está disponible. Conserva la última portada.');};
     if(!stage.firstChild)zoom.disabled=true;img.src=uri;
   }
   mostrar(actual,'Imagen registrada');
@@ -1103,7 +1104,7 @@ function portadaF16(d){
     }catch(e){if(s.isConnected)mensajeF16(s,'No se pudo verificar una imagen original. Se mantiene la registrada.');}
     finally{if(s.isConnected)bot.disabled=CFG.discogs!==token;}
   };
-  zoom.onclick = function(){if(actual)lightbox(actual);};
+  zoom.onclick = function(){if(!actual)return;var grande=sheet('Carátula ampliada','<div class="f16-big-art"></div>',null,true),img=document.createElement('img');img.alt='Carátula de '+d.titulo;img.referrerPolicy='no-referrer';img.src=actual;grande.querySelector('.f16-big-art').appendChild(img);};
 }
 function artistaIdF16(ds){
   var ids=Array.from(new Set(ds.map(function(d){return String(d.discogsArtistId||'');}).filter(function(x){return /^[1-9]\d*$/.test(x);})));
@@ -1162,7 +1163,7 @@ function auditarDiscogsF16(){
   }
   var go=s.querySelector('#f16AuditGo');go.onclick = async function(){
     if(!hayDiscogs()){mensajeF16(s,'Conecta Discogs en Ajustes.');return;}
-    var token=CFG.discogs,huella=huellaEstadoLocal(DB);go.disabled=true;mensajeF16(s,'Comprobando cuenta…');
+    var token=CFG.discogs,huella=huellaEstadoLocal(DB);go.disabled=true;filas=[];s.querySelector('#f16AuditRows').replaceChildren();s.querySelector('#f16AuditMas').hidden=true;mensajeF16(s,'Comprobando cuenta…');
     try{var c=await leerCuentaDiscogsF15(true);if(!s.isConnected||token!==CFG.discogs||huella!==huellaEstadoLocal(DB)){mensajeF16(s,'La colección o conexión cambió. Repite la consulta.');return;}
       filas=auditoriaCuentaF16(DB.discos,c.todos);mensajeF16(s,filas.filter(function(x){return x.estado==='Release en tu cuenta';}).length+' de '+filas.length+' Releases coinciden; revisión manual del resto.');pinta();
     }catch(e){mensajeF16(s,'Consulta incompleta o no disponible. No se emiten conclusiones.');}
