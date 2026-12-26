@@ -17,13 +17,14 @@ function aplicarAparienciaF15(cambio){
   document.documentElement.dataset.densidad=a.densidad;
   document.documentElement.dataset.estudio=a.estudio?'si':'no';
   document.documentElement.dataset.concentracion=a.concentracion?'si':'no';
+  if(typeof aplicarPaletaF16==='function')aplicarPaletaF16();
   return a;
 }
 function controlesAparienciaF15(){
   var a=aparienciaF15();
   return '<div class="card f15-apariencia"><div class="fila"><div><div class="ft">Diseño de Discoteca</div><div class="fs">Elige la presentación de tu biblioteca.</div></div><button type="button" class="btn sm" id="f15Visual">'+(a.visual==='premium'?'Volver a clásica':'Usar Private Edition')+'</button></div><div class="fila"><div><div class="ft">Tamaño de las portadas</div><div class="fs">Preferencia de este dispositivo</div></div><div class="seg" id="f15Densidad" aria-label="Tamaño de portadas">'
     +[['compacta','Compacta'],['equilibrada','Normal'],['grande','Grande']].map(function(x){return '<button type="button" data-density="'+x[0]+'" aria-pressed="'+(x[0]===a.densidad)+'" class="'+(x[0]===a.densidad?'on':'')+'">'+x[1]+'</button>';}).join('')
-    +'</div></div><div class="fila"><div><div class="ft">Ficha estudio</div><div class="fs">Portada protagonista y ambiente de color. Sin cambiar tus datos.</div></div><button type="button" class="btn sm" id="f15Estudio" aria-pressed="'+a.estudio+'">'+(a.estudio?'Activada':'Activar')+'</button></div><div class="fila"><div><div class="ft">Modo concentración</div><div class="fs">Oculta resúmenes y sugerencias, no los avisos de sincronización.</div></div><button type="button" class="btn sm" id="f15Concentracion" aria-pressed="'+a.concentracion+'">'+(a.concentracion?'Activado':'Activar')+'</button></div><div class="fila"><button type="button" class="btn sm" id="f15ResetVista">Restablecer filtros y vista</button></div></div>';
+    +'</div></div><div class="fila"><div><div class="ft">Ficha estudio</div><div class="fs">Portada protagonista y ambiente de color. Sin cambiar tus datos.</div></div><button type="button" class="btn sm" id="f15Estudio" aria-pressed="'+a.estudio+'">'+(a.estudio?'Activada':'Activar')+'</button></div><div class="fila"><div><div class="ft">Modo concentración</div><div class="fs">Oculta resúmenes y sugerencias, no los avisos de sincronización.</div></div><button type="button" class="btn sm" id="f15Concentracion" aria-pressed="'+a.concentracion+'">'+(a.concentracion?'Activado':'Activar')+'</button></div><div class="fila"><div><div class="ft">Audiophile Edition</div><div class="fs">Historial, Discogs, compra y paletas</div></div><button type="button" class="btn sm" id="f16Centro">Abrir herramientas</button></div><div class="fila"><button type="button" class="btn sm" id="f15ResetVista">Restablecer filtros y vista</button></div></div>';
 }
 function alternarConcentracionF15(){
   var a=aplicarAparienciaF15({concentracion:!aparienciaF15().concentracion}),b=document.getElementById('f15Concentracion');
@@ -31,6 +32,7 @@ function alternarConcentracionF15(){
   return a;
 }
 function enlazarAparienciaF15(box){
+  var centro=box.querySelector('#f16Centro');if(centro)centro.onclick = centroF16;
   var visual=box.querySelector('#f15Visual');if(visual)visual.onclick = function(){var a=aplicarAparienciaF15({visual:aparienciaF15().visual==='premium'?'clasica':'premium'});visual.textContent=a.visual==='premium'?'Volver a clásica':'Usar Private Edition';};
   var foco=box.querySelector('#f15Concentracion');if(foco)foco.onclick = alternarConcentracionF15;
   var reset=box.querySelector('#f15ResetVista');if(reset)reset.onclick = function(){aplicarFiltros({});};
