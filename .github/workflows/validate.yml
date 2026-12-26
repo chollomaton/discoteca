@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: '22'
       - name: F15 · integridad de fusión sin modificar datos reales
-        if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'codex/f15-') || startsWith(github.head_ref, 'codex/f16-') || startsWith(github.head_ref, 'codex/f17-'))
+        if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'codex/f15-') || startsWith(github.head_ref, 'codex/f16-') || startsWith(github.head_ref, 'codex/f17-') || startsWith(github.head_ref, 'codex/f18-'))
         env:
           F15_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           F15_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -114,6 +114,8 @@ jobs:
         run: node scripts/f16-tests.mjs
       - name: F17 · navegación local y recuentos
         run: node scripts/f17-nav-tests.mjs
+      - name: F18 · estado local y controles Signature
+        run: node scripts/f18-signature-tests.mjs
       - name: Preparar comparación visual Chromium
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
@@ -190,6 +192,9 @@ jobs:
       - name: F17 · navegación, búsqueda de ajustes y diseño adaptativo
         if: ${{ !cancelled() }}
         run: node scripts/f17-nav-browser.mjs
+      - name: F18 · Signature y regresión visual
+        if: ${{ !cancelled() }}
+        run: node scripts/f18-signature-browser.mjs
       - name: F15 · cierre visual extremo en Chromium
         if: ${{ !cancelled() }}
         run: node scripts/f15-final-close-browser.mjs
@@ -233,6 +238,10 @@ jobs:
         env:
           F15_BROWSER: ${{ matrix.engine }}
         run: node scripts/f17-nav-browser.mjs
+      - name: F18 · Signature y regresión visual
+        env:
+          F15_BROWSER: ${{ matrix.engine }}
+        run: node scripts/f18-signature-browser.mjs
       - name: Actualización, credenciales y recuperación
         if: matrix.engine == 'webkit'
         env:

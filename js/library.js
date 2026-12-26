@@ -1001,8 +1001,7 @@ function pintarBiblioteca(){
     refinarPaginacionF15(paginacion);board.appendChild(paginacion);
   }
   pintarListas();
-  /* Las recomendaciones avanzadas ya no ocupan espacio por defecto:
-     se abren solo cuando el usuario pulsa «Explorar». */
+  pintarResultadosF18(board,totalResultados);
   var sugerencias = document.getElementById('sugerencias');
   if(sugerencias) sugerencias.innerHTML = '';
   enlazarTiles(board, dups);
@@ -1200,7 +1199,7 @@ function pintarAZ(claves, esGrupo){
 /* ---------- deseos ---------- */
 function paintWish(){
   var box = document.getElementById('wishBody');
-  if(!box) return;
+  if(!box||pintarVistaNoDisponibleF18(box)) return;
   var ds = deseos();
   var estimadas=preciosF15(ds).grupos;
   var head = '<div class="wishhd">'

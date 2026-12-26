@@ -696,7 +696,7 @@ function urlArtePublico(u){
     return url.href;
   }catch(e){return '';}
 }
-function atributosArtePrecargado(u){return arteAdyacente.has(urlArtePublico(u))?' crossorigin="anonymous" referrerpolicy="no-referrer"':'';}
+function atributosArtePrecargado(u){return (arteAdyacente.has(urlArtePublico(u))?' crossorigin="anonymous" referrerpolicy="no-referrer"':'')+(typeof document!=='undefined'&&document.documentElement&&document.documentElement.dataset&&document.documentElement.dataset.visual==='premium'?' decoding="async"':'');}
 function precargarArteAdyacente(ficha,modal){
   var u=urlArtePublico(ficha && ficha.portada);
   if(!u || navigator.onLine===false || navigator.connection && navigator.connection.saveData)return;
