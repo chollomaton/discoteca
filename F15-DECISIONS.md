@@ -52,3 +52,6 @@
 - Private Edition se activa por defecto incluso si la preferencia histórica de ficha estudio era falsa. La vista clásica se conserva como alternativa reversible.
 - La portada editorial usa exclusivamente arte existente autorizado, no API nuevas ni datos ficticios. La página de artista usa un mosaico de la colección, no pretende ser una fotografía del artista. Biografía y discografía externa mantienen su acceso explícito.
 - Las comparaciones históricas de píxeles siguen midiendo la vista clásica, sin relajar umbrales; las nuevas capturas y pruebas de W4 miden el diseño por defecto.
+
+### Cierre v67
+Ajustes conservadores al acabado; sin APIs, suscripciones, secretos ni nuevas escrituras. No simular fotos del artista: adaptar composición a carátulas reales disponibles. El atajo mostrado corresponde a la plataforma (⌘ K o Ctrl K). Extender validación a WebKit y Firefox en PR, sin coste extra por sincronizaciones rutinarias de la colección. Mantener reversible el aspecto clásico y proteger la colección byte a byte.

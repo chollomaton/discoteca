@@ -74,3 +74,6 @@ Todas las 40 validaciones estáticas del flujo local ejecutadas y aprobadas. Se 
 Revisión visual humana de las capturas del run 621: NO-GO por composición. Run 624: 67/68 pasos, defecto de fixture de prueba `covers` no declarado; demás regresiones, credenciales y PWA superadas. Se conserva el umbral de carátulas visibles por encima del primer pliegue y se añade comprobación de anchura real de la ficha.
 
 Run 628: CI 68 pasos verdes. Revisión de capturas: NO-GO hasta corregir backdrop de modal y compactar móvil. Nueva aceptación incluye centrado de modal y cobertura del viewport, posiciones y límites de paginación, navegación repetida por teclado de álbum/artista, conservación del foco y captura del paginador real en biblioteca/escritorio/móvil.
+
+### Cierre v67
+Añadido `scripts/f15-final-close-browser.mjs`: seis tamaños (320, 390, 768, 1024, 1100, 1440), claro/oscuro, exactitud Release, ficha larga, paginación, cabeceras con 0–3 carátulas, persistencia, estado sin token y cero escritura/red. Job de compatibilidad adicional únicamente en PR (no por sincronizaciones de discos), WebKit y Firefox; prueba de transición F14/F15 con perfil persistente en WebKit. Son motores reales en Linux, no certificación física de Safari/iOS, y todas las credenciales/portadas de prueba son sintéticas. La evidencia definitiva de CI y publicación se consignará en PR.

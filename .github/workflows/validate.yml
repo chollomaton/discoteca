@@ -180,9 +180,49 @@ jobs:
       - name: Fase 13 · producto en escritorio, móvil y escala
         if: ${{ !cancelled() }}
         run: node scripts/phase13-browser.mjs
+      - name: F15 · cierre visual extremo en Chromium
+        if: ${{ !cancelled() }}
+        run: node scripts/f15-final-close-browser.mjs
       - name: Guardar capturas de comparación
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: paso10-3-comparacion-visual
+          path: visual-results/
+
+  compatible:
+    name: Compatibilidad adicional (${{ matrix.engine }})
+    # Test code changes, not routine personal collection synchronizations.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, firefox]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preparar navegador
+        run: |
+          npm install --no-save --package-lock=false playwright@1.58.2
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Cierre visual y navegación
+        env:
+          F15_BROWSER: ${{ matrix.engine }}
+        run: node scripts/f15-final-close-browser.mjs
+      - name: Actualización, credenciales y recuperación
+        if: matrix.engine == 'webkit'
+        env:
+          F15_BROWSER: webkit
+        run: node scripts/f15-release-browser.mjs
+      - name: Guardar capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cierre-f15-${{ matrix.engine }}
           path: visual-results/
