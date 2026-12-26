@@ -66,7 +66,7 @@ async function open(){
  page=await context.newPage();await page.goto(url);await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion!=='loading');
 }
 async function check(label,cache,online=true){
- await page.waitForFunction(online=>DB.discos.some(d=>d.id==='vin')&&(online?cargaColeccion==='loaded'&&syncState==='ok'&&!readOnly:cargaColeccion==='offline_cached'&&readOnly&&syncState==='err'),online);
+ await page.waitForFunction(online=>typeof DB!=='undefined'&&typeof cargaColeccion!=='undefined'&&DB.discos.some(d=>d.id==='vin')&&(online?cargaColeccion==='loaded'&&syncState==='ok'&&!readOnly:cargaColeccion==='offline_cached'&&readOnly&&syncState==='err'),online);
  const result=await page.evaluate(async()=>({cfg:CFG,count:DB.discos.length,state:cargaColeccion,discos:DB.discos.map(d=>({id:d.id,r:d.discogsReleaseId,notas:d.notas,lista:d.lista,estado:d.estado,escuchas:d.escuchas})),caches:(await caches.keys()).filter(k=>k.startsWith('discoteca-v')),sync:syncState,readonly:readOnly}));
  for(const [k,v] of Object.entries(expected))assert.equal(result.cfg[k],v,label+': '+k);
  assert.equal(result.count,3);assert.equal(result.discos.find(d=>d.id==='vin').notas,'Conservar nota');assert.equal(result.discos.find(d=>d.id==='vin').estado,'VG+');assert.equal(result.discos.find(d=>d.id==='vin').escuchas,2);assert.equal(result.discos.find(d=>d.id==='cd').r,'11');assert.equal(result.discos.find(d=>d.id==='wish').lista,'deseos');

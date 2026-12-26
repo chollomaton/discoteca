@@ -439,11 +439,7 @@ function coverHtml(d, cls){
   var ph = d.formato === 'Vinilo' ? I.disc : I.cd;
   if(!d.portada) return ph;
   var cual = d.formato === 'Vinilo' ? 'PH_V' : 'PH_C';
-  /* sin "loading=lazy": Safari ha dado problemas reales con la carga diferida
-     cuando el HTML se inserta de golpe por JavaScript en vez de venir ya en
-     la página; el ancho y alto como atributos, no solo en el CSS, reservan
-     el hueco cuadrado desde el primer instante, incluso antes de que la
-     imagen empiece a decodificarse */
+  /* Safari: carga inmediata y dimensiones reservadas antes de decodificar. */
   return '<img src="' + esc(d.portada) + '"' + atributosArtePrecargado(d.portada) + ' width="300" height="300" alt="" class="' + (cls || '')
     + '" data-img-retry="' + cual + '">';
 }
@@ -1425,12 +1421,10 @@ function sheet(title, bodyHtml, footHtml, ancho, alCerrar){
   document.addEventListener('keydown', onKey);
   arrastrarParaCerrar(s, cerrar);
   s.scrollTop = 0;
-  /* Foco inicial: el primer campo/control con autofoco si lo pide el propio
-     formulario, si no la propia hoja (para que el lector de pantalla anuncie
-     el diálogo y Escape/Tab funcionen desde el primer momento). */
+  /* Autofoco explícito o diálogo accesible sin desplazamiento. */
   setTimeout(function(){
     var auto = caja.querySelector('[autofocus]');
-    if(auto) auto.focus(); else caja.focus();
+    if(auto) auto.focus(); else caja.focus({preventScroll:true});
   }, 0);
   return s;
 }
@@ -1619,9 +1613,14 @@ function montarGiro(s, d){
     montarAyudas(cov);
   };
   pinta();
-  cov.onclick = function(){ cov.classList.toggle('vuelta'); };
+  cov.setAttribute('role','button');cov.tabIndex=0;
+  cov.setAttribute('aria-label','Mostrar soporte físico');cov.setAttribute('aria-pressed','false');
+  function girar(){
+    var vuelta=cov.classList.toggle('vuelta');cov.setAttribute('aria-pressed',String(vuelta));
+  }
+  cov.onclick = girar;cov.onkeydown = function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();girar();}};
   /* si no la tenemos, se busca en segundo plano */
-  if(!d.fotoDisco && d.mbid && !d.sinFoto){
+  if(!readOnly && !d.fotoDisco && d.mbid && !d.sinFoto){
     fotoDelSoporte(d.mbid, d.rgid).then(function(url){
       d.fotoDisco = url;
       d.fotoDiscoMbid = d.mbid;
@@ -1817,7 +1816,7 @@ function openDetail(id, desde, volverSesion, contexto){
   $('.sheet-bd').insertAdjacentHTML('beforebegin',
     '<div class="dhero" style="--herobg:' + tint + '"><div class="covwrap">'
     + '<div class="cov' + (d.formato === 'Vinilo' ? ' vin' : '') + '" id="cov"><div class="caraA">' + coverHtml(d) + '</div></div>'
-    + '<button type="button" class="covzoom" id="covZoom" data-tip="Ver la portada grande">' + I.lupa + '</button></div>'
+    + '<button type="button" class="covzoom" id="covZoom" aria-label="Ver la portada grande" data-tip="Ver la portada grande">' + I.lupa + '</button></div>'
     + '<div class="dmeta"><h3>' + (esc(d.titulo) || 'Sin título') + '</h3>'
     + '<div class="art2" id="byArt">' + (esc(d.artista) || 'Artista desconocido')
     + '<svg class="ic" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg></div>'
@@ -1922,10 +1921,10 @@ function openDetail(id, desde, volverSesion, contexto){
     $('#verArt').onclick = function(){ s.remove(); verArtista(d.artista); };
   })();
   pintaSimilares($('#dSimilares'), d, s);
-  if(d.mbid && (!d.extra || !d.extra.cargado)){
+  if(!readOnly && d.mbid && (!d.extra || !d.extra.cargado)){
     cargarExtra(d).then(function(){ pintaExtra($('#dExtra'), d); }).catch(function(){});
   }
-  if(hayDiscogs() && (!d.tecnica || !d.tecnica.cargado)){
+  if(!readOnly && hayDiscogs() && (!d.tecnica || !d.tecnica.cargado)){
     cargarDiscogs(d).then(function(){
       if(!document.body.contains(s)) return;
       pintaTecnica($('#dTecnica'), d);

@@ -1955,3 +1955,27 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
  :root[data-visual="premium"] .nav-in>.rowb{min-width:0;max-width:100%}
  :root[data-visual="premium"] .tabs{max-width:100%;flex-wrap:wrap}
 }
+
+/* Carátula frontal determinista en los tres motores: evita el reverso fantasma
+   de WebKit en superficies 3D y conserva el soporte físico como acción opcional. */
+:root[data-visual="premium"] .album-sheet .cov .caraA,
+:root[data-visual="premium"] .album-sheet .cov .caraB{transform:none;backface-visibility:visible;-webkit-backface-visibility:visible;border-radius:12px;transition:opacity .22s ease,visibility .22s;pointer-events:none}
+:root[data-visual="premium"] .album-sheet .cov .caraA{opacity:1;visibility:visible}
+:root[data-visual="premium"] .album-sheet .cov .caraB{opacity:0;visibility:hidden}
+:root[data-visual="premium"] .album-sheet .cov.vuelta .caraA{opacity:0;visibility:hidden}
+:root[data-visual="premium"] .album-sheet .cov.vuelta .caraB{opacity:1;visibility:visible}
+:root[data-visual="premium"] .album-sheet .covzoom,
+:root[data-visual="premium"] .album-sheet .girind{width:44px;height:44px;opacity:.94;background:#16171bd9}
+:root[data-visual="premium"] .album-sheet .cov:focus-visible,
+:root[data-visual="premium"] .album-sheet .covzoom:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+@media(max-width:760px){
+ :root[data-visual="premium"] .private-hero{padding:14px 14px 12px}
+ .private-edition{margin-bottom:5px}
+ .private-covers{padding-top:10px}
+ .private-hero[data-covers="1"] .private-cover:only-child{max-width:145px}
+ .private-hero[data-covers="2"] .private-covers{max-width:304px}
+}
+@media(prefers-reduced-motion:reduce){
+ :root[data-visual="premium"] .album-sheet .cov .caraA,
+ :root[data-visual="premium"] .album-sheet .cov .caraB{transition:none!important}
+}
