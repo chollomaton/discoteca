@@ -10,14 +10,27 @@ const oldWorker=gitFile('sw.js').toString(),assets=JSON.parse(oldWorker.match(/v
 const f14=new Map(['sw.js',...assets].map(f=>[f,gitFile(f)]));
 const oldCache=oldWorker.match(/var CACHE = '([^']+)'/)[1],newCache=fs.readFileSync('sw.js','utf8').match(/var CACHE = '([^']+)'/)[1];
 assert.notEqual(oldCache,newCache,'release must use distinct cache generations');
-let version='F14',failNetwork=false,puts=0,unexpected=0;
+let version='F14',failNetwork=false,puts=0,unexpected=0,reads=0;
 const fixture={version:4,actualizado:'2026-12-20T00:00:00Z',discos:[
  {id:'vin',titulo:'Fixture edition',artista:'Fixture',lista:'coleccion',formato:'Vinilo',discogsReleaseId:'10',notas:'Conservar nota',estado:'VG+',escuchas:2,escuchasFechas:['2026-12-20','2026-12-21'],ultimaEscucha:'2026-12-21',fechaAlta:'2025-01-01T00:00:00Z',mod:'2026-12-20T00:00:00Z'},
  {id:'cd',titulo:'Fixture edition',artista:'Fixture',lista:'coleccion',formato:'CD',discogsReleaseId:'11',notas:'Otra edición',fechaAlta:'2025-01-01T00:00:00Z',mod:'2026-12-20T00:00:00Z'},
  {id:'wish',titulo:'Future fixture',artista:'Fixture',lista:'deseos',formato:'CD',discogsReleaseId:'20',notas:'Deseo',fechaAlta:'2025-01-01T00:00:00Z',mod:'2026-12-20T00:00:00Z'}
 ],borrados:[]};
 const initialRemote=JSON.stringify(fixture),expected={owner:'fixture',repo:'collection',token:'fixture-github',discogs:'fixture-discogs',anthropic:'fixture-anthropic',lastfm:'fixture-lastfm',ticketmaster:'fixture-ticketmaster',audd:'fixture-audd'};
+function mockGithub(method,pathname){
+ if(method==='PUT'){puts++;return {status:409,data:{}};}
+ if(failNetwork)return null;
+ reads++;
+ return {status:200,data:pathname.includes('/contents/')?{sha:'fixture',content:Buffer.from(initialRemote).toString('base64')}:{private:true,permissions:{push:true}}};
+}
 const server=createServer((req,res)=>{try{
+ const requestUrl=new URL(req.url,'http://local');
+ if(requestUrl.pathname.startsWith('/__f15_mock_github/')){
+  const result=mockGithub(req.method,requestUrl.pathname.slice('/__f15_mock_github'.length));
+  if(!result){res.destroy();return;}
+  res.writeHead(result.status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(result.data));return;
+ }
+ if(requestUrl.pathname==='/__f15_unexpected'){unexpected++;res.writeHead(403);res.end();return;}
  let file=path.resolve(root,'.'+new URL(req.url,'http://local').pathname);
  if(file!==root&&!file.startsWith(root+path.sep))throw Error('path');
  if(fs.statSync(file).isDirectory())file=path.join(file,'index.html');
@@ -31,11 +44,24 @@ async function open(){
  context=await browserType.launchPersistentContext(profile,{headless:true,reducedMotion:'reduce'});
  await context.route('https://**/*',r=>{
   const req=r.request(),u=new URL(req.url());
-  if(req.method()==='PUT'){puts++;return r.fulfill({status:409,body:'{}'});}
   if(u.hostname!=='api.github.com'){unexpected++;return r.abort();}
-  if(failNetwork)return r.abort();
-  const data=u.pathname.includes('/contents/')?{sha:'fixture',content:Buffer.from(initialRemote).toString('base64')}:{private:true,permissions:{push:true}};
-  return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
+  const result=mockGithub(req.method(),u.pathname);
+  if(!result)return r.abort();
+  return r.fulfill({status:result.status,contentType:'application/json',body:JSON.stringify(result.data)});
+ });
+ // WebKit's persistent SW contexts can bypass Playwright's cross-origin route
+ // interception (a synthetic token reached an HTTP 401 on exact F14).
+ // Keep the worker, caches and application bytes real; redirect only the fixture
+ // API fetch transport to the local HTTP server before any application code runs.
+ if(engine==='webkit')await context.addInitScript(()=>{
+  const original=globalThis.fetch.bind(globalThis);
+  globalThis.fetch=(input,init)=>{
+   const target=new URL(input instanceof Request?input.url:input,location.href);
+   if(target.origin===location.origin)return original(input,init);
+   if(target.origin!=='https://api.github.com')return original('/__f15_unexpected').then(()=>{throw new TypeError('External fixture request blocked');});
+   const request=new Request(input,init);
+   return original('/__f15_mock_github'+target.pathname+target.search,{method:request.method,headers:request.headers,cache:'no-store',body:['GET','HEAD'].includes(request.method)?undefined:request.body});
+  };
  });
  page=await context.newPage();await page.goto(url);await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion!=='loading');
 }
@@ -72,6 +98,6 @@ try{
  await update('F14',oldCache);await page.reload();await check('rollback F14 exacta',oldCache);
  await update('F15',newCache);
  await context.close();await open();await check('F15 reapertura de perfil persistente',newCache);
- assert.equal(puts,0);assert.equal(unexpected,0,'no external metadata requests at startup');
+ assert(reads>=8,'real fixture reads across transitions');assert.equal(puts,0);assert.equal(unexpected,0,'no external metadata requests at startup');
  console.log('F15 W8 full release: exact F14→F15→F14→F15, cache generations, all credentials, exact editions, personal data, offline and zero PUT PASS');
 }finally{await context?.close();await new Promise(r=>server.close(r));fs.rmSync(profile,{recursive:true,force:true});}
