@@ -403,7 +403,7 @@ function renderAll(){ paintNav(); pintarVistaActiva(); montarAyudas(document); }
 function paintNav(){
   var n = coleccion().length, w = deseos().length;
   document.getElementById('navCount').textContent = !DB.discos.length&&cargaColeccion!=='empty_confirmed'?'Colección no disponible': n + (n === 1 ? ' disco' : ' discos') + (w ? ' · ' + w + ' en deseos' : '');
-  pintarSync();
+  pintarSync();if(window.pintarNavF17)pintarNavF17();
 }
 function setView(v){
   var anterior = view;
@@ -416,6 +416,7 @@ function setView(v){
   });
   ['col','wish','stats','db'].forEach(function(x){ document.getElementById('v-' + x).className = 'view' + (x === v ? ' on' : ''); });
   document.getElementById('azbar').style.display = (v === 'col') ? '' : 'none';
+  if(window.pintarFiltroF17)pintarFiltroF17();
   if(anterior !== v){pintarVistaActiva();animarVistaF15(document.getElementById('v-'+v));}
   window.scrollTo({top:0, behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -867,6 +868,7 @@ function pintarBiblioteca(){
   if(!document.getElementById('board')) return;
   var base = coleccion();
   pintarAppleHome();
+  if(window.pintarNavF17)pintarNavF17(base);
   if(pintarCargaF15(base))return;
   var dups = Edition.duplicates(base);
 

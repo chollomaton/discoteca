@@ -41,9 +41,9 @@
 
 <div class="ptr" id="ptr"><svg class="ic" viewBox="0 0 24 24"><polyline points="21 4 21 10 15 10"/><polyline points="3 20 3 14 9 14"/><path d="M19.4 9a8 8 0 0 0-13.1-3L3 9m18 6l-3.3 3A8 8 0 0 1 4.6 15"/></svg></div>
 
-<nav class="nav" id="nav">
+<nav class="nav" id="nav" aria-label="Navegación principal">
   <div class="nav-in">
-    <div class="logo" id="logo" data-tip="Volver a la colección">
+    <div class="f17-brand"><div class="logo" id="logo" role="button" tabindex="0" aria-label="Volver a la colección" data-tip="Volver a la colección">
       <svg class="disc" viewBox="0 0 32 32" aria-hidden="true">
         <defs>
           <radialGradient id="gVin2" cx="32%" cy="28%" r="80%">
@@ -69,22 +69,38 @@
         <h1>Discoteca</h1>
         <div class="cnt" id="navCount">—</div>
       </div>
-    </div>
+    </div><button type="button" class="f17-nav-toggle f17-only" id="f17NavToggle" aria-label="Plegar menú lateral" aria-expanded="true" aria-controls="tabs f17Filters f17Tools" data-tip="Plegar menú lateral"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 5v14m7-10-3 3 3 3"/></svg></button></div>
+    <div id="f17Primary" class="f17-only f17-primary" aria-label="Acciones principales"></div>
     <div class="tabs" id="tabs">
-      <button type="button" class="on" data-v="col"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><span>Colección</span></button>
-      <button type="button" data-v="wish"><svg class="ic" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1L12 21l7.7-7.6 1.1-1a5.5 5.5 0 0 0 0-7.8z"/></svg><span>Deseos</span></button>
-      <button type="button" data-v="stats"><svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Estadísticas</span></button>
-      <button type="button" data-v="db"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3.2"/><path d="M4 5.5v13c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-13"/><path d="M4 12c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2"/></svg><span>Ajustes</span></button>
+      <div class="f17-section-label f17-only">Biblioteca</div>
+      <button type="button" class="on" data-v="col" aria-label="Colección"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></svg><span>Colección</span><small class="f17-nav-count f17-only" data-f17-count="all" aria-hidden="true"></small></button>
+      <button type="button" data-v="wish" aria-label="Deseos"><svg class="ic" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1L12 21l7.7-7.6 1.1-1a5.5 5.5 0 0 0 0-7.8z"/></svg><span>Deseos</span><small class="f17-nav-count f17-only" data-f17-count="wish" aria-hidden="true"></small></button>
+      <button type="button" data-v="stats" aria-label="Estadísticas"><svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Estadísticas</span></button>
+      <button type="button" data-v="db" aria-label="Ajustes"><svg class="ic f17-only f17-settings-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="7"/></svg><svg class="ic f17-classic-settings-icon" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3.2"/><path d="M4 5.5v13c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-13"/><path d="M4 12c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2"/></svg><span>Ajustes</span></button>
     </div>
-    <div class="rowb">
+    <div class="rowb" id="navActions">
       <button type="button" class="sync" id="syncBadge" data-tip="Estado de la sincronización" data-tecla="⌘S"><span class="dot"></span><span class="stxt" id="syncTxt">Local</span></button>
-      <button type="button" class="btn icon no-mob hide-ro" id="btnSel" data-tip="Seleccionar varios discos"><svg class="ic" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8"/></svg></button>
-      <button type="button" class="btn icon" id="btnPal" data-tip="Buscar en la colección" data-tecla="⌘K"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.8" y2="16.8"/></svg></button>
-      <button type="button" class="btn icon no-mob" id="btnDice" data-tip="Abrir un disco al azar" data-tecla="R"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2.6l8.4 4.2v9.9L12 21.4 3.6 16.7V6.8z"/><path d="M3.6 6.8L12 11.5l8.4-4.7M12 11.5v9.9"/><circle cx="8" cy="8.4" r="1" fill="currentColor" stroke="none"/><circle cx="7.6" cy="14.6" r="1" fill="currentColor" stroke="none"/><circle cx="16.4" cy="10.6" r="1" fill="currentColor" stroke="none"/><circle cx="16.4" cy="15.4" r="1" fill="currentColor" stroke="none"/></svg></button>
-      <button type="button" class="btn icon hide-ro" id="btnScan" data-tip="Escanear un código de barras"><svg class="ic" viewBox="0 0 24 24"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><line x1="3" y1="12" x2="21" y2="12"/></svg></button>
+      <button type="button" class="btn icon no-mob hide-ro" id="btnSel" aria-label="Seleccionar varios discos" data-tip="Seleccionar varios discos"><svg class="ic" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8"/></svg><span class="f17-action-label f17-only">Seleccionar</span></button>
+      <button type="button" class="btn icon" id="btnPal" aria-label="Buscar en la colección" data-tip="Buscar en la colección" data-tecla="⌘K"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.8" y2="16.8"/></svg><span class="f17-action-label f17-only">Buscar</span><kbd class="f17-key f17-only" aria-hidden="true" id="f17SearchKey">⌘K</kbd></button>
+      <button type="button" class="btn icon no-mob" id="btnDice" aria-label="Abrir un disco al azar" data-tip="Abrir un disco al azar" data-tecla="R"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2.6l8.4 4.2v9.9L12 21.4 3.6 16.7V6.8z"/><path d="M3.6 6.8L12 11.5l8.4-4.7M12 11.5v9.9"/><circle cx="8" cy="8.4" r="1" fill="currentColor" stroke="none"/><circle cx="7.6" cy="14.6" r="1" fill="currentColor" stroke="none"/><circle cx="16.4" cy="10.6" r="1" fill="currentColor" stroke="none"/><circle cx="16.4" cy="15.4" r="1" fill="currentColor" stroke="none"/></svg><span class="f17-action-label f17-only">Al azar</span></button>
+      <button type="button" class="btn icon hide-ro" id="btnScan" aria-label="Modo tienda" data-tip="Escanear un código de barras"><svg class="ic" viewBox="0 0 24 24"><path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16"/><line x1="3" y1="12" x2="21" y2="12"/></svg><span class="f17-action-label f17-only">Modo tienda</span></button>
       <button type="button" class="btn icon only-mob hide-ro" id="btnAddMob" data-tip="Añadir un disco"><svg class="ic" viewBox="0 0 24 24" style="stroke-width:2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-      <button type="button" class="btn pri no-mob hide-ro" id="btnAdd" data-tip="Añadir un disco" data-tecla="N"><svg class="ic" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Añadir</button>
+      <button type="button" class="btn pri no-mob hide-ro" id="btnAdd" aria-label="Añadir un disco" data-tip="Añadir un disco" data-tecla="N"><svg class="ic" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span class="f17-add-label">Añadir</span></button>
     </div>
+    <div class="f17-nav-group f17-only" id="f17Filters" role="group" aria-label="Filtros de colección">
+      <div class="f17-section-label">Mi colección</div>
+      <button type="button" data-f17-filter="Vinilo" aria-pressed="false" aria-label="Ver vinilos" title="Vinilos"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M5.5 12a6.5 6.5 0 0 1 6.5-6.5m6.5 6.5a6.5 6.5 0 0 1-6.5 6.5"/></svg><span>Vinilos</span><small class="f17-nav-count" data-f17-count="Vinilo" aria-hidden="true"></small></button>
+      <button type="button" data-f17-filter="CD" aria-pressed="false" aria-label="Ver CD" title="CD"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="m14 10 4-4M7 17l3-3"/></svg><span>CD</span><small class="f17-nav-count" data-f17-count="CD" aria-hidden="true"></small></button>
+      <button type="button" data-f17-filter="fav" aria-pressed="false" aria-label="Ver favoritos" title="Favoritos"><svg class="ic" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg><span>Favoritos</span><small class="f17-nav-count" data-f17-count="fav" aria-hidden="true"></small></button>
+      <button type="button" data-f17-filter="noesc" aria-pressed="false" aria-label="Ver discos sin escuchar" title="Sin escuchar"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2h-2v-7h4M4 12h4v7H6a2 2 0 0 1-2-2z"/><path d="M12 8v3l2 1"/></svg><span>Sin escuchar</span><small class="f17-nav-count" data-f17-count="noesc" aria-hidden="true"></small></button>
+    </div>
+    <div class="f17-nav-group f17-only" id="f17Tools" role="group" aria-label="Herramientas musicales">
+      <div class="f17-section-label">Herramientas</div>
+      <button type="button" id="f17Hifi" aria-label="Escucha Hi-Fi" title="Escucha Hi-Fi"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M14 9h4m-4 3h4m-4 3h2"/></svg><span>Escucha Hi-Fi</span></button>
+      <button type="button" id="f17Audiophile" aria-label="Audiophile Edition" title="Audiophile Edition"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg><span>Audiophile Edition</span></button>
+    </div>
+    <div id="f17Utility" class="f17-only f17-utility" aria-label="Acciones de colección"></div>
+    <div id="f17Footer" class="f17-only f17-footer"></div>
   </div>
 </nav>
 
@@ -168,7 +184,7 @@
 
 </div>
 
-<nav class="tabbar" id="tabbar">
+<nav class="tabbar" id="tabbar" aria-label="Navegación móvil">
   <div class="in">
     <button type="button" class="on" data-v="col">
       <svg class="ic ico-off" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
@@ -181,7 +197,7 @@
       Deseos
     </button>
     <button type="button" class="fab hide-ro" id="fabTienda" aria-label="Modo tienda">
-      <span><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h16l-1.2 11.2a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8z"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"/></svg></span>
+      <span><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h16l-1.2 11.2a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8z"/><path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"/></svg></span><small class="f17-store-label">Tienda</small>
     </button>
     <button type="button" data-v="stats">
       <svg class="ic ico-off" viewBox="0 0 24 24"><rect x="4" y="12" width="4" height="8" rx="1.4"/><rect x="10" y="4" width="4" height="16" rx="1.4"/><rect x="16" y="8" width="4" height="12" rx="1.4"/></svg>

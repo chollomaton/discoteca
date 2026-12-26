@@ -79,7 +79,7 @@ try{for(const width of [1440,390]){
  // Repeated progress within one sync state must not flood the live region.
  await page.evaluate(()=>{marcar('busy','Uno');marcar('busy','Dos');marcar('ok');toast('Guardado');toast('Guardado');});
  await page.waitForTimeout(450);
- await check(()=>avisosAccesibles.sync.region.textContent==='Al día'&&avisosAccesibles.aviso.region.textContent==='Guardado'&&document.querySelectorAll('[role="status"]').length===2,'coalesced polite announcements');
+ await check(()=>avisosAccesibles.sync.region.textContent==='Al día'&&avisosAccesibles.aviso.region.textContent==='Guardado'&&[...document.querySelectorAll('[role="status"]')].filter(n=>n.id!=='f17SettingsResults').length===2,'coalesced polite announcements');
  await page.evaluate(()=>marcar('ok','Detalle nuevo'));
  await page.waitForTimeout(450);
  await check(()=>avisosAccesibles.sync.region.textContent==='Al día','same state stays quiet');
