@@ -39,7 +39,7 @@ const server=createServer((req,res)=>{try{
  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':file.endsWith('.webmanifest')?'application/manifest+json':'text/html');res.end(body);
 }catch{res.statusCode=404;res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
-let context,page;
+let context,page,diagnostics=[];
 async function open(){
  context=await browserType.launchPersistentContext(profile,{headless:true,reducedMotion:'reduce'});
  await context.route('https://**/*',r=>{
@@ -63,10 +63,18 @@ async function open(){
    return original('/__f15_mock_github'+target.pathname+target.search,{method:request.method,headers:request.headers,cache:'no-store',body:['GET','HEAD'].includes(request.method)?undefined:request.body});
   };
  });
- page=await context.newPage();await page.goto(url);await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion!=='loading');
+ page=await context.newPage();
+ page.on('pageerror',e=>diagnostics.push('JS '+e.message));
+ page.on('requestfailed',r=>diagnostics.push('failed '+new URL(r.url()).pathname+' '+r.failure()?.errorText));
+ page.on('response',r=>{if(r.status()>=400)diagnostics.push('HTTP '+r.status()+' '+new URL(r.url()).pathname);});
+ await page.goto(url);await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion!=='loading');
 }
 async function check(label,cache,online=true){
- await page.waitForFunction(online=>typeof DB!=='undefined'&&typeof cargaColeccion!=='undefined'&&DB.discos.some(d=>d.id==='vin')&&(online?cargaColeccion==='loaded'&&syncState==='ok'&&!readOnly:cargaColeccion==='offline_cached'&&readOnly&&syncState==='err'),online);
+ try{await page.waitForFunction(online=>typeof DB!=='undefined'&&typeof cargaColeccion!=='undefined'&&DB.discos.some(d=>d.id==='vin')&&(online?cargaColeccion==='loaded'&&syncState==='ok'&&!readOnly:cargaColeccion==='offline_cached'&&readOnly&&syncState==='err'),online);}
+ catch(e){
+  console.error('release fixture diagnostic',label,diagnostics.slice(-25),await page.evaluate(async()=>({url:location.pathname,doc:document.title,scripts:[...document.scripts].map(x=>x.getAttribute('src')),state:typeof cargaColeccion==='undefined'?'not booted':cargaColeccion,hasDB:typeof DB!=='undefined',configured:typeof configurado==='function'&&configurado(),controller:navigator.serviceWorker.controller?.state,keys:await caches.keys(),entries:await Promise.all((await caches.keys()).map(async k=>({k,paths:(await (await caches.open(k)).keys()).map(x=>new URL(x.url).pathname)})))})));
+  throw e;
+ }
  const result=await page.evaluate(async()=>({cfg:CFG,count:DB.discos.length,state:cargaColeccion,discos:DB.discos.map(d=>({id:d.id,r:d.discogsReleaseId,notas:d.notas,lista:d.lista,estado:d.estado,escuchas:d.escuchas})),caches:(await caches.keys()).filter(k=>k.startsWith('discoteca-v')),sync:syncState,readonly:readOnly}));
  for(const [k,v] of Object.entries(expected))assert.equal(result.cfg[k],v,label+': '+k);
  assert.equal(result.count,3);assert.equal(result.discos.find(d=>d.id==='vin').notas,'Conservar nota');assert.equal(result.discos.find(d=>d.id==='vin').estado,'VG+');assert.equal(result.discos.find(d=>d.id==='vin').escuchas,2);assert.equal(result.discos.find(d=>d.id==='cd').r,'11');assert.equal(result.discos.find(d=>d.id==='wish').lista,'deseos');

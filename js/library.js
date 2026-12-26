@@ -1424,7 +1424,7 @@ function sheet(title, bodyHtml, footHtml, ancho, alCerrar){
   /* Autofoco explícito o diálogo accesible sin desplazamiento. */
   setTimeout(function(){
     var auto = caja.querySelector('[autofocus]');
-    if(auto) auto.focus(); else caja.focus({preventScroll:true});
+    if(auto) auto.focus(); else if(aparienciaF15().visual==='premium') caja.focus({preventScroll:true}); else caja.focus();
   }, 0);
   return s;
 }
