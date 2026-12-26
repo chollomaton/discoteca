@@ -971,7 +971,7 @@ function pantallaHifiF15(id){
   var sh=s.querySelector('.sheet'),b=s.querySelector('#f15HifiEscuchado');
   var tono=colorAmbienteLocal(d);if(tono)sh.style.setProperty('--f16-ambient',tono);
   s.querySelector('#f16HifiArte').onclick = function(){portadaF16(d);};
-  s.querySelector('#f16Exposicion').onclick = function(){var on=sh.classList.toggle('f16-exhibition');this.textContent=on?'Salir de exposición':'Exposición';this.setAttribute('aria-pressed',String(on));};
+  s.querySelector('#f16Exposicion').onclick = function(){var on=sh.classList.toggle('f16-exhibition');s.classList.toggle('f16-exhibition-scrim',on);this.textContent=on?'Salir de exposición':'Exposición';this.setAttribute('aria-pressed',String(on));};
   function pinta(){
     var p=pistas[actual],inicio=Math.floor(actual/40)*40;
     s.querySelector('#f15HifiActual').textContent=p?[(actual+1)+' / '+pistas.length,p.pos,p.titulo,p.duracion].filter(Boolean).join(' · '):'Sin pistas registradas';

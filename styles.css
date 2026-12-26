@@ -2062,3 +2062,4 @@ body.modosel .spine.sel{outline:3px solid var(--blue);outline-offset:2px}
  .f16-exhibition .sheet-ft .btn{flex:1;min-width:0;font-size:13px;padding:8px 10px}
  .f16-exhibition .f15-hifi-info .note{font-size:12px}
 }
+.scrim.f16-exhibition-scrim{padding:0;overflow:hidden;align-items:stretch;background:#111719}
