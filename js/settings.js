@@ -275,7 +275,7 @@ function paintDb(){
   on('postalF15', postalColeccionF15);
   on('hifiF15', seleccionarHifiF15);
   on('conciertos', conciertosCerca);
-  on('novedades', buscarNovedades);
+  on('novedades', radarNovedadesF22);
   on('sonando', queEstaSonando);
   on('dups', function(){
     var dups = dupSet();

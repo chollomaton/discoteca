@@ -27,7 +27,7 @@ try{
  const before=await page.evaluate(()=>JSON.stringify(DB));
  const escape=()=>page.keyboard.press('Escape');
  await page.locator('[data-private="audiophile"]').click();
- const dashboard=page.getByRole('dialog',{name:'Audiophile Edition'});assert.equal(await dashboard.locator('[data-f16-tool]').count(),6);
+ const dashboard=page.getByRole('dialog',{name:'Audiophile Edition'});assert.equal(await dashboard.locator('[data-f16-tool]').count(),9);
  await dashboard.locator('[data-f16-tool="palette"]').click();await page.locator('[data-palette="nogal"]').click();assert.equal(await page.locator('html').getAttribute('data-f16-palette'),'nogal');
  await escape();await escape();await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===3);assert.equal(await page.locator('html').getAttribute('data-f16-palette'),'nogal');
  await page.evaluate(()=>{CFG.discogs='fixture-discogs';window.f16Mode='ok';window.f16Release={id:10,title:'Fixture album',artists:[{id:20,name:'Fixture Band'}],formats:[{name:'CD'}],year:2001,images:[{type:'primary',uri:'https://i.discogs.com/fixture.png',width:64,height:64}]};

@@ -954,13 +954,14 @@ function postalColeccionF15(){
 }
 function seleccionarHifiF15(){
   var ds=coleccion().slice().sort(function(a,b){return a.artista.localeCompare(b.artista)||a.titulo.localeCompare(b.titulo);}),pagina=0;
-  var s=sheet('Escucha Hi-Fi','<div class="note">Selecciona un disco físico. La pantalla acompaña tu escucha, no reproduce ni controla el equipo.</div><input id="f15HifiBuscar" type="search" aria-label="Buscar disco para escuchar" placeholder="Artista o disco"><div id="f15HifiLista" class="f15-local-list"></div><div class="rowb"><button class="btn" type="button" id="f15HifiPrev">Anterior</button><span id="f15HifiCuenta"></span><button class="btn" type="button" id="f15HifiNext">Siguiente</button></div>',null,true);
+  var s=sheet('Escucha Hi-Fi','<div class="f22-hifi-entry"><div><strong>Escucha conectada</strong><small>Eversolo Play CD · conexión local opcional</small></div><button type="button" class="btn" id="f22HifiConnect">Eversolo</button></div><div class="note">Selecciona un disco físico. La pantalla acompaña tu escucha, no reproduce ni controla el equipo.</div><input id="f15HifiBuscar" type="search" aria-label="Buscar disco para escuchar" placeholder="Artista o disco"><div id="f15HifiLista" class="f15-local-list"></div><div class="rowb"><button class="btn" type="button" id="f15HifiPrev">Anterior</button><span id="f15HifiCuenta"></span><button class="btn" type="button" id="f15HifiNext">Siguiente</button></div>',null,true);
   function pinta(){
     var q=plain(s.querySelector('#f15HifiBuscar').value),filas=ds.filter(function(d){return !q||plain(d.artista+' '+d.titulo).includes(q);}),vis=filas.slice(pagina*40,(pagina+1)*40);
     s.querySelector('#f15HifiLista').innerHTML=vis.map(function(d,i){return '<button type="button" class="trk" data-hifi="'+i+'"><span class="nm">'+esc(d.titulo)+'<small>'+esc(d.artista+' · '+d.formato)+'</small></span></button>';}).join('')||'<div class="tl-empty">No hay discos con esta búsqueda.</div>';
     s.querySelector('#f15HifiCuenta').textContent=filas.length?(pagina*40+1)+'–'+Math.min((pagina+1)*40,filas.length)+' de '+filas.length:'0 discos';s.querySelector('#f15HifiPrev').disabled=!pagina;s.querySelector('#f15HifiNext').disabled=(pagina+1)*40>=filas.length;
     s.querySelectorAll('[data-hifi]').forEach(function(b){b.onclick = function(){pantallaHifiF15(vis[+b.dataset.hifi].id);};});
   }
+  s.querySelector('#f22HifiConnect').onclick = eversoloF22;
   s.querySelector('#f15HifiBuscar').oninput = function(){pagina=0;pinta();};s.querySelector('#f15HifiPrev').onclick = function(){pagina--;pinta();};s.querySelector('#f15HifiNext').onclick = function(){pagina++;pinta();};pinta();
 }
 function pantallaHifiF15(id){
@@ -1317,7 +1318,7 @@ function historialCampoF16(id){
   s.querySelector('#f16HistQ').oninput = pinta;idbGet(claveHistoriaF16()).then(function(xs){if(s.isConnected){lista=Array.isArray(xs)?xs:[];pinta();}}).catch(function(){if(s.isConnected)s.querySelector('#f16HistRows').textContent='Historial local no disponible.';});
 }
 function centroF16(){
-  var s=sheet('Audiophile Edition','<div class="f16-dashboard">'+[['audit','Auditoría Discogs','Comprueba tus Releases'],['buy','Asistente de compra','Explora las ediciones que buscas'],['history','Historial','Cambios por ficha'],['year','Anuario musical','Compras y escuchas por año'],['palette','Paleta visual','Ambientes de la biblioteca'],['credentials','Diagnóstico de claves','Comprueba ambas copias']].map(function(x){return '<button class="f16-result" data-f16-tool="'+x[0]+'"><strong>'+x[1]+'</strong><span>'+x[2]+'</span></button>';}).join('')+'</div>',null,true),f={audit:auditarDiscogsF16,buy:compraF16,history:historialCampoF16,year:anuarioF16,palette:elegirPaletaF16,credentials:diagnosticoClavesF16};
+  var s=sheet('Audiophile Edition','<div class="f16-dashboard">'+[['audit','Auditoría Discogs','Comprueba tus Releases'],['buy','Asistente de compra','Explora las ediciones que buscas'],['priceRadar','Radar de compras','Objetivos y precios vigentes'],['newsRadar','Radar de novedades','Artistas y reediciones'],['eversolo','Eversolo Play CD','Escucha conectada experimental'],['history','Historial','Cambios por ficha'],['year','Anuario musical','Compras y escuchas por año'],['palette','Paleta visual','Ambientes de la biblioteca'],['credentials','Diagnóstico de claves','Comprueba ambas copias']].map(function(x){return '<button class="f16-result" data-f16-tool="'+x[0]+'"><strong>'+x[1]+'</strong><span>'+x[2]+'</span></button>';}).join('')+'</div>',null,true),f={audit:auditarDiscogsF16,buy:compraF16,priceRadar:radarCompraF22,newsRadar:radarNovedadesF22,eversolo:eversoloF22,history:historialCampoF16,year:anuarioF16,palette:elegirPaletaF16,credentials:diagnosticoClavesF16};
   s.querySelectorAll('[data-f16-tool]').forEach(function(b){b.onclick = function(){f[b.dataset.f16Tool]();};});
 }
 
@@ -1374,9 +1375,10 @@ function pintarDeseosF19(box,ds){
   var precios=preciosF15(ds),manuales=ds.filter(function(d){return Number.isFinite(d.valorMercado)&&d.valorMercado>0;}),manual=manuales.reduce(function(a,d){return a+d.valorMercado;},0);
   var grupos=precios.grupos.map(function(g){return '<div><strong>'+esc(g.valor.toLocaleString('es-ES',{maximumFractionDigits:2})+' '+g.moneda)+'</strong><span>'+g.filas.length+' con precio vigente</span></div>';}).join('');
   var sin=precios.sin+precios.caducados;
-  box.innerHTML='<header class="f19-page-head"><div><h2>Lista de deseos</h2><p>'+ds.length+' '+(ds.length===1?'disco que quieres conseguir':'discos que quieres conseguir')+'</p></div>'+(!readOnly?'<button type="button" class="btn pri" id="addWish">'+I.plus+'Añadir</button>':'')+'</header>'+
+  box.innerHTML='<header class="f19-page-head"><div><h2>Lista de deseos</h2><p>'+ds.length+' '+(ds.length===1?'disco que quieres conseguir':'discos que quieres conseguir')+'</p></div><div class="f22-header-actions">'+(ds.length?'<button type="button" class="btn" id="f22WishRadar">Radar de compras</button>':'')+(!readOnly?'<button type="button" class="btn pri" id="addWish">'+I.plus+'Añadir</button>':'')+'</div></header>'+
     (ds.length?'<section class="f19-wish-prices" aria-label="Precios de los deseos"><h3>Precios Discogs</h3><div class="f19-price-grid">'+(grupos||'<p>Sin precios vigentes de ediciones exactas.</p>')+'</div><p>'+sin+' sin precio Discogs vigente. No se combinan monedas.</p>'+(manuales.length?'<div class="f19-manual-price"><strong>'+manual.toLocaleString('es-ES',{maximumFractionDigits:2})+' €</strong><span>Valor anotado manualmente · '+manuales.length+' '+(manuales.length===1?'disco':'discos')+'. No se suma a Discogs.</span></div>':'')+'</section><div class="f19-wish-tools"><div class="searchw"><label class="sr-only" for="f19WishQ">Buscar deseos</label>'+I.search+'<input id="f19WishQ" type="search" placeholder="Buscar deseos…" autocomplete="off"></div><label>Edición <select id="f19WishScope"><option value="todo">Todas</option><option value="release">Release exacto</option><option value="work">Cualquier edición</option></select></label><label>Orden <select id="f19WishSort"><option value="recientes">Recién añadidos</option><option value="antiguos">Más antiguos</option><option value="artista">Artista A–Z</option><option value="titulo">Título A–Z</option></select></label></div><div class="f19-wish-results"><span id="f19WishCount" aria-live="polite"></span><button type="button" class="btn sm" id="f19WishReset">Quitar filtros</button></div><div id="f19WishGrid"></div>':'<div class="blank wishblank">'+I.lampara+'<h3>Aún no hay nada</h3><p>Los discos que añadas aquí se completan igual que los de tu colección.</p></div>');
   var add=box.querySelector('#addWish');if(add)add.onclick = function(){openForm(null,'deseos');};
+  var radar=box.querySelector('#f22WishRadar');if(radar)radar.onclick = radarCompraF22;
   if(!ds.length)return true;
   var q=box.querySelector('#f19WishQ'),scope=box.querySelector('#f19WishScope'),sort=box.querySelector('#f19WishSort'),grid=box.querySelector('#f19WishGrid'),reset=box.querySelector('#f19WishReset');
   q.value=vistaDeseosF19.q;scope.value=vistaDeseosF19.alcance;sort.value=vistaDeseosF19.orden;
@@ -1391,4 +1393,256 @@ function pintarDeseosF19(box,ds){
     grid.querySelectorAll('[data-comprado]').forEach(function(b){b.onclick = function(e){e.stopPropagation();marcarComprado(b.dataset.comprado);};});
   }
   q.oninput = pinta;scope.onchange = pinta;sort.onchange = pinta;reset.onclick = function(){q.value='';scope.value='todo';pinta();q.focus();};pinta();return true;
+}
+
+/* F22 — radares voluntarios. Preferencias personales aisladas del catálogo;
+   las respuestas dinámicas de Discogs viven en memoria y caducan. */
+var F22_MAX_EDICIONES=12,F22_MAX_ARTISTAS=8,F22_MAX_MASTERS=6,F22_TTL=6*3600000-60000;
+function idDiscogsF22(v){return /^[1-9]\d{0,14}$/.test(String(v||''))?String(v):'';}
+function claveF22(tipo){return 'discoteca.f22.'+tipo+'|'+destinoConfig(CFG);}
+function importeF22(v){return typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1000000;}
+function leerPreferenciaF22(tipo,def){try{var v=JSON.parse(localStorage.getItem(claveF22(tipo))||'null');return v==null?def:v;}catch(e){return def;}}
+function guardarPreferenciaF22(tipo,v){try{localStorage.setItem(claveF22(tipo),JSON.stringify(v));return true;}catch(e){return false;}}
+function preferenciasCompraF22(){
+  var raw=leerPreferenciaF22('compra',{}),r=Object.create(null);
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return r;
+  Object.keys(raw).filter(idDiscogsF22).slice(0,500).forEach(function(id){
+    var x=raw[id];if(!x||typeof x!=='object')return;
+    r[id]={objetivo:importeF22(x.objetivo)?x.objetivo:null,notas:Array.isArray(x.notas)?x.notas.filter(function(n){
+      return n&&importeF22(n.valor)&&typeof n.fecha==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(n.fecha)&&n.fecha<=hoyISO();
+    }).slice(-24).map(function(n){return {valor:n.valor,fecha:n.fecha};}):[]};
+  });return r;
+}
+function releaseDeseoF22(d){return d&&d.lista==='deseos'&&d.wishScope==='release'&&!Edition.contradiccionRelease(d)?idDiscogsF22(Edition.release(d)):'';}
+function mercadoF22(raw,id,fecha){
+  if(!idDiscogsF22(id)||!raw||typeof raw!=='object'||typeof raw.blocked_from_sale!=='boolean'||!Number.isFinite(fecha))throw Error('Respuesta Discogs no acreditada');
+  if(raw.blocked_from_sale)return {id:id,fecha:fecha,estado:'bloqueado'};
+  if(raw.num_for_sale===0||raw.num_for_sale===null&&raw.lowest_price===null)return {id:id,fecha:fecha,estado:'sin_ofertas'};
+  if(!Number.isInteger(raw.num_for_sale)||raw.num_for_sale<1||!raw.lowest_price||raw.lowest_price.currency!=='EUR'||!importeF22(raw.lowest_price.value))throw Error('Precio o moneda no acreditados');
+  return {id:id,fecha:fecha,estado:'precio',valor:raw.lowest_price.value,ofertas:raw.num_for_sale};
+}
+function vigenteF22(p,ahora){return !!p&&Number.isFinite(p.fecha)&&p.fecha<=ahora&&ahora-p.fecha<F22_TTL;}
+function oportunidadF22(p,objetivo,ahora){return vigenteF22(p,ahora)&&p.estado==='precio'&&importeF22(objetivo)&&p.valor<=objetivo;}
+function eurosF22(n){return n.toLocaleString('es-ES',{style:'currency',currency:'EUR'});}
+function precioAnotadoF22(id){
+  var d=DB.discos.find(function(x){return releaseDeseoF22(x)===id;});if(!d)return;
+  var destino=destinoConfig(CFG),s=sheet('Objetivo · '+d.titulo,'<p class="note">Preferencias de este dispositivo para el Release '+esc(id)+'. Los importes de tu historial son anotaciones personales, no un archivo de cotizaciones Discogs.</p><div class="f22-controls"><label>Precio objetivo (€)<input id="f22Goal" type="number" min="0" max="1000000" step="0.01" placeholder="Sin objetivo"></label><button class="btn pri" id="f22SaveGoal">Guardar objetivo</button></div><div class="f22-controls"><label>Precio observado por ti (€)<input id="f22NotePrice" type="number" min="0" max="1000000" step="0.01"></label><button class="btn" id="f22AddNote">Anotar hoy</button></div><p role="status" id="f22NoteStatus" class="note"></p><div id="f22Notes"></div>',null,true);
+  var campo=s.querySelector('#f22Goal'),observado=s.querySelector('#f22NotePrice'),estado=s.querySelector('#f22NoteStatus'),notas=s.querySelector('#f22Notes');
+  function vigente(){return destino===destinoConfig(CFG)&&DB.discos.some(function(x){return releaseDeseoF22(x)===id;});}
+  function pinta(){var x=preferenciasCompraF22()[id]||{objetivo:null,notas:[]};campo.value=x.objetivo==null?'':String(x.objetivo);notas.innerHTML=x.notas.length?'<h3>Mis anotaciones</h3>'+x.notas.map(function(n,i){return '<div class="f22-note-row"><span>'+esc(n.fecha)+'</span><strong>'+esc(eurosF22(n.valor))+'</strong><button class="btn sm" data-f22-del="'+i+'" aria-label="Eliminar anotación">Quitar</button></div>';}).reverse().join(''):'<p class="note">No hay anotaciones personales.</p>';
+    notas.querySelectorAll('[data-f22-del]').forEach(function(b){b.onclick = function(){cambiar(function(y){y.notas.splice(+b.dataset.f22Del,1);});};});
+  }
+  function cambiar(fn){if(!vigente()){estado.textContent='La ficha o colección ha cambiado.';return;}var p=preferenciasCompraF22(),x=p[id]||{objetivo:null,notas:[]};if(!p[id]&&Object.keys(p).length>=500){estado.textContent='Límite de objetivos locales alcanzado.';return;}fn(x);p[id]=x;if(!guardarPreferenciaF22('compra',p)){estado.textContent='No se ha podido guardar en este dispositivo.';return;}estado.textContent='Guardado en este dispositivo.';pinta();if(typeof refrescarRadarCompraF22==='function')refrescarRadarCompraF22();}
+  s.querySelector('#f22SaveGoal').onclick = function(){var v=campo.value===''?null:campo.valueAsNumber;if(v!==null&&!importeF22(v)){estado.textContent='Introduce un importe válido.';return;}cambiar(function(x){x.objetivo=v;});};
+  s.querySelector('#f22AddNote').onclick = function(){var v=observado.valueAsNumber;if(!importeF22(v)){estado.textContent='Introduce el importe que has observado.';return;}cambiar(function(x){x.notas=x.notas.concat({valor:v,fecha:hoyISO()}).slice(-24);});observado.value='';};
+  pinta();
+}
+var refrescarRadarCompraF22=null;
+function radarCompraF22(){
+  var contexto=destinoConfig(CFG),token=CFG.discogs,precios=new Map(),fallos=new Set(),turno=0,pagina=0,enCurso=false;
+  var s=sheet('Radar de compras','<p class="note">Consulta el precio mínimo anunciado y número de ejemplares en Discogs. No incluye envío ni acredita estado del disco o disponibilidad final. Solo Releases exactos; sin compras automáticas.</p><div class="f22-controls"><input type="search" id="f22BuySearch" aria-label="Buscar deseo" placeholder="Buscar deseo…"><label>Ver <select id="f22BuyFilter"><option value="all">Todos</option><option value="goal">Con objetivo</option><option value="deal">Dentro del objetivo</option></select></label></div><p id="f22BuyStatus" class="note" role="status"></p><div id="f22BuyRows"></div><div class="rowb"><button class="btn" id="f22BuyPrev">Anterior</button><span id="f22BuyRange"></span><button class="btn" id="f22BuyNext">Siguiente</button></div>', '<button class="btn" id="f22BuyStop" disabled>Detener</button><button class="btn pri" id="f22BuyFetch">Consultar esta página</button>',true,function(){turno++;if(refrescarRadarCompraF22===pinta)refrescarRadarCompraF22=null;clearInterval(reloj);});
+  var rows=s.querySelector('#f22BuyRows'),estado=s.querySelector('#f22BuyStatus'),go=s.querySelector('#f22BuyFetch'),stop=s.querySelector('#f22BuyStop');
+  function contextoValido(){return contexto===destinoConfig(CFG)&&token===CFG.discogs;}
+  function todas(){
+    var p=preferenciasCompraF22(),q=plain(s.querySelector('#f22BuySearch').value),modo=s.querySelector('#f22BuyFilter').value;
+    return DB.discos.filter(function(d){return d.lista==='deseos'&&(!q||plain(d.artista+' '+d.titulo).includes(q));}).filter(function(d){var id=releaseDeseoF22(d),x=p[id];return modo==='all'||modo==='goal'&&x&&x.objetivo!==null||modo==='deal'&&x&&!fallos.has(id)&&oportunidadF22(precios.get(id),x.objetivo,Date.now());}).sort(function(a,b){return a.artista.localeCompare(b.artista)||a.titulo.localeCompare(b.titulo);});
+  }
+  function pinta(){
+    if(!s.isConnected)return;
+    if(!contextoValido()){turno++;enCurso=false;precios.clear();rows.textContent='La conexión cambió. Cierra y vuelve a abrir el radar.';go.disabled=true;stop.disabled=true;return;}
+    var all=todas(),p=preferenciasCompraF22();pagina=Math.min(pagina,Math.max(0,Math.ceil(all.length/F22_MAX_EDICIONES)-1));
+    var vis=all.slice(pagina*F22_MAX_EDICIONES,(pagina+1)*F22_MAX_EDICIONES);
+    rows.innerHTML=vis.length?vis.map(function(d){
+      var id=releaseDeseoF22(d),x=p[id]||{objetivo:null,notas:[]},m=precios.get(id),fresh=vigenteF22(m,Date.now()),deal=oportunidadF22(m,x.objetivo,Date.now());
+      var msg=!id?'Identifica la edición exacta antes de consultar':fallos.has(id)?'No se pudo actualizar · precio incierto':!fresh?'Sin consulta vigente':m.estado==='bloqueado'?'Venta bloqueada en Discogs':m.estado==='sin_ofertas'?'Sin ejemplares anunciados':m.ofertas+' ejemplares anunciados · '+new Date(m.fecha).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+      var last=x.notas.at(-1),delta=last&&fresh&&m.estado==='precio'&&!fallos.has(id)?m.valor-last.valor:null;
+      return '<article class="f22-radar-card"><div class="f22-album-art">'+portadaLocalF15(d,true)+'</div><div class="f22-card-main"><strong>'+esc(d.titulo)+'</strong><small>'+esc(d.artista+' · '+d.formato+(id?' · Release '+id:''))+'</small><div class="f22-market">'+(fresh&&m.estado==='precio'&&!fallos.has(id)?'<b>'+esc(eurosF22(m.valor))+'</b>':'')+(deal&&!fallos.has(id)?'<span class="f22-good">Dentro del objetivo</span>':'')+'</div><small>'+esc(msg)+'</small>'+(x.objetivo!==null?'<small>Objetivo: '+esc(eurosF22(x.objetivo))+'</small>':'')+(delta!==null?'<small>'+esc((delta===0?'Igual a':delta<0?eurosF22(-delta)+' menos que':eurosF22(delta)+' más que')+' tu última anotación de '+eurosF22(last.valor))+'</small>':'')+'<div class="f22-card-actions">'+(id?'<button class="btn sm" data-f22-goal="'+id+'">Objetivo e historial</button><a class="btn sm" href="https://www.discogs.com/sell/release/'+id+'" target="_blank" rel="noopener noreferrer">Ver en Discogs</a>':'<button class="btn sm" data-f22-identify="'+esc(d.id)+'">Ver ficha</button>')+'</div></div></article>';
+    }).join(''):'<p class="note">No hay deseos con este filtro.</p>';
+    rows.querySelectorAll('[data-f22-goal]').forEach(function(b){b.onclick = function(){precioAnotadoF22(b.dataset.f22Goal);};});
+    rows.querySelectorAll('[data-f22-identify]').forEach(function(b){b.onclick = function(){openDetail(b.dataset.f22Identify);};});
+    s.querySelector('#f22BuyPrev').disabled=enCurso||!pagina;s.querySelector('#f22BuyNext').disabled=enCurso||(pagina+1)*F22_MAX_EDICIONES>=all.length;s.querySelector('#f22BuyRange').textContent=all.length?(pagina*F22_MAX_EDICIONES+1)+'–'+Math.min((pagina+1)*F22_MAX_EDICIONES,all.length)+' de '+all.length:'0 deseos';
+    go.disabled=enCurso||!hayDiscogs()||!vis.some(releaseDeseoF22);stop.disabled=!enCurso;
+  }
+  go.onclick = async function(){
+    if(enCurso||!contextoValido()||!hayDiscogs())return;
+    var ids=Array.from(new Set(todas().slice(pagina*F22_MAX_EDICIONES,(pagina+1)*F22_MAX_EDICIONES).map(releaseDeseoF22).filter(Boolean))),t=++turno,ok=0,mal=0;
+    enCurso=true;pinta();
+    for(var i=0;i<ids.length;i++){
+      if(t!==turno||!s.isConnected||!contextoValido())break;
+      var id=ids[i];estado.textContent='Consultando '+(i+1)+' de '+ids.length+'…';
+      try{var raw=await dgGet('marketplace/stats/'+id+'?curr_abbr=EUR');if(t!==turno||!s.isConnected||!contextoValido())break;var m=mercadoF22(raw,id,Date.now());precios.set(id,m);fallos.delete(id);ok++;}
+      catch(e){if(t!==turno||!s.isConnected||!contextoValido())break;precios.delete(id);fallos.add(id);mal++;}
+    }
+    if(t===turno&&s.isConnected){enCurso=false;estado.textContent=contextoValido()?ok+' consultas válidas · '+mal+' no disponibles. Caducan en 6 horas.':'La conexión ha cambiado.';pinta();}
+  };
+  stop.onclick = function(){turno++;enCurso=false;estado.textContent='Consulta detenida.';pinta();};
+  s.querySelector('#f22BuySearch').oninput = s.querySelector('#f22BuyFilter').onchange = function(){pagina=0;pinta();};
+  s.querySelector('#f22BuyPrev').onclick = function(){pagina--;pinta();};s.querySelector('#f22BuyNext').onclick = function(){pagina++;pinta();};
+  if(!hayDiscogs())estado.textContent='Conecta Discogs en Ajustes para consultar precios.';
+  refrescarRadarCompraF22=pinta;var reloj=setInterval(function(){if(!s.isConnected){clearInterval(reloj);return;}if(!enCurso){var caducado=false;precios.forEach(function(v,k){if(!vigenteF22(v,Date.now())){precios.delete(k);caducado=true;}});if(caducado||!contextoValido())pinta();}},60000);pinta();
+}
+
+/* Novedades: primera página reciente, de artistas y Masters elegidos.
+   Conserva identidad exacta y no presenta una consulta parcial como completa. */
+function artistasF22(ds){
+  var m=new Map();ds.forEach(function(d){if(!d.artista)return;var k=plain(d.artista),a=m.get(k)||{nombre:d.artista,k:k,n:0,fav:0,ids:new Set()};a.n++;if(d.valoracion>=4)a.fav++;var id=idDiscogsF22(d.discogsArtistId);if(id&&!Edition.contradiccionRelease(d))a.ids.add(id);m.set(k,a);});
+  return Array.from(m.values()).sort(function(a,b){return b.fav-a.fav||b.n-a.n||a.nombre.localeCompare(b.nombre);});
+}
+function identidadArtistaF22(a){
+  if(a.ids.size===1)return Promise.resolve(Array.from(a.ids)[0]);
+  if(a.ids.size>1)return Promise.reject(Error('Identidad ambigua'));
+  return dgGet('database/search?type=artist&per_page=50&q='+encodeURIComponent(a.nombre)).then(function(j){
+    var r=(Array.isArray(j.results)?j.results:[]).filter(function(x){return idDiscogsF22(x.id)&&plain(limpiaNombre(x.title))===plain(a.nombre);});
+    if(r.length!==1||!j.pagination||j.pagination.pages!==1)throw Error('Identidad de artista no confirmada');return String(r[0].id);
+  });
+}
+function maestrosF22(ds){
+  var m=new Map();ds.forEach(function(d){var id=idDiscogsF22(Edition.master(d));if(!id||Edition.contradiccionRelease(d))return;var x=m.get(id)||{id:id,titulo:d.titulo,artista:d.artista,fav:0};x.fav=Math.max(x.fav,d.valoracion||0);m.set(id,x);});
+  return Array.from(m.values()).sort(function(a,b){return b.fav-a.fav||a.artista.localeCompare(b.artista)||a.titulo.localeCompare(b.titulo);});
+}
+function formatoFisicoF22(fmt){
+  var v=/\b(?:vinyl|vinilo|lp)\b/i.test(fmt||''),c=/\bcd\b/i.test(fmt||'');return v!==c?(v?'Vinilo':'CD'):'';
+}
+function estadoNovedadF22(r,ds){
+  var exact=r.release&&ds.filter(function(d){return Edition.release(d)===r.release&&!Edition.contradiccionRelease(d);});
+  if(exact&&exact.some(function(d){return d.lista!=='deseos';}))return 'Ya tienes este Release';
+  if(exact&&exact.some(function(d){return d.lista==='deseos';}))return 'Release en deseos';
+  var obra=ds.filter(function(d){return r.master&&Edition.master(d)===r.master||plain(d.artista)===plain(r.artista)&&plain(d.titulo)===plain(r.titulo);});
+  if(obra.some(function(d){return d.lista!=='deseos';}))return r.release?'Otra edición o coincidencia de obra en colección':'Obra ya presente o coincidencia por título';
+  if(obra.some(function(d){return d.lista==='deseos';}))return 'Obra en deseos';
+  return 'No consta coincidencia local';
+}
+function novedadesArtistaF22(raw,a,anio){
+  if(!raw||!Array.isArray(raw.releases)||!raw.pagination||!Number.isInteger(raw.pagination.pages))throw Error('Catálogo incompleto');
+  return raw.releases.filter(function(r){return idDiscogsF22(r.id)&&r.role==='Main'&&Number(r.year)>=anio&&Number(r.year)<=new Date().getFullYear()+1&&typeof r.title==='string'&&r.title.trim()&&(['master','release'].includes(r.type))&&(r.type==='master'||formatoFisicoF22(r.format));}).map(function(r){return {artista:a.nombre,titulo:r.title,anio:String(r.year),release:r.type==='release'?String(r.id):'',master:r.type==='master'?String(r.id):idDiscogsF22(r.master_id),formato:formatoFisicoF22(r.format),detalle:r.format||''};});
+}
+function reedicionesF22(raw,m,anio){
+  if(!raw||!Array.isArray(raw.versions)||!raw.pagination||!Number.isInteger(raw.pagination.pages))throw Error('Versiones incompletas');
+  return raw.versions.filter(function(r){var y=String(r.released||'').slice(0,4);return idDiscogsF22(r.id)&&/^\d{4}$/.test(y)&&Number(y)>=anio&&Number(y)<=new Date().getFullYear()+1&&formatoFisicoF22(r.major_formats||r.format);}).map(function(r){return {artista:m.artista,titulo:m.titulo,anio:String(r.released).slice(0,4),release:String(r.id),master:m.id,formato:formatoFisicoF22(r.major_formats||r.format),detalle:[r.format,r.label,r.catno,r.country].filter(Boolean).join(' · ')};});
+}
+function radarNovedadesF22(){
+  var contexto=destinoConfig(CFG),token=CFG.discogs,arts=artistasF22(coleccion()),masters=maestrosF22(coleccion()),turno=0,enCurso=false,resultados=[],pa=leerPreferenciaF22('artistas',null),pm=leerPreferenciaF22('masters',[]),filtro='';
+  var seleccion=new Set(Array.isArray(pa)?pa.filter(function(x){return typeof x==='string'&&arts.some(function(a){return a.k===x;});}).slice(0,F22_MAX_ARTISTAS):arts.slice(0,Math.min(5,F22_MAX_ARTISTAS)).map(function(a){return a.k;})),selM=new Set(Array.isArray(pm)?pm.filter(function(x){return masters.some(function(m){return m.id===x;});}).slice(0,F22_MAX_MASTERS):[]);
+  var s=sheet('Radar de novedades y reediciones','<p class="note">Elige artistas y álbumes. Se consulta una página reciente del catálogo Discogs por selección: cobertura parcial, sin avisos automáticos ni fechas inventadas.</p><button class="btn sm" id="f22Individual">Consulta individual</button><div class="f22-controls"><label>Consultar <select id="f22NewsMode"><option value="artists">Artistas</option><option value="masters">Reediciones de mis discos</option></select></label><label>Desde <select id="f22NewsYears"><option value="1">Último año</option><option value="2">Últimos 2 años</option><option value="5">Últimos 5 años</option></select></label><label>Soporte <select id="f22NewsFormat"><option value="">Todos</option><option>CD</option><option>Vinilo</option></select></label></div><input id="f22NewsSearch" type="search" aria-label="Buscar artistas o discos" placeholder="Buscar…"><div id="f22NewsChoice" class="f22-choice"></div><p id="f22NewsStatus" class="note" role="status"></p><div id="f22NewsResults"></div>', '<button class="btn" id="f22NewsStop" disabled>Detener</button><button class="btn pri" id="f22NewsGo">Consultar seleccionados</button>',true,function(){turno++;clearInterval(reloj);});
+  var mode=s.querySelector('#f22NewsMode'),esMaster=function(){return mode.value==='masters';},go=s.querySelector('#f22NewsGo'),stop=s.querySelector('#f22NewsStop'),status=s.querySelector('#f22NewsStatus'),choice=s.querySelector('#f22NewsChoice'),res=s.querySelector('#f22NewsResults'),formato=s.querySelector('#f22NewsFormat'),desde=s.querySelector('#f22NewsYears'),q=s.querySelector('#f22NewsSearch'),fecha=0;
+  function valida(){return contexto===destinoConfig(CFG)&&token===CFG.discogs;}
+  function lista(){return esMaster()?masters:arts;}
+  function set(){return esMaster()?selM:seleccion;}
+  function key(x){return esMaster()?x.id:x.k;}
+  function pintaSeleccion(){
+    var sel=set(),lim=esMaster()?F22_MAX_MASTERS:F22_MAX_ARTISTAS,visible=lista().filter(function(x){return !q.value||plain(esMaster()?x.artista+' '+x.titulo:x.nombre).includes(plain(q.value));});
+    visible.sort(function(a,b){return Number(sel.has(key(b)))-Number(sel.has(key(a)));});
+    choice.innerHTML='<small>'+sel.size+' de '+lim+' seleccionados'+(visible.length>60?' · acota con el buscador':'')+'</small>'+visible.slice(0,60).map(function(x,i){return '<label><input type="checkbox" data-choice="'+i+'" '+(sel.has(key(x))?'checked':'')+(enCurso?' disabled':'')+'><span>'+esc(esMaster()?x.artista+' · '+x.titulo:x.nombre)+'</span></label>';}).join('');
+    choice.querySelectorAll('[data-choice]').forEach(function(b){b.onchange = function(){var x=key(visible[+b.dataset.choice]);if(b.checked&&sel.size>=lim){b.checked=false;status.textContent='Máximo '+lim+' por consulta.';return;}if(b.checked)sel.add(x);else sel.delete(x);if(!guardarPreferenciaF22(esMaster()?'masters':'artistas',Array.from(sel)))status.textContent='Selección válida para esta sesión; no se pudo guardar.';pintaSeleccion();};});
+    go.disabled=enCurso||!valida()||!hayDiscogs()||!sel.size;stop.disabled=!enCurso;mode.disabled=enCurso;desde.disabled=enCurso;
+  }
+  function pintaResultados(){
+    if(!valida()){resultados=[];res.textContent='La conexión cambió; vuelve a abrir el radar.';return;}
+    if(fecha&&Date.now()-fecha>=F22_TTL){resultados=[];res.textContent='La consulta ha caducado.';return;}
+    var fmt=formato.value,ds=DB.discos,vis=resultados.filter(function(r){return !fmt||r.formato===fmt||!r.formato&&!r.release;});
+    res.innerHTML=vis.length?vis.map(function(r,i){var estado=estadoNovedadF22(r,ds),href='https://www.discogs.com/'+(r.release?'release/'+r.release:'master/'+r.master);
+      return '<article class="f22-news-row"><div><strong>'+esc(r.titulo)+'</strong><small>'+esc(r.artista+' · '+r.anio+(r.formato?' · '+r.formato:' · soporte por confirmar'))+'</small><small>'+esc(r.detalle||'')+'</small><small>'+esc(estado)+'</small></div><div class="f22-card-actions"><a class="btn sm" href="'+href+'" target="_blank" rel="noopener noreferrer">Discogs</a>'+(!readOnly&&escrituraSegura(false)&&!/^Ya tienes este Release|Release en deseos/.test(estado)?'<button class="btn sm" data-f22-want="'+i+'">A deseos</button>':'')+'</div></article>';
+    }).join(''):fecha?'<p class="note">No hay resultados en las respuestas recibidas para este filtro.</p>':'';
+    res.querySelectorAll('[data-f22-want]').forEach(function(b){b.onclick = async function(){
+      var r=vis[+b.dataset.f22Want];if(readOnly||!escrituraSegura(false)||!valida()||!vigenteF22({fecha:fecha},Date.now()))return;
+      b.disabled=true;try{
+        if(r.release){var raw=await dgGet('releases/'+r.release);if(!s.isConnected||!valida()||readOnly||!escrituraSegura(false))return;validarRespuestaDiscogs({artista:r.artista,titulo:r.titulo,formato:r.formato,discogsMasterId:r.master},raw,r.release);
+          var c=Edition.fromDiscogs(raw),fmt=formatoFisicoF22(c.formato);if(!fmt||!c.artista||!c.titulo||r.master&&Edition.master(c)!==r.master||DB.discos.some(function(d){return Edition.release(d)===r.release&&!Edition.contradiccionRelease(d);}))throw Error('Release no acreditado o ya registrado');var n=dgNormaliza(raw);
+          openForm(null,'deseos',Object.assign({},n,{formato:fmt,discogs:'https://www.discogs.com/release/'+r.release,discogsArtistId:c.discogsArtistId,anioEdicion:String(raw.year||''),wishScope:'release',portada:arteSeguroF15({portada:n.portada},true)}));
+        }else openForm(null,'deseos',{artista:r.artista,titulo:r.titulo,'año':r.anio,discogsMasterId:r.master,wishScope:'work'});
+      }catch(e){status.textContent='No se pudo verificar esa edición. No se modificó la colección.';}finally{if(b.isConnected)b.disabled=false;}
+    };});
+  }
+  go.onclick = async function(){
+    if(enCurso||!valida()||!hayDiscogs())return;var t=++turno,modo=esMaster(),elegidos=lista().filter(function(a){return set().has(key(a));}).slice(0,modo?F22_MAX_MASTERS:F22_MAX_ARTISTAS),anio=new Date().getFullYear()-Number(desde.value)+1,mal=0,ok=0,vis=new Map();
+    resultados=[];fecha=0;enCurso=true;pintaSeleccion();pintaResultados();
+    for(var i=0;i<elegidos.length;i++){
+      if(t!==turno||!s.isConnected||!valida())break;var a=elegidos[i];status.textContent='Consultando '+(i+1)+' de '+elegidos.length+'…';
+      try{var rows;if(modo){rows=reedicionesF22(await dgGet('masters/'+a.id+'/versions?sort=released&sort_order=desc&per_page=50'),a,anio);}else{var id=await identidadArtistaF22(a);if(t!==turno||!s.isConnected||!valida())break;rows=novedadesArtistaF22(await dgGet('artists/'+id+'/releases?sort=year&sort_order=desc&per_page=50'),a,anio);}
+        if(t!==turno||!s.isConnected||!valida())break;rows.forEach(function(r){vis.set(r.release?'r:'+r.release:'m:'+r.master,r);});ok++;
+      }catch(e){if(t!==turno||!s.isConnected||!valida())break;mal++;}
+    }
+    if(t===turno&&s.isConnected){enCurso=false;fecha=Date.now();resultados=Array.from(vis.values()).sort(function(a,b){return Number(b.anio)-Number(a.anio)||a.artista.localeCompare(b.artista)||a.titulo.localeCompare(b.titulo);});status.textContent=ok+' catálogos consultados · '+mal+' no disponibles · cobertura parcial.';pintaSeleccion();pintaResultados();}
+  };
+  s.querySelector('#f22Individual').onclick = buscarNovedades;
+  stop.onclick = function(){turno++;enCurso=false;status.textContent='Consulta detenida.';pintaSeleccion();};mode.onchange = function(){q.value='';pintaSeleccion();};q.oninput = pintaSeleccion;formato.onchange = pintaResultados;
+  if(!hayDiscogs())status.textContent='Conecta Discogs o usa la consulta individual.';
+  var reloj=setInterval(function(){if(!s.isConnected){clearInterval(reloj);return;}if(!enCurso&&fecha&&Date.now()-fecha>=F22_TTL)pintaResultados();},60000);pintaSeleccion();
+}
+
+/* Eversolo F22 — enlace opcional de solo lectura, sesión explícita.
+   No se envían credenciales de Discoteca al equipo; no se controla volumen,
+   fuentes ni reproducción. No se crea una escucha automática. */
+var F22_BRIDGE='http://127.0.0.1:8765/v1/status';
+function validarEversoloF22(raw,ahora){
+  if(!raw||raw.schema!==1||!Number.isFinite(raw.observed)||raw.observed>ahora+5000||ahora-raw.observed>60000||!['idle','playing','paused','unknown'].includes(raw.state))return null;
+  function t(v){return typeof v==='string'?v.trim().slice(0,240):'';}
+  function n(v,max){return typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max?v:null;}
+  var source=t(raw.source),analog=/phono|line[ -]?in|analog|rca|\baux\b/i.test(source),usable=!analog&&['playing','paused'].includes(raw.state),duration=usable?n(raw.duration,86400):null,position=usable?n(raw.position,86400):null;
+  if(!duration||position===null||position>duration)position=null;
+  return {model:t(raw.model),firmware:t(raw.firmware),source:source,state:raw.state,track:usable?t(raw.track):'',artist:usable?t(raw.artist):'',album:usable?t(raw.album):'',observed:raw.observed,duration:duration,position:position,volume:n(raw.volume,100),muted:typeof raw.muted==='boolean'?raw.muted:null};
+}
+function candidatosEversoloF22(s,ds){
+  if(!s||!s.artist||!s.album||!['playing','paused'].includes(s.state))return [];
+  // No se infiere un Release físico de metadatos de reproducción. Todas las
+  // ediciones de la obra coincidente requieren selección explícita.
+  return ds.filter(function(d){return d.lista!=='deseos'&&Edition.text(d.artista)===Edition.text(s.artist)&&Edition.text(d.titulo)===Edition.text(s.album);});
+}
+function tiempoObservadoF22(anterior,siguiente){
+  if(!anterior||!siguiente||anterior.state!=='playing'||siguiente.state!=='playing'||!anterior.artist||!anterior.album||!anterior.track||anterior.artist!==siguiente.artist||anterior.album!==siguiente.album||anterior.track!==siguiente.track||anterior.source!==siguiente.source||anterior.position===null||siguiente.position===null)return 0;
+  var dt=(siguiente.observed-anterior.observed)/1000,dp=siguiente.position-anterior.position;
+  return dt>0&&dt<=15&&dp>0&&dp<=dt+2?Math.min(dt,dp):0;
+}
+function tiempoEversoloF22(n){if(n==null)return '—';var v=Math.floor(n);return Math.floor(v/60)+':'+String(v%60).padStart(2,'0');}
+function eversoloF22(){
+  var conectado=false,turno=0,timer=null,ctrl=null,actual=null,elegido='',contexto=destinoConfig(CFG),clave='',manual=false,observado=0;
+  var s=sheet('Eversolo · Escucha conectada','<div class="f22-device-head"><span class="f22-device-mark">'+I.disc+'</span><div><h3>Eversolo Play CD</h3><span class="f22-device-status" id="f22DeviceStatus" role="status">Sin conexión · integración experimental</span></div></div><details class="f22-device-setup" open><summary>Conectar el equipo</summary><p class="note">Ejecuta el puente de solo lectura en tu Mac, dentro de la misma red que Eversolo. Funciona de forma local; la compatibilidad con tu firmware se debe verificar. No se guarda el código.</p><div class="f22-controls"><label>Código del puente<input id="f22Pair" type="password" maxlength="64" autocomplete="off" placeholder="Código de sesión"></label><button class="btn pri" id="f22Connect">Conectar</button><button class="btn" id="f22Disconnect" disabled>Desconectar</button></div><details><summary>Alternativa si el navegador bloquea la conexión local</summary><p class="note">Ejecuta el puente con la opción --snapshot y pega el JSON recién generado. Es una lectura puntual, no una conexión en directo.</p><textarea id="f22Snapshot" aria-label="Lectura JSON del equipo" rows="3" maxlength="10000"></textarea><button class="btn sm" id="f22Import">Leer captura</button></details><a class="btn sm" href="https://github.com/chollomaton/discoteca/blob/main/integrations/eversolo/README.md" target="_blank" rel="noopener noreferrer">Instrucciones del puente</a></details><section id="f22Playing" class="f22-playing" aria-label="Reproducción"></section><div class="f22-controls"><button class="btn" id="f22Expand" aria-pressed="false">Vista ampliada</button></div><div id="f22Match"></div><p class="note">Un CD puede compartir metadatos con otras ediciones; la entrada phono no identifica un vinilo. Selecciona tu ejemplar antes de registrar una escucha.</p>',null,true,parar);
+  var estado=s.querySelector('#f22DeviceStatus'),pair=s.querySelector('#f22Pair'),connect=s.querySelector('#f22Connect'),disconnect=s.querySelector('#f22Disconnect'),playing=s.querySelector('#f22Playing'),match=s.querySelector('#f22Match');
+  function parar(){turno++;conectado=false;clave='';clearTimeout(timer);if(ctrl)ctrl.abort();ctrl=null;actual=null;elegido='';manual=false;observado=0;if(s&&s.isConnected){pair.value='';connect.disabled=false;disconnect.disabled=true;estado.textContent='Desconectado';pinta();}}
+  function pinta(){
+    if(!s.isConnected)return;if(contexto!==destinoConfig(CFG)){if(conectado||actual)parar();estado.textContent='La colección cambió. Vuelve a abrir la conexión.';connect.disabled=true;playing.replaceChildren();match.replaceChildren();return;}
+    if(actual&&Date.now()-actual.observed>60000){actual=null;elegido='';observado=0;}
+    if(!actual){playing.innerHTML='<div class="f22-player-empty">'+I.disc+'<p>Sin lectura del equipo</p></div>';match.replaceChildren();return;}
+    var a=actual,candidatos=candidatosEversoloF22(a,coleccion()),d=coleccion().find(function(x){return x.id===elegido;});
+    if(!manual&&(!d||!candidatos.includes(d))){elegido='';d=null;}
+    var arte=d?portadaLocalF15(d,true):candidatos.length===1?portadaLocalF15(candidatos[0],true):'<div class="f15-art-placeholder">'+I.disc+'</div>';
+    var label={playing:'Reproduciendo',paused:'Pausa',idle:'En espera',unknown:'Estado no identificado'}[a.state];
+    var artNode=playing.querySelector('.f22-player-art');
+    if(!artNode){playing.innerHTML='<div class="f22-player-art"></div><div class="f22-player-main"></div>';artNode=playing.querySelector('.f22-player-art');}
+    if(artNode.f22Arte!==arte){artNode.innerHTML=arte;artNode.f22Arte=arte;}
+    playing.querySelector('.f22-player-main').innerHTML='<small>'+esc(label+(a.source?' · '+a.source:''))+'</small><h3>'+esc(a.track||a.album||'Metadatos no disponibles')+'</h3><p>'+esc([a.artist,a.album&&a.album!==a.track?a.album:''].filter(Boolean).join(' · '))+'</p>'+(a.duration&&a.position!==null?'<progress max="'+a.duration+'" value="'+a.position+'" aria-label="Progreso de pista"></progress><small>'+tiempoEversoloF22(a.position)+' / '+tiempoEversoloF22(a.duration)+'</small>':'')+'<div class="f22-device-meta">'+(a.volume!==null?'<span>Volumen: '+a.volume+' %'+(a.muted?' · Silencio':'')+'</span>':'')+(a.model?'<span>'+esc(a.model)+'</span>':'')+(a.firmware?'<span>Firmware '+esc(a.firmware)+'</span>':'')+(observado>0?'<span>Avance observado: '+tiempoEversoloF22(observado)+'</span>':'')+'</div>';
+    var list=manual?coleccion():candidatos;
+    var currentMatch=match.querySelector('#f22MatchSelect');
+    var optionSig=list.map(function(x){return x.id;}).join('|');
+    // Preserve focus/selection across poll updates when the candidate set is unchanged.
+    if(!currentMatch||currentMatch.dataset.sig!==optionSig||currentMatch.dataset.manual!==String(manual)){
+      match.innerHTML='<div class="f22-controls"><label>'+ (manual?'Escoger mi ejemplar manualmente':'Coincidencias de obra (edición por confirmar)')+'<select id="f22MatchSelect"><option value="">Selecciona un disco</option>'+list.slice(0,1500).map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.artista+' · '+x.titulo+' · '+x.formato+(Edition.release(x)?' · '+Edition.release(x):''))+'</option>';}).join('')+'</select></label><button class="btn sm" id="f22Manual">'+(manual?'Ver coincidencias':'Elegir manualmente')+'</button></div><div class="f22-controls"><button class="btn" id="f22OpenRecord">Abrir ficha</button><button class="btn pri" id="f22Log">Registrar escucha de hoy</button></div>';
+      currentMatch=match.querySelector('#f22MatchSelect');currentMatch.dataset.sig=optionSig;currentMatch.dataset.manual=String(manual);
+      currentMatch.onchange = function(){elegido=currentMatch.value;pinta();};
+      match.querySelector('#f22Manual').onclick = function(){manual=!manual;elegido='';pinta();};
+      match.querySelector('#f22OpenRecord').onclick = function(){var x=coleccion().find(function(z){return z.id===elegido;});if(x)openDetail(x.id);};
+      match.querySelector('#f22Log').onclick = function(){var x=coleccion().find(function(z){return z.id===elegido;});if(!x||!actual||Date.now()-actual.observed>60000||contexto!==destinoConfig(CFG)||readOnly||!escrituraSegura(false)||escuchadoHoy(x))return;if(!confirm('¿Registrar la escucha de hoy de '+x.titulo+' ('+x.formato+')?'))return;marcarEscucha(x.id);paintCol();pinta();};
+    }
+    if(currentMatch.value!==elegido)currentMatch.value=elegido;
+    match.querySelector('#f22OpenRecord').disabled=!d;
+    var b=match.querySelector('#f22Log');b.disabled=!d||readOnly||!escrituraSegura(false)||escuchadoHoy(d)||Date.now()-a.observed>60000;b.textContent=d&&escuchadoHoy(d)?'Escuchado hoy':'Registrar escucha de hoy';
+  }
+  function lectura(raw,puntual){
+    var a=validarEversoloF22(raw,Date.now());if(!a)throw Error('Lectura incompatible o caducada');
+    if(actual&&(actual.album!==a.album||actual.artist!==a.artist||actual.source!==a.source)){elegido='';manual=false;observado=0;}else if(!puntual)observado+=tiempoObservadoF22(actual,a);
+    actual=a;estado.textContent=(puntual?'Lectura puntual':'Conectado · lectura experimental')+' · '+new Date(a.observed).toLocaleTimeString('es-ES');pinta();
+  }
+  async function consultar(t){
+    if(!conectado||t!==turno||!s.isConnected)return;
+    if(document.hidden){timer=setTimeout(function(){consultar(t);},5000);return;}
+    ctrl=new AbortController();var c=ctrl,l=setTimeout(function(){c.abort();},11000);
+    try{var r=await fetch(F22_BRIDGE,{method:'GET',headers:{Authorization:'Bearer '+clave},cache:'no-store',credentials:'omit',redirect:'error',signal:c.signal});if(!r.ok)throw Error('Sin conexión');var raw=await r.json();if(t!==turno||!s.isConnected)return;lectura(raw,false);}
+    catch(e){if(t!==turno||!s.isConnected)return;parar();estado.textContent='No se pudo conectar o validar la lectura. Comprueba el puente y los permisos de red local.';return;}
+    finally{clearTimeout(l);}
+    if(conectado&&t===turno&&s.isConnected)timer=setTimeout(function(){consultar(t);},5000);
+  }
+  connect.onclick = function(){if(conectado)return;var code=pair.value.trim();if(!/^[A-Za-z0-9_-]{20,64}$/.test(code)){estado.textContent='Introduce el código de sesión del puente.';return;}clave=code;pair.value='';conectado=true;connect.disabled=true;disconnect.disabled=false;estado.textContent='Conectando…';consultar(++turno);};
+  s.querySelector('#f22Expand').onclick = function(){var on=s.querySelector('.sheet').classList.toggle('f22-device-expanded');this.setAttribute('aria-pressed',String(on));this.textContent=on?'Vista normal':'Vista ampliada';};
+  disconnect.onclick = parar;s.querySelector('#f22Import').onclick = function(){var campo=s.querySelector('#f22Snapshot'),raw;try{raw=JSON.parse(campo.value);if(!validarEversoloF22(raw,Date.now()))throw Error('No válida');parar();lectura(raw,true);campo.value='';timer=setTimeout(function(){actual=null;elegido='';estado.textContent='Lectura puntual caducada.';pinta();},Math.max(1,60000-(Date.now()-actual.observed)));}catch(e){estado.textContent='Captura no válida o demasiado antigua.';}};
+  pinta();
 }
