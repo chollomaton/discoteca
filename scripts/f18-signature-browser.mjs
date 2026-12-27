@@ -9,6 +9,7 @@ const server=createServer((req,res)=>{try{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
 const browser=await ({chromium,webkit,firefox}[engine]).launch({headless:true});
 const fixture=Array.from({length:182},(_,i)=>({id:'s'+i,titulo:['Horizonte lunar','Onda de medianoche','El sonido del silencio','Luz del norte','Tiempo suspendido','Cinta de estudio'][i%6]+' '+String(i+1).padStart(3,'0'),artista:['Estudio Ámbar','Norte Magnético','Julio Vega','Trío Horizonte','Colectivo Atlas','Dúo Niebla'][i%6],formato:i%2?'CD':'Vinilo',lista:i>=180?'deseos':'coleccion',fechaAlta:'2025-01-01T00:00:00.000Z',mod:'2025-01-01T00:00:00.000Z',valoracion:i%5,escuchas:i%3,discogsReleaseId:String(9000+i),'año':'2001',genero:['Jazz','Rock','Electrónica'][i%3],sello:'Edición de prueba',tracklist:[{titulo:'Primera toma',duracion:'4:12'},{titulo:'Segunda toma',duracion:'5:25'}],color:['87,68,49','20,61,72','93,45,38'][i%3],notas:'Fixture local'}));
+fixture[180].wishScope='release';fixture[180].valorMercado=15;fixture[180].tecnica={precio:{tipo:'simple',release:'9180',fuente:'Discogs',bajo:12,moneda:'EUR'},precioFecha:new Date().toISOString()};fixture[181].wishScope='work';fixture[181].discogsReleaseId='';
 try{
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},colorScheme:'dark',reducedMotion:'reduce',serviceWorkers:'block'});
  await ctx.addInitScript(discs=>{
@@ -34,6 +35,10 @@ try{
  assert.match(await page.locator('.f18-results').innerText(),/1–120 de 180/);
  await page.evaluate(()=>{readOnly=false;document.body.classList.remove('ro');syncState='ok';syncMsg='';pintarSync();paintCol();});
  await shot('desktop-dark');await fit('desktop dark');
+ await page.getByRole('button',{name:'Ver discos',exact:true}).click();await page.waitForFunction(()=>document.activeElement?.classList.contains('f18-results'));
+ await page.locator('#f19Focus').click();assert.equal(await page.locator('html').getAttribute('data-concentracion'),'si');assert(!(await page.locator('.private-hero').count()));await shot('focus-dark');
+ await page.locator('#f19Focus').click();assert.equal(await page.locator('html').getAttribute('data-concentracion'),'no');await page.locator('.private-hero').waitFor();
+ await page.locator('#q').fill('qzqxnoexiste');await page.waitForFunction(()=>document.querySelector('.f18-results')?.textContent.includes('0 discos'));await page.getByRole('button',{name:'Quitar filtros',exact:true}).click();await page.locator('.private-hero').waitFor();
  await page.locator('#f18Density').selectOption('compacta');const compact=await page.locator('#board .grid').evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length);
  await page.locator('#f18Density').selectOption('grande');const large=await page.locator('#board .grid').evaluate(x=>getComputedStyle(x).gridTemplateColumns.split(' ').length);assert(compact>large);
  await page.locator('#f18Density').selectOption('equilibrada');
@@ -43,6 +48,15 @@ try{
  await page.evaluate(()=>aplicarTema('claro'));assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#785b33');await shot('desktop-light');
  await page.locator('#tabs [data-v="db"]').click();await page.locator('#f18Retomar').waitFor();await shot('settings-light');
  await page.locator('#tabs [data-v="stats"]').click();await shot('statistics-light');
+ assert.equal(await page.locator('.f19-stats-hero progress').getAttribute('max'),'180');assert.equal(await page.locator('.f19-stats-hero progress').getAttribute('value'),'120');
+ await page.locator('[data-f19-chapter="escuchas"]').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'f19Stats-escuchas');
+ assert.equal(await page.locator('.f19-stats-extras').getAttribute('open'),null);await page.locator('.f19-stats-extras summary').click();assert(await page.locator('#quiz').isVisible());
+ await page.locator('#tabs [data-v="wish"]').click();assert.match(await page.locator('.f19-wish-prices').innerText(),/12 EUR/);assert.match(await page.locator('.f19-manual-price').innerText(),/15 €/);
+ await shot('wishes-light');assert(!(await page.locator('#f19WishReset').isVisible()));await page.locator('#f19WishScope').selectOption('release');assert.equal(await page.locator('#f19WishGrid .tile').count(),1);
+ await page.locator('#f19WishScope').selectOption('work');assert.equal(await page.locator('#f19WishGrid .tile').count(),1);
+ await page.locator('#f19WishQ').fill('qzqxnoexiste');assert.equal(await page.locator('#f19WishGrid .tile').count(),0);
+ await page.locator('#f19WishReset').click();assert.equal(await page.locator('#f19WishGrid .tile').count(),2);await page.locator('#f19WishSort').selectOption('titulo');assert.equal(await page.locator('#f19WishGrid .tile').count(),2);
+ await page.setViewportSize({width:320,height:680});await fit('wish mobile');await shot('wishes-mobile');await page.setViewportSize({width:1440,height:1000});
  await page.locator('#tabs [data-v="col"]').click();await page.evaluate(()=>aplicarTema('oscuro'));
  // Adaptive small screens and accessible density/menu actions.
  for(const w of [1100,768,390,320]){await page.setViewportSize({width:w,height:844});await page.waitForFunction(w=>innerWidth===w,w);await fit('viewport '+w);}
@@ -57,5 +71,5 @@ try{
  assert.equal(await page.evaluate(()=>JSON.stringify(DB)),before);assert.equal(await page.evaluate(()=>localStorage.getItem('discoteca.local.v4')),raw);assert.equal(puts,0);assert.equal(requests,0);assert.deepEqual(errors,[]);
  await ctx.close();
  const noData=await browser.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'});await noData.route('https://**/*',r=>r.abort());await noData.addInitScript(()=>localStorage.setItem('discoteca.vista.f18',JSON.stringify({v:'wish',pagina:0,y:500,firma:'{}'})));const p=await noData.newPage();await p.goto(url);await p.waitForFunction(()=>cargaColeccion==='auth_required'&&view==='col');await p.locator('#tabs [data-v="wish"]').click();assert.match(await p.locator('#wishBody').innerText(),/Conecta GitHub/);await p.locator('#tabs [data-v="stats"]').click();assert.match(await p.locator('#statsBody').innerText(),/Conecta GitHub/);await noData.close();
- console.log('F18 '+engine+': Signature dark/light, artwork, 4 breakpoints, density, context, pager/scroll/view, no-token, opt-out, no writes/network PASS');
+ console.log('F18/F19 '+engine+': focus, zero results, chapter navigation, Discogs/manual prices, wish search/filter/sort, Signature dark/light, artwork, 4 breakpoints, density, context, pager/scroll/view, no-token, opt-out, no writes/network PASS');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

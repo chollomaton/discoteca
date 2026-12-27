@@ -8,3 +8,8 @@ assert(c.retomarF18());store.set('discoteca.retomar.f18','no');assert.equal(c.re
 store.set('discoteca.vista.f18',JSON.stringify(x));c.borrarVistaF18();assert(!store.has('discoteca.vista.f18'));
 const css=fs.readFileSync('styles.css','utf8');for(const v of ['#c5ab83','#19191c','#111113','#f4f2ee','--f18-editorial','.f18-tile-menu','.f18-results'])assert(css.includes(v),v);
 console.log('F18 view schema, local opt-out, bounds, private state and Signature palette PASS');
+
+const wishes=[{id:'a',titulo:'La noche',artista:'Ámbar',wishScope:'release',fechaAlta:'2025-01-01',discogsReleaseId:'123'},{id:'b',titulo:'El día',artista:'Norte',wishScope:'work',fechaAlta:'2026-01-01'}];
+const filtra=op=>Array.from(c.filtrarDeseosF19(wishes,op),x=>x.id);
+assert.deepEqual(filtra({q:'ambar noche',alcance:'todo',orden:'recientes'}),['a']);assert.deepEqual(filtra({q:'123',alcance:'release'}),['a']);assert.deepEqual(filtra({alcance:'work'}),['b']);assert.deepEqual(filtra({orden:'recientes'}),['b','a']);assert.deepEqual(filtra({orden:'antiguos'}),['a','b']);assert.deepEqual(wishes.map(d=>d.id),['a','b']);
+console.log('F19 wish filtering, exact release, sorting and immutable fixtures PASS');

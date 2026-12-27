@@ -932,7 +932,7 @@ function pintarBiblioteca(){
     pararCargaIncremental();
     board.innerHTML = '<div class="blank">' + I.music + '<h3>' + (base.length ? 'Sin resultados' : cargaColeccion === 'empty_confirmed' ? 'Tu discoteca está vacía' : cargaColeccion === 'loading' ? 'Cargando colección…' : 'No se ha podido cargar tu colección')
       + '</h3><p>' + (base.length ? 'Prueba con otra búsqueda o quita algún filtro.' : cargaColeccion === 'empty_confirmed' ? 'Añade un disco o importa tu CSV de Discogs.' : 'Comprueba tu conexión y el acceso a GitHub. Tu colección no se ha reemplazado.') + '</p></div>';
-    pintarAZ([]);
+    pintarAZ([]);pintarResultadosF18(board,0);
     return;
   }
 
@@ -1201,6 +1201,7 @@ function paintWish(){
   var box = document.getElementById('wishBody');
   if(!box||pintarVistaNoDisponibleF18(box)) return;
   var ds = deseos();
+  if(pintarDeseosF19(box,ds))return;
   var estimadas=preciosF15(ds).grupos;
   var head = '<div class="wishhd">'
     + '<div class="wlamp">' + I.lampara + '</div>'
