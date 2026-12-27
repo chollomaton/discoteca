@@ -58,10 +58,11 @@ try{
   const groups=['#tabs','#f17Filters','#f17Tools','#f17Utility'].map(sel=>Array.from(document.querySelectorAll(sel+' button')).filter(e=>e.getBoundingClientRect().height>0).map(e=>e.getBoundingClientRect())).map(rects=>rects.slice(1).map((r,i)=>r.top-rects[i].bottom));
   return {scroll:nav.scrollHeight,client:nav.clientHeight,footerTop:footer.top,rows,gaps:groups.flat()};
  });
+ await page.screenshot({path:'visual-results/f20-sidebar-720-'+engine+'.png',animations:'disabled'});
  assert(geometry.rows.length>=13,'all 13 navigation rows retained');assert(geometry.rows.every(r=>r.h>=31&&r.h<=34.5),'sidebar rows 32–34 px: '+JSON.stringify(geometry.rows));
  assert(geometry.gaps.every(g=>g>=-0.1&&g<=3),'sidebar row gaps <=3 px: '+JSON.stringify(geometry.gaps));
  assert(geometry.rows.every(r=>r.y>=0&&r.bottom<=geometry.footerTop+1)&&geometry.scroll<=geometry.client+1,'all rows and footer visible at 720px: '+JSON.stringify(geometry));
- await page.screenshot({path:'visual-results/f20-sidebar-720-'+engine+'.png',animations:'disabled'}); console.log('F20 sidebar '+engine+': '+geometry.rows.length+' rows; '+Math.max(...geometry.rows.map(r=>r.h))+'px; max gap '+Math.max(...geometry.gaps)+'px; '+geometry.scroll+'/'+geometry.client+'px');
+ console.log('F20 sidebar '+engine+': '+geometry.rows.length+' rows; '+Math.max(...geometry.rows.map(r=>r.h))+'px; max gap '+Math.max(...geometry.gaps)+'px; '+geometry.scroll+'/'+geometry.client+'px');
  await page.locator('#btnDice').scrollIntoViewIfNeeded();assert(await page.locator('#btnDice').isVisible());await page.setViewportSize({width:1440,height:960});await page.waitForFunction(()=>innerWidth===1440&&innerHeight===960);
  assert(await page.locator('#btnAdd').isVisible());await page.locator('#btnScan').click();await page.getByRole('dialog',{name:'Modo tienda'}).waitFor();await page.keyboard.press('Escape');
  await page.locator('#f17NavToggle').click();assert.equal(await page.locator('#f17NavToggle').getAttribute('aria-expanded'),'false');await page.waitForFunction(()=>document.querySelector('#nav').getBoundingClientRect().width<=77);assert((await page.locator('#nav').boundingBox()).width<=77);

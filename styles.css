@@ -2497,7 +2497,7 @@ body.modosel .f18-tile-menu{display:none!important}
  --f20-hero-field:#ffffff0b;--f20-hero-grid:#242326;--f20-hero-progress:#ffffff20;--f20-hero-button:#c5ab83;--f20-hero-button-ink:#171513;
 }
 /* Compact desktop sidebar: comfort and consistency, without touching touch targets. */
-@media(min-width:1100px) and (hover:hover) and (pointer:fine){
+@media(min-width:1100px){
  :root[data-visual="premium"][data-f17-nav="amplia"] #nav .nav-in{padding:14px 12px 10px;gap:6px;scroll-padding-bottom:50px}
  :root[data-visual="premium"][data-f17-nav="amplia"] #nav .nav-in>.f17-brand{margin-bottom:3px;min-height:36px;flex-shrink:0;gap:7px}
  :root[data-visual="premium"][data-f17-nav="amplia"] #nav .logo .disc{width:30px;height:30px}
@@ -2531,8 +2531,11 @@ body.modosel .f18-tile-menu{display:none!important}
 }
 /* On touch hardware retain full-size row targets, regardless of desktop width. */
 @media(min-width:1100px) and (pointer:coarse){
- :root[data-visual="premium"] #nav :is(#tabs,.f17-nav-group) button,
- :root[data-visual="premium"] #nav .f17-utility .btn.icon{min-height:44px}
+ :root[data-visual="premium"][data-f17-nav="amplia"] #nav #tabs button,
+ :root[data-visual="premium"][data-f17-nav="amplia"] #nav .f17-nav-group button,
+ :root[data-visual="premium"][data-f17-nav="amplia"] #nav .f17-utility .btn.icon{height:auto;min-height:44px;max-height:none;padding:8px 10px}
+ :root[data-visual="premium"][data-f17-nav="amplia"] #nav :is(#tabs,.f17-primary,.f17-nav-group,.f17-utility){gap:4px}
+ :root[data-visual="premium"][data-f17-nav="amplia"] #nav :is(#btnPal,#btnAdd,.f17-nav-toggle,.sync){height:auto;min-height:44px}
 }
 /* Make covers and the main action visible higher up, with source artwork unaltered. */
 :root[data-visual="premium"] .private-hero{padding:20px clamp(18px,2.5vw,32px);border-radius:16px;gap:clamp(16px,2.8vw,32px);margin-bottom:8px;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);box-shadow:0 8px 22px #00000012}
