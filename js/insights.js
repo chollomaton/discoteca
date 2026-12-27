@@ -1019,11 +1019,52 @@ function enlazarFichaF15(t,d){
   };
 }
 
+/* F21: una selección editorial por apertura, independiente de fecha de alta.
+   Solo se persiste el ID de la siguiente portada; no se toca DB ni la sincronización. */
+var K_PORTADAS_F21='discoteca.portadas.f21',portadasSesionF21=[],siguientePortadaF21=null;
+function ordenPortadaF21(id){
+  // Permutación estable de IDs: no privilegia las altas recientes ni un artista.
+  var h=2166136261;for(var i=0;i<id.length;i++)h=Math.imul(h^id.charCodeAt(i),16777619);
+  h=Math.imul(h^(h>>>16),0x85ebca6b);h=Math.imul(h^(h>>>13),0xc2b2ae35);return (h^(h>>>16))>>>0;
+}
+function elegirPortadasF21(ds){
+  var porId=new Map(),elegidos=[],artes=new Set(),ids=new Set();
+  ds.forEach(function(d){if(d&&d.lista!=='deseos'&&typeof d.id==='string'&&d.id)porId.set(d.id,d);});
+  // En repintados conservamos las mismas portadas (filtros, tema, sincronización).
+  portadasSesionF21.forEach(function(id){
+    var d=porId.get(id),arte=d&&arteSeguroF15(d,true);
+    if(arte&&!artes.has(arte)){artes.add(arte);ids.add(id);elegidos.push(d);}
+  });
+  if(elegidos.length===3)return elegidos;
+  var pool=[],unicas=new Set();
+  Array.from(porId.values()).sort(function(a,b){return ordenPortadaF21(a.id)-ordenPortadaF21(b.id)||(a.id<b.id?-1:a.id>b.id?1:0);}).forEach(function(d){
+    var arte=arteSeguroF15(d,true);
+    if(arte&&!unicas.has(arte)){unicas.add(arte);pool.push(d);}
+  });
+  if(!pool.length){portadasSesionF21=[];return [];}
+  var objetivo=Math.min(3,pool.length);
+  if(elegidos.length===objetivo){portadasSesionF21=elegidos.map(function(d){return d.id;});return elegidos;}
+  var siguiente=siguientePortadaF21;
+  if(siguiente===null){try{siguiente=localStorage.getItem(K_PORTADAS_F21);}catch(e){}}
+  var inicio=pool.findIndex(function(d){return d.id===siguiente;});
+  if(inicio<0)inicio=Math.floor(Math.random()*pool.length);
+  var pos=inicio,anadidos=0;
+  for(var i=0;i<pool.length&&elegidos.length<objetivo;i++){
+    var indice=(inicio+i)%pool.length,d=pool[indice],arte=arteSeguroF15(d,true);
+    if(ids.has(d.id)||artes.has(arte))continue;
+    ids.add(d.id);artes.add(arte);elegidos.push(d);pos=(indice+1)%pool.length;anadidos++;
+  }
+  // Con 2–3 portadas, alternar qué álbum ocupa la posición principal.
+  if(anadidos===pool.length&&pool.length>1)pos=(inicio+1)%pool.length;
+  portadasSesionF21=elegidos.map(function(d){return d.id;});
+  siguientePortadaF21=pool[pos].id;
+  try{localStorage.setItem(K_PORTADAS_F21,siguientePortadaF21);}catch(e){}
+  return elegidos;
+}
 /* F15 Private Edition: superficies visuales locales; no modifica registros. */
 function cabeceraPremiumF15(box){
   if(aparienciaF15().concentracion)return;
-  var ds=coleccion(),res=resumenMusicalF15(ds,false),rec=listaRecienAnadidos(),vistas=new Set();
-  var elegidos=[];for(var d of rec.concat(ds)){if(elegidos.length===3)break;var k=arteSeguroF15(d,true);if(!k||vistas.has(k))continue;vistas.add(k);elegidos.push(d);}
+  var ds=coleccion(),res=resumenMusicalF15(ds,false),elegidos=elegirPortadasF21(ds);
   var tecla=/Mac|iPhone|iPad|iPod/.test(navigator.platform||navigator.userAgent)?'⌘ K':'Ctrl K';
   var html='<section class="private-hero" data-covers="'+elegidos.length+'" aria-label="Mi biblioteca"><div class="private-intro"><button type="button" class="private-edition f16-entry" data-private="audiophile">Signature Edition</button><button type="button" class="f19-jump" data-private="discos">Ver discos <span aria-hidden="true">↓</span></button><h2>Mi biblioteca</h2><p class="private-metrics"><strong>'+res.total+'</strong> discos <span>·</span> '+res.vinilos+' vinilos <span>·</span> '+res.cds+' CD'+(res.otros?' <span>·</span> '+res.otros+' otros':'')+'</p><div class="f20-hero-actions"><div class="f18-hero-listen"></div><button type="button" class="private-search" data-private="buscar" aria-label="Buscar en Discoteca">'+I.search+'<span>Buscar</span><kbd>'+tecla+'</kbd></button></div></div><div class="private-covers">'+elegidos.map(function(d){return '<button type="button" class="private-cover" data-premium-album="'+esc(d.id)+'" aria-label="'+esc(d.titulo||'Abrir disco')+'"><span>'+portadaLocalF15(d,true)+'</span><small>'+esc(d.titulo||'Sin título')+'</small><div class="f18-cover-artist">'+esc(d.artista||'Artista desconocido')+'</div></button>';}).join('')+'</div></section><div class="private-shortcuts"><button type="button" data-private="revista">'+I.libro+'<span>Mi revista</span></button><button type="button" data-private="hifi">'+I.playF+'<span>Modo Hi-Fi</span></button><button type="button" data-private="mapa">'+I.layers+'<span>Mapa musical</span></button><button type="button" data-private="colecciones">'+I.spark+'<span>Colecciones</span></button></div>';
   box.insertAdjacentHTML('afterbegin',html);
