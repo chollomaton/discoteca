@@ -1,3 +1,6 @@
 /node_modules
 visual-results/
 .visual-check/
+
+__pycache__/
+*.pyc
