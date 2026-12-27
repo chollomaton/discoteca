@@ -25,7 +25,7 @@ try{
  const before=await page.evaluate(()=>JSON.stringify(DB));const raw=await page.evaluate(()=>localStorage.getItem('discoteca.local.v4'));
  const check=async(fn,label)=>assert(await page.evaluate(fn),label);
  const shot=async label=>{await page.evaluate(()=>window.scrollTo(0,0));await page.locator('.private-cover img,.album-sheet .cov img,.f15-hifi-cover img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode().catch(()=>{}))));await page.screenshot({path:'visual-results/f18-'+label+'-'+engine+'.png',animations:'disabled'});};
- const fit=async label=>{await check(()=>document.documentElement.scrollWidth<=innerWidth+1,label+' overflow');await check(()=>{const h=document.querySelector('.private-hero');if(!h||!h.getBoundingClientRect().height)return true;const bounds=h.getBoundingClientRect();return [...h.querySelectorAll('.private-cover,.f18-hero-listen button')].every(e=>e.getBoundingClientRect().bottom<=bounds.bottom-6)},label+' hero clipping');};
+ const fit=async label=>{await check(()=>document.documentElement.scrollWidth<=innerWidth+1,label+' overflow');await check(()=>{const h=document.querySelector('.private-hero');if(!h||!h.getBoundingClientRect().height)return true;const bounds=h.getBoundingClientRect();return [...h.querySelectorAll('.private-cover,.f18-hero-listen button,.private-search')].every(e=>e.getBoundingClientRect().bottom<=bounds.bottom-6)},label+' hero clipping');};
  fs.mkdirSync('visual-results',{recursive:true});
  // Dark palette, hero layout, direct density control and contextual menu.
  assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#c5ab83');
@@ -35,6 +35,7 @@ try{
  assert.match(await page.locator('.f18-results').innerText(),/1–120 de 180/);
  await page.evaluate(()=>{readOnly=false;document.body.classList.remove('ro');syncState='ok';syncMsg='';pintarSync();paintCol();});
  await shot('desktop-dark');await fit('desktop dark');
+ await page.locator('.private-search').click();await page.locator('#pq').waitFor();await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Ver discos',exact:true}).click();await page.waitForFunction(()=>document.activeElement?.classList.contains('f18-results'));
  await page.locator('#f19Focus').click();assert.equal(await page.locator('html').getAttribute('data-concentracion'),'si');assert(!(await page.locator('.private-hero').count()));await shot('focus-dark');
  await page.locator('#f19Focus').click();assert.equal(await page.locator('html').getAttribute('data-concentracion'),'no');await page.locator('.private-hero').waitFor();
@@ -45,7 +46,7 @@ try{
  await page.locator('.tile .f18-tile-menu').first().focus();await page.keyboard.press('Enter');await page.getByRole('dialog',{name:/Acciones ·/}).waitFor();await page.keyboard.press('Escape');
  await page.locator('[data-premium-album]').first().click();await page.locator('.album-sheet .private-personal').waitFor();await shot('detail-dark');await page.keyboard.press('Escape');
  await page.evaluate(()=>pantallaHifiF15('s0'));await page.getByRole('dialog',{name:/Escucha Hi-Fi ·/}).waitFor();await page.locator('#f16Exposicion').click();await shot('hifi-dark');await page.keyboard.press('Escape');
- await page.evaluate(()=>aplicarTema('claro'));assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#785b33');await shot('desktop-light');
+ await page.evaluate(()=>aplicarTema('claro'));assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#785b33');await shot('desktop-light');assert.equal(await page.locator('.private-hero').evaluate(e=>getComputedStyle(e).color),'rgb(40, 37, 33)');
  await page.locator('#tabs [data-v="db"]').click();await page.locator('#f18Retomar').waitFor();await shot('settings-light');
  await page.locator('#tabs [data-v="stats"]').click();await shot('statistics-light');
  assert.equal(await page.locator('.f19-stats-hero progress').getAttribute('max'),'180');assert.equal(await page.locator('.f19-stats-hero progress').getAttribute('value'),'120');
