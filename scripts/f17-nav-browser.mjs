@@ -51,7 +51,17 @@ try{
  // Render authenticated-looking controls without storing credentials or invoking network.
  await page.evaluate(()=>{readOnly=false;document.body.classList.remove('ro');syncState='ok';syncMsg='';pintarSync();});
  await page.screenshot({path:'visual-results/f17-sidebar-desktop-'+engine+'.png',animations:'disabled'});
- await page.setViewportSize({width:1280,height:720});await check(()=>document.querySelector('#syncBadge').getBoundingClientRect().bottom<=innerHeight+1,'sync visible on short laptop');
+ await page.setViewportSize({width:1280,height:720});await page.waitForFunction(()=>innerWidth===1280&&innerHeight===720);
+ await check(()=>document.querySelector('#syncBadge').getBoundingClientRect().bottom<=innerHeight+1,'sync visible on short laptop');
+ const geometry=await page.evaluate(()=>{
+  const nav=document.querySelector('#nav .nav-in'),footer=document.querySelector('#f17Footer').getBoundingClientRect(),rows=[...document.querySelectorAll('#tabs button,#f17Filters button,#f17Tools button,#f17Utility button')].filter(e=>e.getBoundingClientRect().height>0).map(e=>{const r=e.getBoundingClientRect();return {name:e.getAttribute('aria-label')||e.title,h:r.height,y:r.top,bottom:r.bottom};});
+  const groups=['#tabs','#f17Filters','#f17Tools','#f17Utility'].map(sel=>Array.from(document.querySelectorAll(sel+' button')).filter(e=>e.getBoundingClientRect().height>0).map(e=>e.getBoundingClientRect())).map(rects=>rects.slice(1).map((r,i)=>r.top-rects[i].bottom));
+  return {scroll:nav.scrollHeight,client:nav.clientHeight,footerTop:footer.top,rows,gaps:groups.flat()};
+ });
+ assert(geometry.rows.length>=13,'all 13 navigation rows retained');assert(geometry.rows.every(r=>r.h>=31&&r.h<=34.5),'sidebar rows 32–34 px: '+JSON.stringify(geometry.rows));
+ assert(geometry.gaps.every(g=>g>=-0.1&&g<=3),'sidebar row gaps <=3 px: '+JSON.stringify(geometry.gaps));
+ assert(geometry.rows.every(r=>r.y>=0&&r.bottom<=geometry.footerTop+1)&&geometry.scroll<=geometry.client+1,'all rows and footer visible at 720px: '+JSON.stringify(geometry));
+ await page.screenshot({path:'visual-results/f20-sidebar-720-'+engine+'.png',animations:'disabled'}); console.log('F20 sidebar '+engine+': '+geometry.rows.length+' rows; '+Math.max(...geometry.rows.map(r=>r.h))+'px; max gap '+Math.max(...geometry.gaps)+'px; '+geometry.scroll+'/'+geometry.client+'px');
  await page.locator('#btnDice').scrollIntoViewIfNeeded();assert(await page.locator('#btnDice').isVisible());await page.setViewportSize({width:1440,height:960});await page.waitForFunction(()=>innerWidth===1440&&innerHeight===960);
  assert(await page.locator('#btnAdd').isVisible());await page.locator('#btnScan').click();await page.getByRole('dialog',{name:'Modo tienda'}).waitFor();await page.keyboard.press('Escape');
  await page.locator('#f17NavToggle').click();assert.equal(await page.locator('#f17NavToggle').getAttribute('aria-expanded'),'false');await page.waitForFunction(()=>document.querySelector('#nav').getBoundingClientRect().width<=77);assert((await page.locator('#nav').boundingBox()).width<=77);
