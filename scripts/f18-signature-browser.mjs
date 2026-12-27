@@ -23,6 +23,14 @@ try{
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===182&&document.querySelector('.f18-results'));
  const before=await page.evaluate(()=>JSON.stringify(DB));const raw=await page.evaluate(()=>localStorage.getItem('discoteca.local.v4'));
+ const portadas=()=>page.locator('[data-premium-album]').evaluateAll(els=>els.map(e=>({id:e.dataset.premiumAlbum,src:e.querySelector('img')?.getAttribute('src')})));
+ const primeras=await portadas();assert.equal(primeras.length,3);assert.equal(new Set(primeras.map(d=>d.src)).size,3);
+ await page.evaluate(()=>paintCol());assert.deepEqual(await portadas(),primeras,'F21 stable repaint');
+ await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===182&&document.querySelector('.f18-results'));
+ const segundas=await portadas();assert.equal(segundas.length,3);assert(segundas.every(d=>primeras.every(a=>a.id!==d.id&&a.src!==d.src)),'F21 different albums and art on reload');
+ await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===182&&document.querySelector('.f18-results'));
+ const terceras=await portadas();assert.equal(terceras.length,3);assert(terceras.every(d=>[...primeras,...segundas].every(a=>a.id!==d.id&&a.src!==d.src)),'F21 whole rotating sequence');
+ console.log('F21 '+engine+': 3 openings, 9 distinct artworks and albums; stable repaint PASS');
  const check=async(fn,label)=>assert(await page.evaluate(fn),label);
  const shot=async label=>{await page.evaluate(()=>window.scrollTo(0,0));await page.locator('.private-cover img,.album-sheet .cov img,.f15-hifi-cover img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode().catch(()=>{}))));await page.screenshot({path:'visual-results/f18-'+label+'-'+engine+'.png',animations:'disabled'});};
  const fit=async label=>{await check(()=>document.documentElement.scrollWidth<=innerWidth+1,label+' overflow');await check(()=>{const h=document.querySelector('.private-hero');if(!h||!h.getBoundingClientRect().height)return true;const bounds=h.getBoundingClientRect();return [...h.querySelectorAll('.private-cover,.f18-hero-listen button,.private-search')].every(e=>e.getBoundingClientRect().bottom<=bounds.bottom-6)},label+' hero clipping');};
