@@ -2793,3 +2793,8 @@ body.modosel .f18-tile-menu{display:none!important}
  :root[data-visual="premium"] :is(#board,#wishBody) .tile .art::before,
  :root[data-visual="premium"] .private-cover>span::before{display:none}
 }
+/* Native controls must agree with the explicit app theme, even when macOS
+   uses the opposite theme. Full-screen exhibition intentionally stays dark. */
+:root[data-visual="premium"][data-tema="claro"]{color-scheme:light}
+:root[data-visual="premium"][data-tema="oscuro"]{color-scheme:dark}
+:root[data-visual="premium"] .f16-exhibition{color-scheme:dark}

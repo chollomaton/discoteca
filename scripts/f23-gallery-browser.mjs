@@ -59,7 +59,7 @@ try{
  await page.emulateMedia({reducedMotion:'no-preference'});await page.evaluate(()=>{aplicarAparienciaF15({concentracion:true});paintCol();});await first.hover();assert.equal((await artState(page)).transform,'none');await page.evaluate(()=>{aplicarAparienciaF15({concentracion:false});paintCol();});
  await page.evaluate(()=>{document.body.classList.add('modosel');});await first.hover();assert.equal((await artState(page)).display,'none');assert.equal((await artState(page)).transform,'none');await page.evaluate(()=>document.body.classList.remove('modosel'));
  // Light palette, original src and classical opt-out.
- await page.mouse.move(1,1);await page.evaluate(()=>{aplicarTema('claro');scrollTo(0,0);});await fit();await shot('gallery-light');assert.equal((await artState(page)).src,normal.src);
+ await page.mouse.move(1,1);await page.evaluate(()=>{aplicarTema('claro');scrollTo(0,0);});assert.equal(await page.locator('#f18Density').evaluate(e=>getComputedStyle(e).colorScheme),'light');await fit();await shot('gallery-light');assert.equal((await artState(page)).src,normal.src);
  await page.evaluate(()=>{aplicarAparienciaF15({visual:'clasica'});paintCol();});assert.equal((await artState(page)).content,'none');await page.evaluate(()=>{aplicarAparienciaF15({visual:'premium'});paintCol();});
  await page.locator('#tabs [data-v="wish"]').click();await page.locator('#f19WishGrid .tile .art').first().hover();assert.equal((await artState(page,'#f19WishGrid .tile .art')).hit,'none');await fit();
  assert.equal(await page.evaluate(()=>JSON.stringify(DB)),before);assert.equal(await page.evaluate(()=>localStorage.getItem('discoteca.local.v4')),raw);assert.equal(requests,0);assert.equal(writes,0);assert.deepEqual(errors,[]);
