@@ -27,7 +27,11 @@ try{
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},colorScheme:'dark',reducedMotion:'no-preference',serviceWorkers:'block'});
  await seed(ctx);let requests=0,writes=0;await ctx.route('https://**/*',r=>{requests++;if(r.request().method()!=='GET')writes++;return r.abort();});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===26&&document.querySelector('.private-hero'));
- await page.waitForFunction(()=>matchMedia('(hover:hover) and (pointer:fine)').matches);
+ const fine=await page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches);
+ // Headless Firefox on Linux can report no primary pointing device. Check the
+ // actual media capabilities rather than forcing the app into the wrong mode.
+ if(engine==='chromium'||engine==='webkit')assert(fine,'desktop pointer should support hover');
+ console.log('F23 '+engine+' fine pointer: '+fine);
  const before=await page.evaluate(()=>JSON.stringify(DB)),raw=await page.evaluate(()=>localStorage.getItem('discoteca.local.v4'));
  const shot=async label=>{await page.screenshot({path:'visual-results/f23-'+label+'-'+engine+'.png',animations:'disabled'});};
  const fit=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'viewport overflow');
@@ -39,12 +43,14 @@ try{
  assert.equal(await page.locator('#board .tile:not(.vin) .art').first().evaluate(e=>getComputedStyle(e).borderRadius),'7px');
  assert.equal(await page.locator('#board .tile[data-id="g23"] .art').evaluate(e=>getComputedStyle(e,'::before').content),'none','no sheen on missing art');
  await page.evaluate(()=>scrollTo(0,0));await fit();await shot('gallery-dark');
- await first.hover();await page.waitForFunction(()=>getComputedStyle(document.querySelector('#board .tile .art')).transform!=='none'&&getComputedStyle(document.querySelector('#board .tile .art'),'::before').backgroundPosition!=='145% 0%');
+ await first.hover();if(fine){
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('#board .tile .art')).transform!=='none'&&getComputedStyle(document.querySelector('#board .tile .art'),'::before').backgroundPosition!=='145% 0%');
  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#board .tile .art'),'::before').backgroundPosition==='-45% 0%',null,{timeout:5000});
  const hovered=await artState(page);assert.notEqual(hovered.transform,normal.transform);assert.notEqual(hovered.shadow,normal.shadow);assert.equal(hovered.src,normal.src);assert.equal(hovered.filter,'none');
  assert.equal(await page.locator(artSelector).nth(1).evaluate(e=>getComputedStyle(e).transform),'none','only one cover lifted');
  await shot('hover');await page.mouse.move(1,1);await page.waitForFunction(()=>getComputedStyle(document.querySelector('#board .tile .art')).transform==='none');
  const hero=page.locator('.private-cover>span').first();await hero.hover();await page.waitForFunction(()=>getComputedStyle(document.querySelector('.private-cover>span')).transform!=='none');await page.mouse.move(1,1);
+ }else{const staticArt=await artState(page);assert.equal(staticArt.transform,'none');assert.equal(staticArt.reflectTransition,'0s');assert.equal(staticArt.src,normal.src);await shot('static-pointer');await page.mouse.move(1,1);}
  // Individual record clicks and focus stay intact. No overlay intercepts a hit.
  await first.click();await page.locator('.album-sheet .cov').waitFor();await shot('detail');await page.keyboard.press('Escape');
  await page.evaluate(()=>pantallaHifiF15('g0'));await page.locator('.f15-hifi-cover').waitFor();await page.locator('#f16Exposicion').click();await shot('hifi');await page.keyboard.press('Escape');
