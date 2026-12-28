@@ -2679,3 +2679,122 @@ body.modosel .f18-tile-menu{display:none!important}
 .f22-device-expanded .f22-player-main h3{font-size:clamp(28px,5vw,55px)}
 @media(max-width:600px){.f22-device-expanded .f22-playing{grid-template-columns:1fr;padding:12px;gap:12px}}
 @media(max-width:600px){:root[data-visual="premium"] .f19-page-head{flex-wrap:wrap;align-items:flex-start}:root[data-visual="premium"] .f19-page-head .f22-header-actions{justify-content:flex-start}}
+
+/* F23 · Gallery finish. Texture at the edge, never a filter on the artwork.
+   No further image downloads, continuous effects, GPU blur or layout changes. */
+:root[data-visual="premium"]{
+ --f23-art-rgb:148,126,97;
+ --f23-art-shadow:0 2px 4px #1714111a,0 8px 15px -6px #17141149;
+ --f23-lift-shadow:0 16px 24px -11px #17141170;
+ --f23-ambient-strength:.14;
+ --f23-edge-light:#ffffff69;
+ --f23-edge-dark:#19171130;
+}
+:root[data-visual="premium"][data-tema="oscuro"]{
+ --f23-art-shadow:0 2px 3px #0006,0 9px 16px -6px #0009;
+ --f23-lift-shadow:0 17px 26px -10px #000c;
+ --f23-ambient-strength:.34;
+ --f23-edge-light:#ffffff40;
+ --f23-edge-dark:#0006;
+}
+@media(prefers-color-scheme:dark){
+ :root[data-visual="premium"]:not([data-tema="claro"]){
+  --f23-art-shadow:0 2px 3px #0006,0 9px 16px -6px #0009;
+  --f23-lift-shadow:0 17px 26px -10px #000c;
+  --f23-ambient-strength:.34;
+  --f23-edge-light:#ffffff40;
+  --f23-edge-dark:#0006;
+ }
+}
+/* A quiet pool of light follows the selected album, always behind the covers.
+   The original palette's text colors and the existing hero geometry stay intact. */
+:root[data-visual="premium"][data-f16-palette="original"] .private-hero{
+ background:radial-gradient(ellipse at 82% 55%,rgba(var(--f16-ambient,148,126,97),var(--f23-ambient-strength)),transparent 55%),var(--f20-hero-bg);
+ box-shadow:0 10px 24px -10px #0003,inset 0 1px 0 var(--f23-edge-light);
+}
+:root[data-visual="premium"][data-f16-palette="original"] .private-hero::before{
+ background:linear-gradient(112deg,transparent 45%,#ffffff08 70%,transparent 100%);
+}
+:root[data-visual="premium"] .private-covers{gap:clamp(10px,1.15vw,16px)}
+:root[data-visual="premium"] .private-cover>span{
+ position:relative;isolation:isolate;border:0;border-radius:6px;
+ box-shadow:var(--f23-art-shadow),0 0 0 1px var(--sep2);
+}
+:root[data-visual="premium"] .private-cover[data-f23-medium="vinilo"]>span{border-radius:3px}
+:root[data-visual="premium"] .private-cover[data-f23-medium="cd"]>span{border-radius:7px}
+:root[data-visual="premium"] :is(#board,#wishBody) .tile .art{
+ isolation:isolate;border-radius:7px;box-shadow:var(--f23-art-shadow),0 0 0 1px var(--sep);
+}
+:root[data-visual="premium"] :is(#board,#wishBody) .tile.vin .art{border-radius:3px}
+:root[data-visual="premium"] :is(#board,#wishBody) .tile .art>img,
+:root[data-visual="premium"] .private-cover>span>img{filter:none}
+/* One inset glass/paper edge. The highlight is an overlay with no hit testing;
+   use ::before, leaving the existing selection checkbox ::after untouched. */
+:root[data-visual="premium"] :is(#board,#wishBody) .tile .art:has(>img:not([hidden]))::before,
+:root[data-visual="premium"] .private-cover>span:has(>img:not([hidden]))::before{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;
+ box-shadow:inset 0 1px 0 var(--f23-edge-light),inset 1px 0 0 var(--f23-edge-light),inset -1px -1px 0 var(--f23-edge-dark);
+ background:linear-gradient(115deg,transparent 43%,#ffffff20 48%,#ffffff0c 55%,transparent 63%) 145% 0%/235% 100% no-repeat;
+ opacity:.92;
+}
+:root[data-visual="premium"] :is(#board,#wishBody) .tile:not(.vin) .art:has(>img:not([hidden]))::before,
+:root[data-visual="premium"] .private-cover[data-f23-medium="cd"]>span:has(>img:not([hidden]))::before{
+ box-shadow:inset 0 1px 0 var(--f23-edge-light),inset 2px 0 0 var(--f23-edge-light),inset 3px 0 0 var(--f23-edge-dark),inset -1px -1px 0 var(--f23-edge-dark);
+}
+:root[data-visual="premium"] :is(#board,#wishBody) .tile .art>:is(.badge,.pill,.oir,.magic,.f18-tile-menu){z-index:2}
+:root[data-visual="premium"] body.modosel :is(#board,#wishBody) .tile .art::before{display:none}
+:root[data-visual="premium"] body.modosel :is(#board,#wishBody) .tile .art::after{z-index:3}
+/* Detail/artist/Hi-Fi frames share the same archival edge. Cover flip, zoom,
+   original artwork and the player controls keep their pre-existing behavior. */
+:root[data-visual="premium"] .album-sheet .dhero .cov{
+ box-shadow:0 0 0 1px var(--sep2),0 18px 35px -12px #0007;
+}
+:root[data-visual="premium"] .album-sheet .dhero .cov.vin{border-radius:4px}
+:root[data-visual="premium"] :is(.f15-artist-art,.f15-mag-art,.f15-hifi-cover,.f22-player-art){
+ box-shadow:var(--f23-art-shadow),0 0 0 1px var(--sep2);border-radius:6px;
+}
+:root[data-visual="premium"] .f16-exhibition .f15-hifi-cover{
+ box-shadow:0 22px 65px -20px #000c,0 0 0 1px #ffffff20;
+}
+:root[data-visual="premium"] .f22-playing{background:linear-gradient(135deg,var(--elev),var(--sunk));border-color:var(--sep2)}
+/* All motion is triggered by user intent, not by a timer or scrolling.
+   Lift and reflection apply to a single hovered cover, at most. */
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ :root[data-visual="premium"]:not([data-concentracion="si"]) body:not(.modosel) :is(#board,#wishBody) .tile .art,
+ :root[data-visual="premium"] .private-cover>span{
+  transition:transform .28s cubic-bezier(.2,.7,.25,1),box-shadow .28s ease;
+ }
+ :root[data-visual="premium"]:not([data-concentracion="si"]) body:not(.modosel) :is(#board,#wishBody) .tile:hover .art:has(>img:not([hidden])),
+ :root[data-visual="premium"] .private-cover:hover>span:has(>img:not([hidden])){
+  transform:perspective(900px) translateY(-4px) rotateX(2deg) rotateY(-2deg) scale(1.015);
+  box-shadow:var(--f23-lift-shadow),0 9px 25px -8px rgba(var(--f23-art-rgb),.45),0 0 0 1px var(--f23-edge-light);
+ }
+ :root[data-visual="premium"]:not([data-concentracion="si"]) body:not(.modosel) :is(#board,#wishBody) .tile .art::before,
+ :root[data-visual="premium"] .private-cover>span::before{transition:background-position .55s cubic-bezier(.22,.7,.2,1)}
+ :root[data-visual="premium"]:not([data-concentracion="si"]) body:not(.modosel) :is(#board,#wishBody) .tile:hover .art::before,
+ :root[data-visual="premium"] .private-cover:hover>span::before{background-position:-45% 0%}
+ :root[data-visual="premium"]:not([data-concentracion="si"]) body:not(.modosel) :is(#board,#wishBody) .tile:active .art,
+ :root[data-visual="premium"] .private-cover:active>span{transform:translateY(-1px) scale(.99)}
+}
+/* Keyboard has a non-moving elevation and visible focus; touch and reduced
+   motion never slide, rotate or sweep the new gallery art. */
+:root[data-visual="premium"] :is(#board,#wishBody) .tile:focus-visible .art,
+:root[data-visual="premium"] .private-cover:focus-visible>span{box-shadow:var(--f23-lift-shadow),0 0 0 2px var(--blue)}
+:root[data-visual="premium"][data-concentracion="si"] :is(#board,#wishBody) .tile .art,
+:root[data-visual="premium"] body.modosel :is(#board,#wishBody) .tile .art{transform:none}
+@media(hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){
+ :root[data-visual="premium"] :is(#board,#wishBody) .tile .art,
+ :root[data-visual="premium"] .private-cover>span{transform:none!important;transition:none!important}
+ :root[data-visual="premium"] :is(#board,#wishBody) .tile .art::before,
+ :root[data-visual="premium"] .private-cover>span::before{transition:none!important;background-position:145% 0%!important}
+}
+@media(max-width:760px){:root[data-visual="premium"] .private-covers{gap:8px}}
+@media print{
+ :root[data-visual="premium"] :is(#board,#wishBody) .tile .art::before,
+ :root[data-visual="premium"] .private-cover>span::before{display:none}
+}
+/* Native controls must agree with the explicit app theme, even when macOS
+   uses the opposite theme. Full-screen exhibition intentionally stays dark. */
+:root[data-visual="premium"][data-tema="claro"]{color-scheme:light}
+:root[data-visual="premium"][data-tema="oscuro"]{color-scheme:dark}
+:root[data-visual="premium"] .f16-exhibition{color-scheme:dark}
