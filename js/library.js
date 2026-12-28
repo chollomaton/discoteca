@@ -557,8 +557,10 @@ function tileHtml(d, dups){
   var vin = d.formato === 'Vinilo';
   var hoy = escuchadoHoy(d);
   var falto = !d.portada || !d.tracklist.length || !d['año'] || !d.sello;
+  // F23: use only an already-known, validated RGB; no extra image work or persistence.
+  var luz=colorSeguro(colorAmbienteLocal(d));
   return '<div class="tile' + (vin ? ' vin' : '') + (falto ? ' amedias' : '') + '" data-id="' + d.id
-    + '"><div class="art">' + coverHtml(d)
+    + '"><div class="art"'+(luz?' style="--f23-art-rgb:'+luz+'"':'')+'>' + coverHtml(d)
     + '<span class="badge ' + (vin ? 'vin' : 'cd') + '" data-tip="' + (vin ? 'Vinilo' : 'CD') + '">' + (vin ? I.vinBadge : I.cdBadge) + '</span>'
     + (dups && dups[d.id] ? '<span class="pill dup">' + esc(dups[d.id]) + '</span>' : (d.confianza === 'baja' ? '<span class="pill low">REVISAR</span>' : ''))
     + (d.prestadoA ? '<span class="pill lend">PRESTADO</span>' : '')

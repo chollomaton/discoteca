@@ -1,0 +1,6 @@
+# F23 · Acabado de galería
+- Signature conserva la geometría, los filtros, el menú compacto y las paletas. La cabecera recibe una luz ambiental, dirigida hacia las portadas, a partir del RGB ya conocido del álbum protagonista; intensidad contenida en claro y oscuro.
+- Marco físico diferenciado en vinilo y CD, canto de papel o caja, sombras de contacto y halo al elevarse. Únicamente al pasar el puntero fino: elevación de 4 px, perspectiva de 2° y reflejo diagonal de una sola pasada. Sin animación perpetua, temporizadores, bucles de puntero, transformaciones de imagen, descargas, blur adicional ni librerías.
+- No se cambia el arte original ni su URL; el reflejo es una capa CSS temporal que no intercepta clics. El selector múltiple mantiene su propia capa. Foco de teclado visible y estático; efectos de movimiento anulados en concentración, selección, pantallas táctiles y movimiento reducido. La vista clásica queda intacta.
+- Marcos coordinados en ficha, artista, revista, Escucha Hi-Fi y Eversolo. No se toca el volteo, zoom, navegación, sincronización, credenciales, Discogs ni datos.json. Sin costes.
+- PWA v75, hashes de shell actualizados. Gate: CI completa en Chromium/Firefox/WebKit, pruebas de movimiento y capturas reales con datos sintéticos. Comparar rama y producción para garantizar que se conserva la colección más reciente.
