@@ -2879,7 +2879,7 @@ body.modosel .f18-tile-menu{display:none!important}
 /* F24 · Studio: restrained dark canvas, actual available art, no permanent navigation. */
 .f24-studio-entries,.f24-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .f24-studio-entries{margin:12px 0}
-.f24-gallery{background:#090a0d;color:#f2eee8;padding:0;align-items:center;overflow:auto}
+.f24-gallery{--txt:#eee9e2;--txt2:#bfbab3;--sep:#34363c;--sep2:#45474d;--fill:#27292f;--elev:#101114;background:#090a0d;color:#f2eee8;padding:0;align-items:center;overflow:auto}
 .f24-gallery>.sheet{margin:0;width:min(98vw,1800px);max-width:none;height:96dvh;max-height:96dvh;background:#101114;color:#eee9e2;border:1px solid #33353b;display:flex;flex-direction:column;overflow:hidden;padding:0}
 .f24-gallery .sheet-hd{flex:none;background:#101114;color:#eee9e2;border-color:#32343a}
 .f24-gallery .sheet-bd{display:flex;flex:1;min-height:0;flex-direction:column;padding:12px 24px;gap:10px;overflow-y:auto}
@@ -2889,12 +2889,12 @@ body.modosel .f18-tile-menu{display:none!important}
 .f24-gallery-stage{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,30px);overflow:hidden;background:radial-gradient(ellipse at center,#282b33,#101114 75%);flex:1;min-height:0;border-radius:12px}
 .f24-gallery-ambient{position:absolute;inset:-20%;z-index:-1;opacity:.22;filter:blur(75px);pointer-events:none}
 .f24-gallery-ambient img{width:100%;height:100%;object-fit:cover}
-.f24-gallery-main{height:94%;width:92%;display:grid;place-items:center;min-width:0}
+.f24-gallery-main{position:relative;height:94%;width:92%;min-width:0;min-height:0;flex:none;display:flex;align-items:center;justify-content:center}
 .f24-gallery-main img,.f24-gallery-side img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;filter:drop-shadow(0 18px 34px #0009)}
-.f24-gallery-main img{width:100%;height:100%}
+.f24-gallery-main img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .f24-gallery-main .f15-art-placeholder{width:min(48vw,48vh);aspect-ratio:1}
 .f24-gallery-stage.trio .f24-gallery-main{width:49%}
-.f24-gallery-side{width:21%;height:65%;display:grid;place-items:center;opacity:.78}
+.f24-gallery-side{position:relative;width:21%;height:65%;min-height:0;flex:none;display:flex;align-items:center;justify-content:center;opacity:.78}.f24-gallery-side img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .f24-gallery-caption{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;flex:none;min-width:0;color:#eae5dd}
 .f24-gallery-caption strong{font:600 clamp(18px,2.1vw,30px)/1.15 var(--font,system-ui);letter-spacing:-.02em;overflow-wrap:anywhere}
 .f24-gallery-caption span{color:#c7c3bc;font-size:15px}
@@ -2954,3 +2954,6 @@ body.modosel .f18-tile-menu{display:none!important}
 .f24-field[hidden]{display:none}
 @media(max-width:480px){.f24-shelf{height:clamp(175px,65vw,260px)}.f24-sleeve{width:39%}.f24-shelf-actions{gap:6px;flex-wrap:wrap}.f24-passport-specs{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.f24-sleeve{transition:none}}
+
+.f24-field input:not([type="file"]),.f24-field select,.f24-field textarea,.f24-score-table select{background:var(--sunk);color:var(--txt);border:1px solid var(--sep2);border-radius:8px;padding:8px 10px;min-height:36px}
+.f24-gallery select{border-radius:7px;min-height:30px;padding:4px 8px}
