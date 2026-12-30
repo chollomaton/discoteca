@@ -955,7 +955,7 @@ function postalColeccionF15(){
 }
 function seleccionarHifiF15(){
   var ds=coleccion().slice().sort(function(a,b){return a.artista.localeCompare(b.artista)||a.titulo.localeCompare(b.titulo);}),pagina=0;
-  var s=sheet('Escucha Hi-Fi','<div class="f22-hifi-entry"><div><strong>Escucha conectada</strong><small>Eversolo Play CD · conexión local opcional</small></div><button type="button" class="btn" id="f22HifiConnect">Eversolo</button></div><div class="note">Selecciona un disco físico. La pantalla acompaña tu escucha, no reproduce ni controla el equipo.</div><input id="f15HifiBuscar" type="search" aria-label="Buscar disco para escuchar" placeholder="Artista o disco"><div id="f15HifiLista" class="f15-local-list"></div><div class="rowb"><button class="btn" type="button" id="f15HifiPrev">Anterior</button><span id="f15HifiCuenta"></span><button class="btn" type="button" id="f15HifiNext">Siguiente</button></div>',null,true);
+  var s=sheet('Escucha Hi-Fi','<div class="f22-hifi-entry"><div><strong>Escucha conectada</strong><small>Eversolo Play CD · conexión local opcional</small></div><button type="button" class="btn" id="f22HifiConnect">Eversolo</button></div><div class="f24-studio-entries"><button type="button" class="btn" id="f24GalleryEntry">Galería Studio</button><button type="button" class="btn" id="f24LabEntry">Laboratorio Hi-Fi</button></div><div class="note">Selecciona un disco físico. La pantalla acompaña tu escucha, no reproduce ni controla el equipo.</div><input id="f15HifiBuscar" type="search" aria-label="Buscar disco para escuchar" placeholder="Artista o disco"><div id="f15HifiLista" class="f15-local-list"></div><div class="rowb"><button class="btn" type="button" id="f15HifiPrev">Anterior</button><span id="f15HifiCuenta"></span><button class="btn" type="button" id="f15HifiNext">Siguiente</button></div>',null,true);
   function pinta(){
     var q=plain(s.querySelector('#f15HifiBuscar').value),filas=ds.filter(function(d){return !q||plain(d.artista+' '+d.titulo).includes(q);}),vis=filas.slice(pagina*40,(pagina+1)*40);
     s.querySelector('#f15HifiLista').innerHTML=vis.map(function(d,i){return '<button type="button" class="trk" data-hifi="'+i+'"><span class="nm">'+esc(d.titulo)+'<small>'+esc(d.artista+' · '+d.formato)+'</small></span></button>';}).join('')||'<div class="tl-empty">No hay discos con esta búsqueda.</div>';
@@ -963,6 +963,8 @@ function seleccionarHifiF15(){
     s.querySelectorAll('[data-hifi]').forEach(function(b){b.onclick = function(){pantallaHifiF15(vis[+b.dataset.hifi].id);};});
   }
   s.querySelector('#f22HifiConnect').onclick = eversoloF22;
+  s.querySelector('#f24GalleryEntry').onclick = function(){galeriaStudioF24();};
+  s.querySelector('#f24LabEntry').onclick = function(){laboratorioF24();};
   s.querySelector('#f15HifiBuscar').oninput = function(){pagina=0;pinta();};s.querySelector('#f15HifiPrev').onclick = function(){pagina--;pinta();};s.querySelector('#f15HifiNext').onclick = function(){pagina++;pinta();};pinta();
 }
 function pantallaHifiF15(id){
@@ -1086,7 +1088,7 @@ function fichaPremiumF15(s,d){
   var items=Array.from(specs.children),personal=document.createElement('div');personal.className='specs private-personal';
   items.slice(6).forEach(function(el){personal.appendChild(el);});
   function heading(t){var h=document.createElement('h4');h.className='private-section-title';h.textContent=t;return h;}
-  var tools=document.createElement('div');tools.className='f16-detail-actions';tools.innerHTML='<button type="button" class="btn sm" data-f16-detail="art">Carátula original</button><button type="button" class="btn sm" data-f16-detail="history">Historial de ficha</button>';tools.children[0].onclick = function(){portadaF16(d);};tools.children[1].onclick = function(){historialCampoF16(d.id);};specs.before(tools);
+  var tools=document.createElement('div');tools.className='f16-detail-actions';tools.innerHTML='<button type="button" class="btn sm" data-f16-detail="art">Carátula original</button><button type="button" class="btn sm" data-f16-detail="history">Historial de ficha</button>';tools.children[0].onclick = function(){portadaF16(d);};tools.children[1].onclick = function(){historialCampoF16(d.id);};if(d.lista!=='deseos'){var passport=document.createElement('button');passport.type='button';passport.className='btn sm';passport.textContent='Pasaporte';passport.onclick = function(){pasaporteF24(d.id);};tools.appendChild(passport);}specs.before(tools);
   specs.before(heading('Edición física'));specs.after(heading('Mi ejemplar'),personal);
   var track=s.querySelector('.tl-hd h4');if(track&&track.firstChild)track.firstChild.textContent='Canciones';
 }
@@ -1348,7 +1350,7 @@ function pintarResultadosF18(board,total){
   var enfocado=aparienciaF15().concentracion;
   foco.textContent=enfocado?'Mostrar portada':'Solo discos';foco.setAttribute('aria-pressed',String(enfocado));foco.setAttribute('aria-label','Modo concentración');
   foco.onclick = function(){alternarConcentracionF15();paintCol();var nuevo=document.getElementById('f19Focus');if(nuevo)nuevo.focus({preventScroll:true});window.scrollTo({top:0,behavior:'auto'});};
-  head.appendChild(foco);board.prepend(head);
+  head.appendChild(foco);if(total){var shelf=document.createElement('button');shelf.type='button';shelf.className='btn sm';shelf.id='f24ShelfEntry';shelf.textContent='Vista 3D';shelf.onclick = function(){estanteriaF24();};head.appendChild(shelf);}board.prepend(head);
 }
 function irDiscosF19(){
   var el=document.querySelector('#board .f18-results');
@@ -1646,152 +1648,4 @@ function eversoloF22(){
   s.querySelector('#f22Expand').onclick = function(){var on=s.querySelector('.sheet').classList.toggle('f22-device-expanded');this.setAttribute('aria-pressed',String(on));this.textContent=on?'Vista normal':'Vista ampliada';};
   disconnect.onclick = parar;s.querySelector('#f22Import').onclick = function(){var campo=s.querySelector('#f22Snapshot'),raw;try{raw=JSON.parse(campo.value);if(!validarEversoloF22(raw,Date.now()))throw Error('No válida');parar();lectura(raw,true);campo.value='';timer=setTimeout(function(){actual=null;elegido='';estado.textContent='Lectura puntual caducada.';pinta();},Math.max(1,60000-(Date.now()-actual.observed)));}catch(e){estado.textContent='Captura no válida o demasiado antigua.';}};
   pinta();
-}
-
-/* F24.1 — Universo musical. Index only local evidence; no API, persistence or
-   inferred collaborations. IDs distinguish homonymous artist groups; the
-   credit model stores names (not contributor IDs), so matches remain clues. */
-function claveUniversoF24(v){
-  return typeof v==='string'?v.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase():'';
-}
-function textoUniversoF24(v){
-  var t=typeof v==='string'?v.trim().replace(/\s+/g,' '):'';return t.length<=200?t:'';
-}
-function creditosUniversoF24(d){
-  var out=[],release=Edition.release(d);
-  var roles=new Set(['producción','coproducción','producción ejecutiva','ingeniería','mezcla','masterización','grabación','composición','música','letra','arreglos','voz','voces','instrumentos','interpretación','músico','músicos','guitarra','bajo','batería','piano','teclados','percusión','director','dirección','orquesta','coros','violín','saxofón','trompeta','violonchelo']);
-  function incluir(obj,fuente,referencia){
-    if(!obj||typeof obj!=='object'||Array.isArray(obj))return;
-    Object.keys(obj).slice(0,80).forEach(function(rol){
-      var r=claveUniversoF24(rol),valor=obj[rol];if(!roles.has(r)||typeof valor!=='string')return;
-      valor.slice(0,8000).split(/,\s+/).slice(0,80).forEach(function(n){
-        var nombre=textoUniversoF24(n),k=claveUniversoF24(nombre);if(!k||/^(?:desconocido|unknown|various|varios|n\/a|—|-)$/.test(k)||out.length>=80)return;
-        out.push({tipo:'credito',nombre:nombre,rol:textoUniversoF24(rol),fuente:fuente,referencia:referencia,clave:JSON.stringify(['credito',fuente,r,k])});
-      });
-    });
-  }
-  var t=d.tecnica||{},e=d.extra||{};
-  if(release&&!Edition.contradiccionRelease(d)&&String(t.releaseId||'')===release)incluir(t.creditos,'Discogs',release);
-  // Only a linked release, and only if Discogs has no usable musical credits.
-  if(!out.length&&d.mbid&&e.releaseId&&String(e.releaseId).toLowerCase()===String(d.mbid).toLowerCase())incluir(e.creditos,'MusicBrainz',String(e.releaseId));
-  return out;
-}
-function indiceUniversoF24(ds){
-  var grupos=new Map(),razones=new Map(),idsPorNombre=new Map();
-  function idArtista(d){return !Edition.contradiccionRelease(d)&&/^[1-9]\d*$/.test(String(d.discogsArtistId||''))?String(d.discogsArtistId):'';}
-  ds.forEach(function(d){if(!d||d.lista==='deseos'||!d.id)return;var n=claveUniversoF24(textoUniversoF24(d.artista)),id=idArtista(d);if(!n||!id)return;var ids=idsPorNombre.get(n)||new Set();ids.add(id);idsPorNombre.set(n,ids);});
-  function evidencia(g,d,m){
-    var r=razones.get(m.clave);
-    if(!r){r={tipo:m.tipo,nombre:m.nombre,rol:m.rol,fuente:m.fuente,porGrupo:new Map(),nombres:new Set()};razones.set(m.clave,r);}
-    var filas=r.porGrupo.get(g.clave);
-    if(!filas){filas=new Map();r.porGrupo.set(g.clave,filas);}
-    if(!filas.has(d.id))filas.set(d.id,{d:d,referencia:m.referencia||''});
-    g.razones.add(m.clave);r.nombres.add(claveUniversoF24(g.nombre));
-  }
-  ds.forEach(function(d){
-    if(!d||d.lista==='deseos'||!d.id)return;
-    var nombre=textoUniversoF24(d.artista),k=claveUniversoF24(nombre);
-    if(!k||/^(?:artista desconocido|sin artista|unknown artist|various artists|varios artistas|varios)$/.test(k))return;
-    // Keep the entire credited album artist string, since Discogs stores
-    // only the first artist ID for multi-artist releases.
-    var propio=idArtista(d),ids=idsPorNombre.get(k),id=propio||(!Edition.contradiccionRelease(d)&&ids&&ids.size===1?Array.from(ids)[0]:'');
-    var key=JSON.stringify([k,id]),g=grupos.get(key);
-    if(!g){g={clave:key,nombre:nombre,artistId:id,discos:[],sinId:0,razones:new Set(),portada:null};grupos.set(key,g);}
-    if(!propio)g.sinId++;g.discos.push(d);if(!g.portada&&arteSeguroF15(d,true))g.portada=d;
-    creditosUniversoF24(d).forEach(function(m){evidencia(g,d,m);});
-    var sello=textoUniversoF24(d.sello),s=claveUniversoF24(sello);
-    if(s&&!/^(?:-|—|sin sello|desconocido|unknown|not on label(?:\s*\(.*\))?|independiente|varios|n\/a|self-released)$/.test(s)){
-      evidencia(g,d,{tipo:'sello',nombre:sello,rol:'Sello',fuente:'Ficha local',referencia:'',clave:JSON.stringify(['sello',s])});
-    }
-  });
-  var lista=Array.from(grupos.values()),conectados=0;
-  lista.forEach(function(g){g.nexos=Array.from(g.razones).filter(function(k){return razones.get(k).nombres.size>1;}).length;if(g.nexos)conectados++;});
-  lista.sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es')||a.artistId.localeCompare(b.artistId);});
-  return {grupos:grupos,razones:razones,lista:lista,conectados:conectados};
-}
-function conexionesUniversoF24(indice,clave,tipo){
-  var base=indice.grupos.get(clave),resultados=new Map();if(!base)return [];
-  base.razones.forEach(function(k){
-    var r=indice.razones.get(k);if(tipo!=='todo'&&r.tipo!==tipo)return;
-    r.porGrupo.forEach(function(filas,otro){
-      if(otro===clave)return;
-      // Name-only homonyms or separate unknown-ID variants cannot establish
-      // an artist connection; don't present them as distinct collaborators.
-      var g=indice.grupos.get(otro);if(claveUniversoF24(g.nombre)===claveUniversoF24(base.nombre))return;
-      var x=resultados.get(otro);if(!x){x={grupo:g,razones:[],creditos:0,sellos:0,discogs:0};resultados.set(otro,x);}
-      x.razones.push(r);if(r.tipo==='credito'){x.creditos++;if(r.fuente==='Discogs')x.discogs++;}else x.sellos++;
-    });
-  });
-  return Array.from(resultados.values()).sort(function(a,b){return b.discogs-a.discogs||b.creditos-a.creditos||b.sellos-a.sellos||a.grupo.nombre.localeCompare(b.grupo.nombre,'es')||a.grupo.clave.localeCompare(b.grupo.clave);});
-}
-function labelUniversoF24(g){return g.nombre+(g.artistId?' · Discogs '+g.artistId+(g.sinId?' · agrupación por nombre':''):' · nombre local');}
-function resumenConexionF24(x){
-  return [x.creditos?x.creditos+(x.creditos===1?' crédito coincidente':' créditos coincidentes'):'',x.sellos?x.sellos+(x.sellos===1?' sello común':' sellos comunes'):''].filter(Boolean).join(' · ');
-}
-function evidenciaUniversoF24(base,x){
-  var pagina=0,razones=x.razones.slice().sort(function(a,b){return (a.fuente==='Discogs'?0:a.tipo==='credito'?1:2)-(b.fuente==='Discogs'?0:b.tipo==='credito'?1:2)||a.nombre.localeCompare(b.nombre,'es');});
-  var s=sheet('Por qué están conectados','<div class="f24-evidence-title"><strong>'+esc(base.nombre)+'</strong><span>↔</span><strong>'+esc(x.grupo.nombre)+'</strong></div><p class="note">Coincidencias registradas, no colaboraciones ni identidades personales demostradas. Los créditos de Discogs se vinculan al Release exacto; los sellos proceden de la ficha local.</p><div id="f24EvidenceRows"></div><div class="f24-pager"><button type="button" class="btn" id="f24EvPrev">Anterior</button><span id="f24EvPage" role="status"></span><button type="button" class="btn" id="f24EvNext">Siguiente</button></div>',null,true);
-  function paint(){
-    var visibles=razones.slice(pagina*5,pagina*5+5),act=[];
-    function columna(g,r){
-      var filas=Array.from(r.porGrupo.get(g.clave).values()),i=act.push(function(){listaLocalF15('Discos · '+r.nombre,filas.map(function(f){return f.d;}),r.rol+' · '+r.fuente);})-1;
-      return '<div class="f24-evidence-side"><h5>'+esc(g.nombre)+'</h5>'+filas.slice(0,3).map(function(f){var j=act.push(function(){openDetail(f.d.id);})-1;
-        var link=r.fuente==='Discogs'&&/^[1-9]\d*$/.test(f.referencia)?'<a href="https://www.discogs.com/release/'+f.referencia+'" target="_blank" rel="noopener noreferrer">Release '+f.referencia+'</a>':r.fuente==='MusicBrainz'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(f.referencia)?'<a href="https://musicbrainz.org/release/'+f.referencia+'" target="_blank" rel="noopener noreferrer">Release MusicBrainz</a>':'';
-        return '<div class="f24-evidence-album"><button type="button" data-f24-evidence="'+j+'">'+esc(f.d.titulo||'Sin título')+'</button>'+link+'</div>';
-      }).join('')+(filas.length>3?'<button class="btn sm" type="button" data-f24-evidence="'+i+'">Ver los '+filas.length+' discos</button>':'')+'</div>';
-    }
-    s.querySelector('#f24EvidenceRows').innerHTML=visibles.map(function(r){return '<article class="f24-evidence"><header><div><h4>'+esc(r.nombre)+'</h4><small>'+esc(r.rol+' · '+r.fuente)+'</small></div><span class="f24-relation-label '+(r.tipo==='credito'?'f24-credit':'f24-label')+'">'+(r.tipo==='credito'?'Coincidencia de nombre':'Sello local')+'</span></header><div class="f24-evidence-grid">'+columna(base,r)+columna(x.grupo,r)+'</div></article>';}).join('');
-    s.querySelectorAll('[data-f24-evidence]').forEach(function(b){b.onclick = act[+b.dataset.f24Evidence];});
-    s.querySelector('#f24EvPrev').disabled=!pagina;s.querySelector('#f24EvNext').disabled=(pagina+1)*5>=razones.length;
-    s.querySelector('#f24EvPage').textContent=(pagina*5+1)+'–'+Math.min((pagina+1)*5,razones.length)+' de '+razones.length;
-  }
-  s.querySelector('#f24EvPrev').onclick = function(){pagina--;paint();};s.querySelector('#f24EvNext').onclick = function(){pagina++;paint();};paint();
-}
-function universoMusicalF24(){
-  var indice=indiceUniversoF24(coleccion()),grupos=indice.lista,
-    base=grupos.slice().sort(function(a,b){return b.nexos-a.nexos||b.discos.length-a.discos.length||a.nombre.localeCompare(b.nombre,'es');})[0],
-    historial=[],pagina=0;
-  var s=sheet('Universo musical','<section class="f24-universe-head"><div><h3>Tu universo musical</h3><p id="f24Coverage"></p></div><button class="btn sm" type="button" id="f24Geo">Mapa geográfico</button></section><div class="f24-universe-tools"><label>Buscar artista<input type="search" id="f24UniverseSearch" placeholder="Nombre del artista…"></label><label>Artista<select id="f24UniverseArtist"></select><small id="f24SearchCount" role="status"></small></label><label>Conexiones<select id="f24UniverseType"><option value="todo">Todas</option><option value="credito">Créditos</option><option value="sello">Sellos</option></select></label></div><div class="f24-universe-nav"><button type="button" id="f24UniverseBack" class="btn sm">‹ Volver</button><button type="button" id="f24UniverseAlbums" class="btn sm">Discos del artista</button><span id="f24UniverseCount" role="status"></span></div><div id="f24UniverseGraph" class="f24-universe-graph" aria-label="Red de artistas"></div><div class="f24-legend"><span><i class="f24-credit-dot"></i>Créditos coincidentes</span><span><i class="f24-label-dot"></i>Sello común</span></div><p class="f24-universe-note">Relaciones a partir de tus datos registrados, sin consultas en directo. Los nombres de créditos pueden tener homónimos; no demuestran una colaboración. No se infieren influencias.</p><div id="f24UniverseRows"></div><div class="f24-pager"><button type="button" class="btn" id="f24UniversePrev">Anterior</button><span id="f24UniversePage" role="status"></span><button type="button" class="btn" id="f24UniverseNext">Siguiente</button></div>',null,true);
-  var $=function(q){return s.querySelector(q);};
-  $('.sheet').classList.add('f24-universe-sheet');
-  function opciones(){
-    var q=plain($('#f24UniverseSearch').value),encontrados=grupos.filter(function(g){return !q||plain(g.nombre+' '+g.artistId).includes(q);}),vis=encontrados.slice(0,70);
-    $('#f24UniverseArtist').innerHTML='<option value="">'+(vis.length?'Seleccionar artista':'Sin coincidencias')+'</option>'+vis.map(function(g,i){return '<option value="'+i+'">'+esc(labelUniversoF24(g))+'</option>';}).join('');
-    var pos=vis.indexOf(base);$('#f24UniverseArtist').value=pos<0?'':String(pos);
-    $('#f24UniverseArtist').onchange=function(){var v=this.value;if(v!=='')navegar(vis[+v]);};
-    $('#f24SearchCount').textContent=encontrados.length>70?'70 de '+encontrados.length+' · acota tu búsqueda':encontrados.length+' artistas';
-  }
-  function navegar(g){
-    if(!g||g===base)return;if(base){historial.push(base);if(historial.length>100)historial.shift();}
-    base=g;pagina=0;$('#f24UniverseSearch').value='';opciones();pinta();$('#f24UniverseGraph').querySelector('.f24-center')?.focus({preventScroll:true});
-  }
-  function arte(g){return '<span class="f24-node-art">'+(g.portada?portadaLocalF15(g.portada,true):'<span class="f15-art-placeholder">'+I.disc+'</span>')+'</span>';}
-  function pinta(){
-    var all=base?conexionesUniversoF24(indice,base.clave,$('#f24UniverseType').value):[],vis=all.slice(pagina*6,pagina*6+6);
-    $('#f24Coverage').textContent=grupos.length+' grupos de artista · '+indice.conectados+' con coincidencias registradas';
-    $('#f24UniverseBack').disabled=!historial.length;$('#f24UniverseAlbums').disabled=!base;
-    $('#f24UniverseCount').textContent=base?base.nombre+' · '+all.length+' conexiones':'Sin artistas disponibles';
-    var puntos=[[18,20],[50,15],[82,20],[82,80],[50,85],[18,80]];
-    var graf=$('#f24UniverseGraph');graf.classList.toggle('f24-no-edges',!vis.length);
-    if(!base){graf.innerHTML='<div class="f24-universe-empty">Todavía no hay una colección disponible.</div>';}
-    else{
-      var lineas=vis.map(function(x,i){var p=puntos[i];return '<line x1="50" y1="50" x2="'+p[0]+'" y2="'+p[1]+'" class="'+(x.creditos?'f24-edge-credit':'f24-edge-label')+'"/>';}).join('');
-      graf.innerHTML='<svg class="f24-network-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+lineas+'</svg><button class="f24-node f24-center" type="button" aria-label="'+esc('Ver discos de '+labelUniversoF24(base))+'">'+arte(base)+'<strong>'+esc(base.nombre)+'</strong><small>'+base.discos.length+' discos</small></button>'+vis.map(function(x,i){var p=puntos[i],g=x.grupo;return '<button type="button" class="f24-node f24-neighbor" style="--f24-x:'+p[0]+'%;--f24-y:'+p[1]+'%" data-f24-neighbor="'+i+'" aria-label="'+esc('Explorar '+labelUniversoF24(g)+' · '+resumenConexionF24(x))+'">'+arte(g)+'<strong>'+esc(g.nombre)+'</strong><small>'+x.razones.length+(x.razones.length===1?' vínculo':' vínculos')+'</small></button>';}).join('')+(!vis.length?'<div class="f24-universe-empty">No hay conexiones registradas con este filtro.</div>':'');
-      graf.querySelector('.f24-center').onclick = function(){listaLocalF15(base.nombre,base.discos,labelUniversoF24(base));};
-      graf.querySelectorAll('[data-f24-neighbor]').forEach(function(b){b.onclick = function(){navegar(vis[+b.dataset.f24Neighbor].grupo);};});
-    }
-    $('#f24UniverseRows').innerHTML=vis.map(function(x,i){
-      var muestras=x.razones.slice(0,2).map(function(r){return r.nombre+' · '+r.rol;}).join(' / ');
-      return '<article class="f24-related"><div><strong>'+esc(labelUniversoF24(x.grupo))+'</strong><small>'+esc(resumenConexionF24(x))+'</small><p>'+esc(muestras)+'</p></div><div class="f24-related-actions"><button type="button" class="btn sm" data-f24-why="'+i+'">Ver conexión</button><button type="button" class="btn sm" data-f24-go="'+i+'">Explorar</button></div></article>';
-    }).join('')||'<p class="note">Prueba otro artista o tipo de conexión. Los créditos que no están vinculados a una edición no se usan.</p>';
-    s.querySelectorAll('[data-f24-why]').forEach(function(b){b.onclick = function(){evidenciaUniversoF24(base,vis[+b.dataset.f24Why]);};});
-    s.querySelectorAll('[data-f24-go]').forEach(function(b){b.onclick = function(){navegar(vis[+b.dataset.f24Go].grupo);};});
-    $('#f24UniversePrev').disabled=!pagina;$('#f24UniverseNext').disabled=(pagina+1)*6>=all.length;
-    $('#f24UniversePage').textContent=all.length?(pagina*6+1)+'–'+Math.min((pagina+1)*6,all.length)+' de '+all.length:'0 conexiones';
-  }
-  $('#f24UniverseSearch').oninput=opciones;$('#f24UniverseType').onchange=function(){pagina=0;pinta();};
-  $('#f24UniverseBack').onclick = function(){if(historial.length){base=historial.pop();pagina=0;$('#f24UniverseSearch').value='';opciones();pinta();$('#f24UniverseGraph').querySelector('.f24-center')?.focus({preventScroll:true});}};
-  $('#f24UniverseAlbums').onclick = function(){if(base)listaLocalF15(base.nombre,base.discos,labelUniversoF24(base));};
-  $('#f24UniversePrev').onclick = function(){pagina--;pinta();};$('#f24UniverseNext').onclick = function(){pagina++;pinta();};
-  $('#f24Geo').onclick = function(){s.querySelector('[data-close]').click();mapaMusicalF15();};opciones();pinta();
 }

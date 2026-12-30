@@ -123,7 +123,9 @@ jobs:
           node scripts/f22-tests.mjs
           python3 scripts/f22-bridge-tests.py
       - name: F24.1 · universo musical y escala
-        run: node scripts/f24-universe-tests.mjs
+        run: |
+          node scripts/f24-universe-tests.mjs
+          node scripts/f24-studio-tests.mjs
       - name: Preparar comparación visual Chromium
         run: |
           npm install --no-save --package-lock=false playwright@1.58.2
@@ -211,7 +213,9 @@ jobs:
         run: node scripts/f23-gallery-browser.mjs
       - name: F24.1 · universo musical en Chromium
         if: ${{ !cancelled() }}
-        run: node scripts/f24-universe-browser.mjs
+        run: |
+          node scripts/f24-universe-browser.mjs
+          node scripts/f24-studio-browser.mjs
       - name: F15 · cierre visual extremo en Chromium
         if: ${{ !cancelled() }}
         run: node scripts/f15-final-close-browser.mjs
@@ -270,7 +274,9 @@ jobs:
       - name: F24.1 · universo musical
         env:
           F15_BROWSER: ${{ matrix.engine }}
-        run: node scripts/f24-universe-browser.mjs
+        run: |
+          node scripts/f24-universe-browser.mjs
+          node scripts/f24-studio-browser.mjs
       - name: Actualización, credenciales y recuperación
         if: matrix.engine == 'webkit'
         env:

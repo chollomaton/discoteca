@@ -1,6 +1,6 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import {performance} from 'node:perf_hooks';
 const c=vm.createContext({console,URL,URLSearchParams,localStorage:{getItem:()=>null},navigator:{},document:{addEventListener(){}},window:{addEventListener(){}},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0});
-for(const f of ['edition','core','library','transfer','features','metadata','insights','stats','settings','quality'])vm.runInContext(fs.readFileSync('js/'+f+'.js','utf8'),c,{filename:f});
+for(const f of ['edition','core','library','transfer','features','metadata','insights','studio','stats','settings','quality'])vm.runInContext(fs.readFileSync('js/'+f+'.js','utf8'),c,{filename:f});
 const fixture=(id,artista,rid,artistId,extras={})=>c.normDisc({id,titulo:'Disco '+id,artista,formato:'CD',lista:'coleccion',discogsReleaseId:rid,discogsArtistId:artistId,...extras});
 const release=(rid,creditos)=>({releaseId:rid,creditos});
 const mbid='4a111111-2222-3333-4444-555555555555';
@@ -17,12 +17,12 @@ const all=[a,a2,b,f,wrong,homo,unknown,mb,wish],before=JSON.stringify(all),idx=c
 const get=(name,id)=>idx.lista.find(g=>g.nombre===name&&g.artistId===id);
 assert.equal(get('North','10').discos.length,1);assert.equal(get('North','999').discos.length,1);assert.equal(get('North','').discos.length,1,'ambiguous local group kept separate');
 const g=get('North','10'),rels=c.conexionesUniversoF24(idx,g.clave,'todo');
-assert.deepEqual(Array.from(rels,r=>r.grupo.nombre),['South','West']);
+assert.deepEqual(Array.from(rels,r=>r.grupo.nombre),['South','Unique','West']);
 assert.equal(rels[0].creditos,2);assert.equal(rels[0].sellos,1);assert.equal(rels[0].discogs,2);
 assert.equal(rels[0].razones.find(x=>x.nombre==='Ana').porGrupo.get(g.clave).size,1,'duplicate credit dedup');
-assert.deepEqual(Array.from(c.conexionesUniversoF24(idx,g.clave,'credito'),r=>r.grupo.nombre),['South']);
+assert.deepEqual(Array.from(c.conexionesUniversoF24(idx,g.clave,'credito'),r=>r.grupo.nombre),['South','Unique']);assert.equal(rels[1].creditosPendientes,1);assert.equal(rels[1].creditosIdentificados,0);
 assert.deepEqual(Array.from(c.conexionesUniversoF24(idx,g.clave,'sello'),r=>r.grupo.nombre),['South','West']);
-assert.equal(c.creditosUniversoF24(wrong).length,0);assert.equal(c.creditosUniversoF24(f).length,0);assert.equal(c.creditosUniversoF24(unknown).length,0);
+assert.equal(c.creditosUniversoF24(wrong).length,0);assert.equal(c.creditosUniversoF24(f).length,0);assert.equal(c.creditosUniversoF24(unknown)[0].referencia,'');
 assert(!c.creditosUniversoF24(a).some(x=>x.nombre==='Wrong fallback'));assert.equal(c.creditosUniversoF24(mb)[0].fuente,'MusicBrainz');
 assert.equal(c.indiceUniversoF24([a,a2]).lista.length,1);assert.equal(c.indiceUniversoF24([a,a2]).lista[0].sinId,1);
 assert.equal(c.indiceUniversoF24([wish]).lista.length,0);assert.equal(JSON.stringify(all),before);
