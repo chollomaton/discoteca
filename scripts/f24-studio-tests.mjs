@@ -1,0 +1,22 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const store=new Map();let rejectWrite=false;
+const c=vm.createContext({console,URL,URLSearchParams,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>{if(rejectWrite)throw Error('quota');store.set(k,v);}},navigator:{},document:{addEventListener(){}},window:{addEventListener(){}},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0});
+for(const f of ['edition','core','library','transfer','features','metadata','insights','studio','stats','settings','quality'])vm.runInContext(fs.readFileSync('js/'+f+'.js','utf8'),c,{filename:f});
+const clone=x=>JSON.parse(JSON.stringify(x));
+const base=c.leerStudioF24();assert.equal(base.raw,null);
+const d=c.normDisc({id:'physical-a',artista:'Example',titulo:'Album',formato:'CD',discogsReleaseId:'1234',tracklist:[{titulo:'Reference'}]});
+const b=c.normDisc({id:'physical-b',artista:'Example',titulo:'Album',formato:'Vinilo',discogsReleaseId:'4321'});
+const p=clone(base.data);p.sessions.push({id:'test',date:c.hoyISO(),a:clone(c.referenciaDiscoF24(d,'Reference')),b:clone(c.referenciaDiscoF24(b,'')),scoreA:[1,2,3,4,5],scoreB:[0,0,0,0,0],equipment:'QA',notes:'private',preference:'a'});
+p.passports.push({id:d.id,place:'Tienda',events:[{id:'p1',date:c.hoyISO(),type:'valoración',rating:5,text:'Excelente'}],photos:[]});
+assert.match(p.sessions[0].a.edition,/Discogs #1234/);assert.match(p.sessions[0].b.edition,/Discogs #4321/);
+assert.equal(c.pistasStudioF24(d)[0],'Reference');
+const key=c.claveStudioF24(),saved=c.guardarStudioF24(p,base.raw);assert.deepEqual(clone(c.leerStudioF24().data),p);assert.equal(store.size,1);
+assert.throws(()=>c.guardarStudioF24(p,null),/otra ventana/);assert.equal(store.get(key),saved.raw);
+rejectWrite=true;const changed=clone(p);changed.passports[0].place='Other';assert.throws(()=>c.guardarStudioF24(changed,saved.raw),/quota/);rejectWrite=false;assert.equal(store.get(key),saved.raw);
+for(const mutate of [x=>x.version=2,x=>x.destination='different',x=>x.token='secret',x=>x.sessions[0].a.id=x.sessions[0].b.id,x=>x.sessions[0].scoreA[0]=6,x=>x.sessions[0].date='2024-02-31',x=>x.passports.push(x.passports[0]),x=>x.passports[0].events[0].rating=0,x=>x.passports[0].photos.push({id:'pic',data:'data:image/svg+xml;base64,AAA'}),x=>x.sessions[0].notes='a'.repeat(2001)]){const x=clone(p);mutate(x);assert.throws(()=>c.validarPerfilF24(x));}
+assert.equal(c.fechaStudioValidaF24('2024-02-29'),true);assert.equal(c.fechaStudioValidaF24('2024-02-30'),false);
+const over=clone(p);over.passports=Array.from({length:6},(_,i)=>({id:'p'+i,place:'',events:[],photos:[{id:'photo',data:'data:image/jpeg;base64,'+'A'.repeat(300000)}]}));assert.throws(()=>c.validarPerfilF24(over),/agotado/);
+store.set(key,'{broken');assert.throws(()=>c.leerStudioF24(),/conserva sin modificar/);assert.equal(store.get(key),'{broken');c.guardarStudioF24(p,'{broken');assert.deepEqual(clone(c.leerStudioF24().data),p);
+const wrong=c.normDisc({id:'x',artista:'A',titulo:'B',discogsReleaseId:'123',discogs:'https://www.discogs.com/release/456'});assert.match(c.edicionStudioF24(wrong),/sin verificar/);
+const oldKey=key;c.CFG.repo='other';assert.notEqual(c.claveStudioF24(),oldKey);assert.equal(c.leerStudioF24().raw,null);assert.throws(()=>c.validarPerfilF24(p));
+console.log('F24 Studio: exact releases, local-only storage, restore validation, malformed dates/photos, quota failure, concurrent writes, destination isolation, corrupted profile preservation PASS');

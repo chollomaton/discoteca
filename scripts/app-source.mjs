@@ -5,6 +5,7 @@ export const APP_JS_FILES = [
   'js/library.js','js/transfer.js',
   'js/features.js','js/metadata.js',
   'js/insights.js',
+  'js/studio.js',
   'js/stats.js',
   'js/settings.js',
   'js/quality.js',

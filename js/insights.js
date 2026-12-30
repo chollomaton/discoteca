@@ -840,7 +840,7 @@ function listaLocalF15(titulo,ds,detalle){
 }
 function mapaMusicalF15(){
   var ds=coleccion(),decadas=Array.from(new Set(ds.map(function(d){var y=Number(d['año']);return y>=1900&&y<2100?Math.floor(y/10)*10:0;}).filter(Boolean))).sort(function(a,b){return a-b;});
-  var s=sheet('Mapa de mi colección','<div class="f15-filters"><label>Datos<select id="f15MapaTipo"><option value="prensado">País de edición</option><option value="artista">País de artista registrado</option><option value="escuchas">Escuchas por país de edición</option></select></label><label>Soporte<select id="f15MapaFmt"><option value="">Todos</option><option>CD</option><option>Vinilo</option></select></label><label>Década del álbum<select id="f15MapaDec"><option value="0">Todas</option>'+decadas.map(function(y){return '<option value="'+y+'">'+y+'s</option>';}).join('')+'</select></label></div><div class="note" id="f15MapaNota" role="status"></div><div id="f15MapaGraf" aria-hidden="true"></div><div id="f15MapaLista" class="f15-local-list"></div>',null,true);
+  var s=sheet('Mapa de mi colección','<div class="f24-map-entry"><div><strong>Universo musical</strong><small>Explora las conexiones entre tus artistas.</small></div><button type="button" class="btn" id="f24OpenUniverse">Explorar</button></div><div class="f15-filters"><label>Datos<select id="f15MapaTipo"><option value="prensado">País de edición</option><option value="artista">País de artista registrado</option><option value="escuchas">Escuchas por país de edición</option></select></label><label>Soporte<select id="f15MapaFmt"><option value="">Todos</option><option>CD</option><option>Vinilo</option></select></label><label>Década del álbum<select id="f15MapaDec"><option value="0">Todas</option>'+decadas.map(function(y){return '<option value="'+y+'">'+y+'s</option>';}).join('')+'</select></label></div><div class="note" id="f15MapaNota" role="status"></div><div id="f15MapaGraf" aria-hidden="true"></div><div id="f15MapaLista" class="f15-local-list"></div>',null,true);
   function pinta(){
     var tipo=s.querySelector('#f15MapaTipo').value,r=datosMapaF15(ds,tipo,s.querySelector('#f15MapaFmt').value,+s.querySelector('#f15MapaDec').value);
     var unidad=tipo==='escuchas'?'escuchas registradas':'discos';
@@ -852,6 +852,7 @@ function mapaMusicalF15(){
     s.querySelectorAll('[data-grupo-f15]').forEach(function(b){b.onclick = function(){abre(r.grupos[+b.dataset.grupoF15]);};});
     s.querySelectorAll('#f15MapaGraf [data-pais]').forEach(function(b){b.onclick = function(){abre(r.grupos.find(function(g){return g.k===b.dataset.pais;}));};});
   }
+  s.querySelector('#f24OpenUniverse').onclick = function(){s.querySelector('[data-close]').click();universoMusicalF24();};
   s.querySelectorAll('select').forEach(function(b){b.onchange = pinta;});pinta();
 }
 function creditosF15(d){
@@ -954,7 +955,7 @@ function postalColeccionF15(){
 }
 function seleccionarHifiF15(){
   var ds=coleccion().slice().sort(function(a,b){return a.artista.localeCompare(b.artista)||a.titulo.localeCompare(b.titulo);}),pagina=0;
-  var s=sheet('Escucha Hi-Fi','<div class="f22-hifi-entry"><div><strong>Escucha conectada</strong><small>Eversolo Play CD · conexión local opcional</small></div><button type="button" class="btn" id="f22HifiConnect">Eversolo</button></div><div class="note">Selecciona un disco físico. La pantalla acompaña tu escucha, no reproduce ni controla el equipo.</div><input id="f15HifiBuscar" type="search" aria-label="Buscar disco para escuchar" placeholder="Artista o disco"><div id="f15HifiLista" class="f15-local-list"></div><div class="rowb"><button class="btn" type="button" id="f15HifiPrev">Anterior</button><span id="f15HifiCuenta"></span><button class="btn" type="button" id="f15HifiNext">Siguiente</button></div>',null,true);
+  var s=sheet('Escucha Hi-Fi','<div class="f22-hifi-entry"><div><strong>Escucha conectada</strong><small>Eversolo Play CD · conexión local opcional</small></div><button type="button" class="btn" id="f22HifiConnect">Eversolo</button></div><div class="f24-studio-entries"><button type="button" class="btn" id="f24GalleryEntry">Galería Studio</button><button type="button" class="btn" id="f24LabEntry">Laboratorio Hi-Fi</button></div><div class="note">Selecciona un disco físico. La pantalla acompaña tu escucha, no reproduce ni controla el equipo.</div><input id="f15HifiBuscar" type="search" aria-label="Buscar disco para escuchar" placeholder="Artista o disco"><div id="f15HifiLista" class="f15-local-list"></div><div class="rowb"><button class="btn" type="button" id="f15HifiPrev">Anterior</button><span id="f15HifiCuenta"></span><button class="btn" type="button" id="f15HifiNext">Siguiente</button></div>',null,true);
   function pinta(){
     var q=plain(s.querySelector('#f15HifiBuscar').value),filas=ds.filter(function(d){return !q||plain(d.artista+' '+d.titulo).includes(q);}),vis=filas.slice(pagina*40,(pagina+1)*40);
     s.querySelector('#f15HifiLista').innerHTML=vis.map(function(d,i){return '<button type="button" class="trk" data-hifi="'+i+'"><span class="nm">'+esc(d.titulo)+'<small>'+esc(d.artista+' · '+d.formato)+'</small></span></button>';}).join('')||'<div class="tl-empty">No hay discos con esta búsqueda.</div>';
@@ -962,6 +963,8 @@ function seleccionarHifiF15(){
     s.querySelectorAll('[data-hifi]').forEach(function(b){b.onclick = function(){pantallaHifiF15(vis[+b.dataset.hifi].id);};});
   }
   s.querySelector('#f22HifiConnect').onclick = eversoloF22;
+  s.querySelector('#f24GalleryEntry').onclick = function(){galeriaStudioF24();};
+  s.querySelector('#f24LabEntry').onclick = function(){laboratorioF24();};
   s.querySelector('#f15HifiBuscar').oninput = function(){pagina=0;pinta();};s.querySelector('#f15HifiPrev').onclick = function(){pagina--;pinta();};s.querySelector('#f15HifiNext').onclick = function(){pagina++;pinta();};pinta();
 }
 function pantallaHifiF15(id){
@@ -1067,7 +1070,7 @@ function cabeceraPremiumF15(box){
   if(aparienciaF15().concentracion)return;
   var ds=coleccion(),res=resumenMusicalF15(ds,false),elegidos=elegirPortadasF21(ds);
   var tecla=/Mac|iPhone|iPad|iPod/.test(navigator.platform||navigator.userAgent)?'⌘ K':'Ctrl K';
-  var html='<section class="private-hero" data-covers="'+elegidos.length+'" aria-label="Mi biblioteca"><div class="private-intro"><button type="button" class="private-edition f16-entry" data-private="audiophile">Signature Edition</button><button type="button" class="f19-jump" data-private="discos">Ver discos <span aria-hidden="true">↓</span></button><h2>Mi biblioteca</h2><p class="private-metrics"><strong>'+res.total+'</strong> discos <span>·</span> '+res.vinilos+' vinilos <span>·</span> '+res.cds+' CD'+(res.otros?' <span>·</span> '+res.otros+' otros':'')+'</p><div class="f20-hero-actions"><div class="f18-hero-listen"></div><button type="button" class="private-search" data-private="buscar" aria-label="Buscar en Discoteca">'+I.search+'<span>Buscar</span><kbd>'+tecla+'</kbd></button></div></div><div class="private-covers">'+elegidos.map(function(d){var luz=colorSeguro(colorAmbienteLocal(d));return '<button type="button" class="private-cover" data-f23-medium="'+(d.formato==='Vinilo'?'vinilo':d.formato==='CD'?'cd':'otro')+'"'+(luz?' style="--f23-art-rgb:'+luz+'"':'')+' data-premium-album="'+esc(d.id)+'" aria-label="'+esc(d.titulo||'Abrir disco')+'"><span>'+portadaLocalF15(d,true)+'</span><small>'+esc(d.titulo||'Sin título')+'</small><div class="f18-cover-artist">'+esc(d.artista||'Artista desconocido')+'</div></button>';}).join('')+'</div></section><div class="private-shortcuts"><button type="button" data-private="revista">'+I.libro+'<span>Mi revista</span></button><button type="button" data-private="hifi">'+I.playF+'<span>Modo Hi-Fi</span></button><button type="button" data-private="mapa">'+I.layers+'<span>Mapa musical</span></button><button type="button" data-private="colecciones">'+I.spark+'<span>Colecciones</span></button></div>';
+  var html='<section class="private-hero" data-covers="'+elegidos.length+'" aria-label="Mi biblioteca"><div class="private-intro"><button type="button" class="private-edition f16-entry" data-private="audiophile">Signature Edition</button><button type="button" class="f19-jump" data-private="discos">Ver discos <span aria-hidden="true">↓</span></button><h2>Mi biblioteca</h2><p class="private-metrics"><strong>'+res.total+'</strong> discos <span>·</span> '+res.vinilos+' vinilos <span>·</span> '+res.cds+' CD'+(res.otros?' <span>·</span> '+res.otros+' otros':'')+'</p><div class="f20-hero-actions"><div class="f18-hero-listen"></div><button type="button" class="private-search" data-private="buscar" aria-label="Buscar en Discoteca">'+I.search+'<span>Buscar</span><kbd>'+tecla+'</kbd></button></div></div><div class="private-covers">'+elegidos.map(function(d){var luz=colorSeguro(colorAmbienteLocal(d));return '<button type="button" class="private-cover" data-f23-medium="'+(d.formato==='Vinilo'?'vinilo':d.formato==='CD'?'cd':'otro')+'"'+(luz?' style="--f23-art-rgb:'+luz+'"':'')+' data-premium-album="'+esc(d.id)+'" aria-label="'+esc(d.titulo||'Abrir disco')+'"><span>'+portadaLocalF15(d,true)+'</span><small>'+esc(d.titulo||'Sin título')+'</small><div class="f18-cover-artist">'+esc(d.artista||'Artista desconocido')+'</div></button>';}).join('')+'</div></section><div class="private-shortcuts"><button type="button" data-private="revista">'+I.libro+'<span>Mi revista</span></button><button type="button" data-private="hifi">'+I.playF+'<span>Modo Hi-Fi</span></button><button type="button" data-private="mapa">'+I.layers+'<span>Universo musical</span></button><button type="button" data-private="colecciones">'+I.spark+'<span>Colecciones</span></button></div>';
   box.insertAdjacentHTML('afterbegin',html);
   // One primary listening action, seven secondary destinations in a shared rail.
   var escucha=box.querySelector('[data-collection-action="sesion"]'),destino=box.querySelector('.f18-hero-listen');
@@ -1076,7 +1079,7 @@ function cabeceraPremiumF15(box){
   var shortcuts=box.querySelector('.private-shortcuts'),acciones=box.querySelector('.collection-actions');
   if(shortcuts&&acciones){shortcuts.before(rail);rail.appendChild(shortcuts);rail.appendChild(acciones);var music=box.querySelector('.music-home');if(music)music.remove();}
   var ambient=colorAmbienteLocal(elegidos[0]||{});if(ambient)box.querySelector(".private-hero").style.setProperty("--f16-ambient",ambient);
-  var actions={discos:irDiscosF19,audiophile:centroF16,buscar:abrirPaleta,revista:revistaMusicalF15,hifi:seleccionarHifiF15,mapa:mapaMusicalF15,colecciones:coleccionesInteligentes};
+  var actions={discos:irDiscosF19,audiophile:centroF16,buscar:abrirPaleta,revista:revistaMusicalF15,hifi:seleccionarHifiF15,mapa:universoMusicalF24,colecciones:coleccionesInteligentes};
   box.querySelectorAll('[data-private]').forEach(function(b){b.onclick = actions[b.dataset.private];});
   box.querySelectorAll('[data-premium-album]').forEach(function(b){b.onclick = function(){openDetail(b.dataset.premiumAlbum);};});
 }
@@ -1085,7 +1088,7 @@ function fichaPremiumF15(s,d){
   var items=Array.from(specs.children),personal=document.createElement('div');personal.className='specs private-personal';
   items.slice(6).forEach(function(el){personal.appendChild(el);});
   function heading(t){var h=document.createElement('h4');h.className='private-section-title';h.textContent=t;return h;}
-  var tools=document.createElement('div');tools.className='f16-detail-actions';tools.innerHTML='<button type="button" class="btn sm" data-f16-detail="art">Carátula original</button><button type="button" class="btn sm" data-f16-detail="history">Historial de ficha</button>';tools.children[0].onclick = function(){portadaF16(d);};tools.children[1].onclick = function(){historialCampoF16(d.id);};specs.before(tools);
+  var tools=document.createElement('div');tools.className='f16-detail-actions';tools.innerHTML='<button type="button" class="btn sm" data-f16-detail="art">Carátula original</button><button type="button" class="btn sm" data-f16-detail="history">Historial de ficha</button>';tools.children[0].onclick = function(){portadaF16(d);};tools.children[1].onclick = function(){historialCampoF16(d.id);};if(d.lista!=='deseos'){var passport=document.createElement('button');passport.type='button';passport.className='btn sm';passport.textContent='Pasaporte';passport.onclick = function(){pasaporteF24(d.id);};tools.appendChild(passport);}specs.before(tools);
   specs.before(heading('Edición física'));specs.after(heading('Mi ejemplar'),personal);
   var track=s.querySelector('.tl-hd h4');if(track&&track.firstChild)track.firstChild.textContent='Canciones';
 }
@@ -1347,7 +1350,7 @@ function pintarResultadosF18(board,total){
   var enfocado=aparienciaF15().concentracion;
   foco.textContent=enfocado?'Mostrar portada':'Solo discos';foco.setAttribute('aria-pressed',String(enfocado));foco.setAttribute('aria-label','Modo concentración');
   foco.onclick = function(){alternarConcentracionF15();paintCol();var nuevo=document.getElementById('f19Focus');if(nuevo)nuevo.focus({preventScroll:true});window.scrollTo({top:0,behavior:'auto'});};
-  head.appendChild(foco);board.prepend(head);
+  head.appendChild(foco);if(total){var shelf=document.createElement('button');shelf.type='button';shelf.className='btn sm';shelf.id='f24ShelfEntry';shelf.textContent='Vista 3D';shelf.onclick = function(){estanteriaF24();};head.appendChild(shelf);}board.prepend(head);
 }
 function irDiscosF19(){
   var el=document.querySelector('#board .f18-results');

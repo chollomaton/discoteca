@@ -1,0 +1,56 @@
+import {chromium,webkit,firefox} from 'playwright';
+import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {createServer} from 'node:http';
+const engine=process.env.F15_BROWSER||'chromium',root=process.cwd();
+const server=createServer((req,res)=>{try{
+ const filePath=path.resolve(root,'.'+new URL(req.url,'http://local').pathname),f=fs.statSync(filePath).isDirectory()?path.join(filePath,'index.html'):filePath;
+ if(!f.startsWith(root+path.sep)||f.endsWith('/datos.json'))throw Error('real collection prohibited');
+ res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.webmanifest':'application/manifest+json'})[path.extname(f)]||'text/html');res.end(fs.readFileSync(f));
+}catch{res.statusCode=404;res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';
+const browser=await ({chromium,webkit,firefox}[engine]).launch({headless:true,...(engine==='chromium'&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+const doc={version:4,discos:Array.from({length:11},(_,i)=>({id:'u'+i,titulo:['Velvet Hour','Río de luz','Nocturne','Arcadia','Amber','Última ola','Daylight','Aire','Intervalo','Órbita','Deseo'][i],artista:['Harbor Quartet','Mara Norte','Solaire','Cedar Lane','Ficción Sonora','Banda Bruma','Orchid','Milo','Nadir','Sin nexo','Deseo'][i],formato:i%2?'CD':'Vinilo',lista:i===10?'deseos':'coleccion',sello:i<9||i===10?'Luna Records':'Otro sello',discogsArtistId:String(200+i),discogsReleaseId:String(800+i),tecnica:{releaseId:String(800+i),creditos:i<4||i===10?{'Producción':'Ana Luce',...(i===0||i===1?{'Mezcla':'Sam Vela'}:{})}:{}},fechaAlta:'2025-01-01T00:00:00.000Z',mod:'2025-01-01T00:00:00.000Z',notas:'PRIVATE QA'})),borrados:[]};
+try{
+ const ctx=await browser.newContext({viewport:{width:1440,height:1000},colorScheme:'dark',reducedMotion:'reduce',serviceWorkers:'block'});
+ await ctx.addInitScript(doc=>{
+  if(localStorage.getItem('discoteca.local.v4'))return;
+  const colors=['#a35a47','#377e88','#836991','#a88a51','#4e8971','#ac5769','#4f74a0','#776452','#915d99','#786349','#6f726e'];
+  doc.discos.forEach((d,i)=>{const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d');const grad=g.createLinearGradient(0,0,160,160);grad.addColorStop(0,'#1b2028');grad.addColorStop(1,colors[i]);g.fillStyle=grad;g.fillRect(0,0,160,160);g.strokeStyle=colors[i];g.lineWidth=2;for(let j=0;j<7;j++){g.beginPath();g.arc(80,65,10+j*10,0,Math.PI*2);g.stroke();}g.fillStyle='#202027';g.fillRect(0,125,160,35);g.fillStyle='#eee';g.font='600 12px Georgia';g.fillText(d.titulo,8,145,144);d.portada=c.toDataURL('image/jpeg',.78);});
+  localStorage.setItem('discoteca.local.v4',JSON.stringify(doc));
+ },doc);
+ let requests=0,writes=0;await ctx.route('https://**/*',r=>{requests++;if(r.request().method()!=='GET')writes++;return r.abort();});
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===11&&document.querySelector('[data-private="mapa"]'));
+ const before=await page.evaluate(()=>JSON.stringify(DB)),raw=await page.evaluate(()=>localStorage.getItem('discoteca.local.v4'));
+ const esc=()=>page.keyboard.press('Escape');
+ const fit=async()=>assert(await page.evaluate(()=>{const s=Array.from(document.querySelectorAll('.scrim .sheet')).pop();return document.documentElement.scrollWidth<=innerWidth+1&&s&&s.scrollWidth<=s.clientWidth+1;}),'overflow');
+ const shot=async label=>{await page.locator('.scrim').last().locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode().catch(()=>{}))));await page.screenshot({path:'visual-results/f24-'+label+'-'+engine+'.png',animations:'disabled'});};
+ fs.mkdirSync('visual-results',{recursive:true});page.on('dialog',d=>d.accept());
+ await page.locator('[data-private="hifi"]').click();await page.locator('#f24GalleryEntry').click();await page.locator('#f24GalleryStage').waitFor();
+ await page.waitForFunction(()=>document.querySelector('#f24GalleryRes').textContent.includes('160 × 160'));
+ assert.equal(await page.locator('.f24-gallery-stage img').count(),2);assert(await page.evaluate(()=>{let stage=document.querySelector('#f24GalleryStage').getBoundingClientRect(),img=document.querySelector('.f24-gallery-main img'),r=img.getBoundingClientRect();return r.top>=stage.top-1&&r.bottom<=stage.bottom+1&&r.left>=stage.left-1&&r.right<=stage.right+1&&getComputedStyle(img).objectFit==='contain';}),'gallery cover must be entirely inside stage');await fit();await shot('studio-gallery');
+ await page.locator('#f24GalleryLayout').selectOption('trio');assert.equal(await page.locator('.f24-gallery-side').count(),2);
+ const initial=await page.locator('#f24GalleryPos').innerText();await page.locator('#f24GalleryNext').click();assert.notEqual(await page.locator('#f24GalleryPos').innerText(),initial);
+ await page.keyboard.press('ArrowLeft');assert.equal(await page.locator('#f24GalleryPos').innerText(),initial);
+ await page.locator('#f24GalleryPlay').click();assert.equal(await page.locator('#f24GalleryPlay').getAttribute('aria-pressed'),'true');
+ await page.locator('#f24GalleryPrev').click();assert.equal(await page.locator('#f24GalleryPlay').getAttribute('aria-pressed'),'false');
+ await page.locator('#f24GalleryQuiet').click();assert.equal(await page.locator('.f24-gallery-nav').isVisible(),false);await page.locator('#f24GalleryQuiet').click();
+ await page.evaluate(()=>aplicarTema('claro'));await fit();await shot('studio-gallery-light');assert.equal(await page.locator('.f24-gallery .sheet-hd h2').evaluate(x=>getComputedStyle(x).color),'rgb(238, 233, 226)');await page.evaluate(()=>aplicarTema('oscuro'));
+ await page.setViewportSize({width:390,height:844});await fit();await shot('studio-gallery-mobile');
+ await page.setViewportSize({width:1440,height:1000});await page.locator('#f24GalleryOriginal').click();await page.locator('#f16ArteHD').waitFor();assert.equal(await page.locator('#f16ArteHD').isDisabled(),true);await esc();await esc();
+ await page.locator('#f24LabEntry').click();await page.locator('#f24LabA').selectOption('0');await page.locator('#f24LabB').selectOption('1');await page.locator('#f24ScoreA0').selectOption('5');await page.locator('#f24ScoreB0').selectOption('3');await page.locator('#f24LabEquipment').fill('Amp QA');await page.locator('#f24LabNotes').fill('Comparación particular');await page.locator('#f24LabPreference').selectOption('a');await page.locator('#f24LabSave').click();assert.match(await page.locator('#f24LabStatus').innerText(),/guardada/);assert.equal(await page.locator('#f24LabHistory details').count(),1);await fit();await shot('studio-lab');
+ await page.locator('#f24LabB').selectOption('0');await page.locator('#f24LabSave').click();assert.match(await page.locator('#f24LabStatus').innerText(),/distintos/);assert.equal(await page.locator('#f24LabHistory details').count(),1);
+ await esc();await esc();await page.locator('#f24ShelfEntry').click();await page.locator('#f24ShelfStage').waitFor();await page.locator('#f24ShelfNext').click();await page.locator('#f24ShelfNext').click();assert.equal(await page.locator('.f24-sleeve').count(),5);await fit();await shot('studio-shelf');
+ await page.locator('#f24ShelfSearch').fill('Harbor Quartet');assert.equal(await page.locator('.f24-sleeve').count(),1);assert.match(await page.locator('#f24ShelfCaption').innerText(),/Velvet Hour/);
+ await page.locator('#f24ShelfDetail').click();await page.getByRole('button',{name:'Pasaporte',exact:true}).last().click();await page.locator('#f24PassportPlace').fill('Tienda de prueba');await page.locator('#f24PlaceSave').click();
+ await page.locator('#f24EventType').selectOption('valoración');await page.locator('#f24EventRating').selectOption('5');await page.locator('#f24EventText').fill('Escena excelente');await page.locator('#f24EventSave').click();assert.match(await page.locator('#f24PassportEvents').innerText(),/Escena excelente/);
+ const photo=Buffer.from(await page.evaluate(()=>{let c=document.createElement('canvas');c.width=400;c.height=300;let g=c.getContext('2d');g.fillStyle='#387080';g.fillRect(0,0,400,300);return c.toDataURL('image/png').split(',')[1];}),'base64');
+ await page.locator('#f24PhotoInput').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:photo});await page.waitForFunction(()=>document.querySelector('#f24PassportPhotos img')?.src.startsWith('data:image/jpeg'));assert.match(await page.locator('#f24PassportStatus').innerText(),/guardada/);await fit();await shot('studio-passport');
+ await page.setViewportSize({width:390,height:844});await fit();await shot('studio-passport-mobile');
+ await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===11);await page.evaluate(()=>pasaporteF24('u0'));assert.equal(await page.locator('#f24PassportPlace').inputValue(),'Tienda de prueba');assert.match(await page.locator('#f24PassportEvents').innerText(),/Escena excelente/);assert.equal(await page.locator('#f24PassportPhotos img').count(),1);
+ await page.locator('#f24PassportBackup').click();const dl=page.waitForEvent('download');await page.locator('#f24Export').click();const download=await dl;const backup=JSON.parse(fs.readFileSync(await download.path(),'utf8'));assert.equal(backup.sessions.length,1);assert.equal(backup.passports.length,1);assert.equal(backup.passports[0].id,'u0');assert.equal(Object.keys(backup).length,4);
+ await page.locator('#f24Import').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...backup,destination:'other'}))});await page.waitForFunction(()=>document.querySelector('#f24BackupStatus').textContent.includes('incompatible'));
+ await page.locator('#f24Import').setInputFiles({name:'valid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});await page.waitForFunction(()=>document.querySelector('#f24BackupStatus').textContent.includes('restaurada'));
+ await esc();await esc();await page.evaluate(()=>pasaporteF24('u1'));assert.equal(await page.locator('#f24PassportPlace').inputValue(),'');assert.equal(await page.locator('#f24PassportPhotos img').count(),0);await esc();
+ await page.evaluate(()=>laboratorioF24());assert.equal(await page.locator('#f24LabHistory details').count(),1);await page.locator('#f24LabHistory summary').click();assert.match(await page.locator('#f24LabHistory').innerText(),/Comparación particular/);await esc();
+ assert.equal(await page.evaluate(()=>JSON.stringify(DB)),before);assert.equal(await page.evaluate(()=>localStorage.getItem('discoteca.local.v4')),raw);assert.equal(requests,0);assert.equal(writes,0);assert.deepEqual(errors,[]);
+ await ctx.close();console.log('F24.2–5 '+engine+': gallery, manual rotation, shelf, lab, passport, photo, export, reload, private isolation, responsive and no collection/network writes PASS');
+}finally{await browser.close();await new Promise(r=>server.close(r));}
