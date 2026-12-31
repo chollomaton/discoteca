@@ -61,7 +61,7 @@ try{
  for(const n of [0,1,2,3]){
   await page.evaluate(({n,covers})=>{DB.discos.forEach((d,i)=>d.portada=n?covers[i%n]:'');paintCol();},{n,covers});
   assert.equal(await page.locator('.private-hero').getAttribute('data-covers'),String(n));
-  assert.equal(await page.locator('.private-cover').count(),n);await assertFit('hero artwork '+n);
+  assert.equal(await page.locator('.private-cover').count(),n);assert.equal(await page.locator('#f25Shuffle').isDisabled(),n<2);await assertFit('hero artwork '+n);
   await page.evaluate(()=>verArtista(DB.discos[0].artista));const art=page.locator('.private-artist-art');await art.waitFor();assert.equal(await art.getAttribute('data-covers'),String(n));await assertFit('artist artwork '+n);
   await page.keyboard.press('Escape');await page.locator('.private-artist').waitFor({state:'detached'});
  }

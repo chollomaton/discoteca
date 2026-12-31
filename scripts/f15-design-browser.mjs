@@ -30,7 +30,7 @@ try{
  assert.equal(await page.locator('.private-cover').count(),3);
  assert((await page.locator('.private-cover').first().boundingBox()).width>=130);
  assert((await page.locator('#board .tile').first().boundingBox()).y<900,'library artwork must be visible above fold');
- assert.equal(await page.locator('.private-shortcuts button').count(),4);
+ assert.equal(await page.locator('.private-shortcuts button').count(),6);
  await fs.promises.mkdir('visual-results',{recursive:true});
  await page.screenshot({path:'visual-results/f15-premium-library-desktop.png',animations:'disabled'});
  await page.locator('[data-private="buscar"]').click();await page.locator('#pq').waitFor();

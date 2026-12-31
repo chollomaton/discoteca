@@ -43,10 +43,19 @@ try{
  assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#c5ab83');
  assert.equal(await page.locator('#nav').evaluate(x=>getComputedStyle(x).backgroundColor),'rgb(25, 25, 28)');
  assert.equal(await page.locator('.f18-hero-listen [data-collection-action="sesion"]').count(),1);
- assert.equal(await page.locator('.f18-home-tools button').count(),7);
+ assert.equal(await page.locator('.f18-home-tools button').count(),9);
  assert.match(await page.locator('.f18-results').innerText(),/1–120 de 180/);
  await page.evaluate(()=>{readOnly=false;document.body.classList.remove('ro');syncState='ok';syncMsg='';pintarSync();paintCol();});
  await shot('desktop-dark');await fit('desktop dark');
+ // F25: distinct, proportioned feature cover, direct tool launch, manual rotation
+ // and intact collection/credentials with no additional network or data writes.
+ assert.equal(await page.locator('.f25-hero').count(),1);assert((await page.locator('.f25-hero').boundingBox()).height<=365,'showcase leaves room above the fold');
+ assert(await page.evaluate(()=>{const a=[...document.querySelectorAll('.private-cover>span')].map(e=>e.getBoundingClientRect());return a.length===3&&a[0].width>a[1].width*1.25&&a[0].width>a[2].width*1.25;}),'editorial lead cover larger than both side covers');
+ const beforeRenew=await portadas();await page.locator('#f25Shuffle').click();const afterRenew=await portadas();assert.equal(afterRenew.length,3);assert(afterRenew.every(d=>beforeRenew.every(a=>a.id!==d.id&&a.src!==d.src)),'renew changes three covers');
+ await page.evaluate(()=>paintCol());assert.deepEqual(await portadas(),afterRenew,'renew stays stable on repaint');await fit('renewed showcase');
+ await page.locator('[data-private="galeria"]').click();await page.locator('#f24GalleryStage').waitFor();await page.keyboard.press('Escape');
+ await page.locator('[data-private="estanteria"]').click();await page.locator('#f24ShelfStage').waitFor();await page.keyboard.press('Escape');
+ await shot('f25-showcase-dark');
  await page.locator('.private-search').click();await page.locator('#pq').waitFor();await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Ver discos',exact:true}).click();await page.waitForFunction(()=>document.activeElement?.classList.contains('f18-results'));
  await page.locator('#f19Focus').click();assert.equal(await page.locator('html').getAttribute('data-concentracion'),'si');assert(!(await page.locator('.private-hero').count()));await shot('focus-dark');
@@ -58,7 +67,7 @@ try{
  await page.locator('.tile .f18-tile-menu').first().focus();await page.keyboard.press('Enter');await page.getByRole('dialog',{name:/Acciones ·/}).waitFor();await page.keyboard.press('Escape');
  await page.locator('[data-premium-album]').first().click();await page.locator('.album-sheet .private-personal').waitFor();await shot('detail-dark');await page.keyboard.press('Escape');
  await page.evaluate(()=>pantallaHifiF15('s0'));await page.getByRole('dialog',{name:/Escucha Hi-Fi ·/}).waitFor();await page.locator('#f16Exposicion').click();await shot('hifi-dark');await page.keyboard.press('Escape');
- await page.evaluate(()=>aplicarTema('claro'));assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#785b33');await shot('desktop-light');assert.equal(await page.locator('.private-hero').evaluate(e=>getComputedStyle(e).color),'rgb(40, 37, 33)');
+ await page.evaluate(()=>aplicarTema('claro'));assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#785b33');await shot('desktop-light');assert.equal(await page.locator('.private-hero').evaluate(e=>getComputedStyle(e).color),'rgb(247, 243, 235)'); // F25 intentional cinematic dark surface in light theme
  await page.locator('#tabs [data-v="db"]').click();await page.locator('#f18Retomar').waitFor();await shot('settings-light');
  await page.locator('#tabs [data-v="stats"]').click();await shot('statistics-light');
  assert.equal(await page.locator('.f19-stats-hero progress').getAttribute('max'),'180');assert.equal(await page.locator('.f19-stats-hero progress').getAttribute('value'),'120');
