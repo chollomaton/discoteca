@@ -1101,7 +1101,7 @@ function cabeceraPremiumF15(box){
     toggle.setAttribute('aria-controls',rail.id);
     toggle.innerHTML=I.layers+'<span>Explorar y organizar</span><span class="f26-chevron" aria-hidden="true">⌄</span>';
     function reflejar(){rail.dataset.expanded=String(herramientasMovilF26);toggle.setAttribute('aria-expanded',String(herramientasMovilF26));}
-    toggle.onclick=function(){herramientasMovilF26=!herramientasMovilF26;reflejar();};
+    toggle.onclick = function(){herramientasMovilF26=!herramientasMovilF26;reflejar();};
     rail.before(toggle);reflejar();
   }
   actualizarEscaparateF25(box,elegidos);
