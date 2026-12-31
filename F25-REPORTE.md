@@ -7,3 +7,5 @@ Versión final de presentación. Cambios deliberados y acotados, sin modificar l
 - Experiencia adaptativa: 0–3 portadas, coherencia oscuro/claro, controles de teclado y movimiento reducido, clásicos sin cambios.
 - PWA v77 con integridad del shell. No se toca datos.json, autenticación, sincronización, credenciales ni código de Discogs.
 - Gate: pruebas de navegador y regresión F24/F23/F21, acceso directo, renovación, 0–3 artes, responsive, Sin escrituras de red ni DB y custodia de datos al fusionar.
+
+Revisión visual: reducción de la altura de la cabecera y del tamaño de los ejemplares secundarios tras detectar que la primera candidata retrasaba el inicio de la cuadrícula. Se mantiene la comprobación histórica de visibilidad de la colección por encima del primer pliegue.

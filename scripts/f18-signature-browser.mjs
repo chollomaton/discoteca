@@ -49,7 +49,7 @@ try{
  await shot('desktop-dark');await fit('desktop dark');
  // F25: distinct, proportioned feature cover, direct tool launch, manual rotation
  // and intact collection/credentials with no additional network or data writes.
- assert.equal(await page.locator('.f25-hero').count(),1);
+ assert.equal(await page.locator('.f25-hero').count(),1);assert((await page.locator('.f25-hero').boundingBox()).height<=365,'showcase leaves room above the fold');
  assert(await page.evaluate(()=>{const a=[...document.querySelectorAll('.private-cover>span')].map(e=>e.getBoundingClientRect());return a.length===3&&a[0].width>a[1].width*1.25&&a[0].width>a[2].width*1.25;}),'editorial lead cover larger than both side covers');
  const beforeRenew=await portadas();await page.locator('#f25Shuffle').click();const afterRenew=await portadas();assert.equal(afterRenew.length,3);assert(afterRenew.every(d=>beforeRenew.every(a=>a.id!==d.id&&a.src!==d.src)),'renew changes three covers');
  await page.evaluate(()=>paintCol());assert.deepEqual(await portadas(),afterRenew,'renew stays stable on repaint');await fit('renewed showcase');
