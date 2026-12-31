@@ -1069,7 +1069,7 @@ function elegirPortadasF21(ds){
 function tarjetasPortadasF25(ds){
   return ds.map(function(d){
     var luz=colorSeguro(colorAmbienteLocal(d));
-    return '<button type="button" class="private-cover" data-f23-medium="'+(d.formato==='Vinilo'?'vinilo':d.formato==='CD'?'cd':'otro')+'"'+(luz?' style="--f23-art-rgb:'+luz+'"':'')+' data-premium-album="'+esc(d.id)+'" aria-label="'+esc(d.titulo||'Abrir disco')+'"><span>'+portadaLocalF15(d,true)+'</span><div class="f25-cover-meta"><small>'+esc(d.titulo||'Sin título')+'</small><div class="f18-cover-artist">'+esc(d.artista||'Artista desconocido')+'</div><div class="f25-cover-format">'+esc([d.formato,d.anioEdicion].filter(Boolean).join(' · '))+'</div></div></button>';
+    return '<button type="button" class="private-cover" data-f23-medium="'+(d.formato==='Vinilo'?'vinilo':d.formato==='CD'?'cd':'otro')+'"'+(luz?' style="--f23-art-rgb:'+luz+'"':'')+' data-premium-album="'+esc(d.id)+'" aria-label="'+esc([d.titulo||'Abrir disco',d.artista,d.formato].filter(Boolean).join(' · '))+'" title="'+esc([d.titulo,d.artista,d.formato].filter(Boolean).join(' · '))+'"><span>'+portadaLocalF15(d,true)+'</span><div class="f25-cover-meta"><small>'+esc(d.titulo||'Sin título')+'</small><div class="f18-cover-artist">'+esc(d.artista||'Artista desconocido')+'</div><div class="f25-cover-format">'+esc([d.formato,d.anioEdicion].filter(Boolean).join(' · '))+'</div></div></button>';
   }).join('');
 }
 function actualizarEscaparateF25(box,elegidos){

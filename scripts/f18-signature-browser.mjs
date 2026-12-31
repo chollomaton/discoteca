@@ -47,14 +47,23 @@ try{
  assert.match(await page.locator('.f18-results').innerText(),/1–120 de 180/);
  await page.evaluate(()=>{readOnly=false;document.body.classList.remove('ro');syncState='ok';syncMsg='';pintarSync();paintCol();});
  await shot('desktop-dark');await fit('desktop dark');
- // F25: distinct, proportioned feature cover, direct tool launch, manual rotation
+ // F26: compact equal-sized cover strip, direct tool launch, manual rotation
  // and intact collection/credentials with no additional network or data writes.
- assert.equal(await page.locator('.f25-hero').count(),1);assert((await page.locator('.f25-hero').boundingBox()).height<=365,'showcase leaves room above the fold');
- assert(await page.evaluate(()=>{const a=[...document.querySelectorAll('.private-cover>span')].map(e=>e.getBoundingClientRect());return a.length===3&&a[0].width>a[1].width*1.25&&a[0].width>a[2].width*1.25;}),'editorial lead cover larger than both side covers');
+ assert.equal(await page.locator('.f25-hero').count(),1);assert((await page.locator('.f25-hero').boundingBox()).height<=155,'compact hero leaves room for collection');
+ assert(await page.evaluate(()=>{const a=[...document.querySelectorAll('.private-cover>span')].map(e=>e.getBoundingClientRect());return a.length===3&&a.every(r=>r.width>=40&&r.width<=70)&&Math.max(...a.map(r=>r.width))-Math.min(...a.map(r=>r.width))<2;}),'three uniformly compact covers');
  const beforeRenew=await portadas();await page.locator('#f25Shuffle').click();const afterRenew=await portadas();assert.equal(afterRenew.length,3);assert(afterRenew.every(d=>beforeRenew.every(a=>a.id!==d.id&&a.src!==d.src)),'renew changes three covers');
  await page.evaluate(()=>paintCol());assert.deepEqual(await portadas(),afterRenew,'renew stays stable on repaint');await fit('renewed showcase');
  await page.locator('[data-private="galeria"]').click();await page.locator('#f24GalleryStage').waitFor();await page.keyboard.press('Escape');
  await page.locator('[data-private="estanteria"]').click();await page.locator('#f24ShelfStage').waitFor();await page.keyboard.press('Escape');
+ await page.setViewportSize({width:1366,height:800});await page.waitForFunction(()=>innerWidth===1366);
+ await page.evaluate(()=>window.scrollTo(0,0));await fit('F26 1366x800');
+ const readOnlyLayout=await page.locator('#board .tile .art').first().boundingBox();assert(readOnlyLayout.y<=530,'F26 consultation banner leaves room for collection');
+ // Model only the absence of the conditional banner in the connected, complete-library state.
+ // No real credentials, remote fetches, fixture record mutations or storage edits.
+ await page.evaluate(()=>{const old=configurado,oldPendientes=pendientes;try{configurado=()=>true;pendientes=()=>[];paintBanner();}finally{configurado=old;pendientes=oldPendientes;}});
+ const compactLayout=await page.evaluate(()=>{const a=document.querySelector('#board .tile .art').getBoundingClientRect();return {top:a.top,bottom:a.bottom,hero:document.querySelector('.private-hero').getBoundingClientRect().height,toolbar:document.querySelector('.f18-home-tools').getBoundingClientRect().height};});
+ console.log('F26 '+engine+' 1366x800 '+JSON.stringify(compactLayout));assert(compactLayout.hero<=155&&compactLayout.top<=440&&compactLayout.bottom<=760,'F26 at least one full collection artwork row visible');
+ await shot('f26-collection-1366');await page.evaluate(()=>paintBanner());await page.setViewportSize({width:1440,height:1000});await escritorioListo();
  await shot('f25-showcase-dark');
  await page.locator('.private-search').click();await page.locator('#pq').waitFor();await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Ver discos',exact:true}).click();await page.waitForFunction(()=>document.activeElement?.classList.contains('f18-results'));
@@ -82,7 +91,7 @@ try{
  await page.locator('#tabs [data-v="col"]').click();await page.evaluate(()=>aplicarTema('oscuro'));
  // Adaptive small screens and accessible density/menu actions.
  for(const w of [1100,768,390,320]){await page.setViewportSize({width:w,height:844});await page.waitForFunction(w=>innerWidth===w,w);await fit('viewport '+w);}
- await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>innerWidth===390);await shot('mobile-dark');
+ await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>innerWidth===390);await page.evaluate(()=>window.scrollTo(0,0));const mobileLayout=await page.evaluate(()=>({hero:document.querySelector('.private-hero').getBoundingClientRect().height,top:document.querySelector('#board .tile .art').getBoundingClientRect().top}));console.log('F26 '+engine+' mobile '+JSON.stringify(mobileLayout));assert(mobileLayout.hero<=225&&mobileLayout.top<=710,'F26 mobile actual collection visible without scrolling');await shot('mobile-dark');
  // Retain page, position and filters on reload; search text is intentionally not persisted.
  await page.setViewportSize({width:1440,height:1000});await page.waitForFunction(()=>innerWidth===1440);await page.locator('[data-pagina="1"]').click();await page.waitForFunction(()=>paginaBiblioteca===1);
  await page.evaluate(()=>window.scrollTo(0,800));await page.waitForFunction(()=>scrollY>700);await page.reload();
