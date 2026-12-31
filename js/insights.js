@@ -1081,6 +1081,7 @@ function actualizarEscaparateF25(box,elegidos){
   covers.querySelectorAll('[data-premium-album]').forEach(function(b){b.onclick = function(){openDetail(b.dataset.premiumAlbum);};});
 }
 /* F15 Private Edition: superficies visuales locales; no modifica registros. */
+var herramientasMovilF26=false;
 function cabeceraPremiumF15(box){
   if(aparienciaF15().concentracion)return;
   var ds=coleccion(),res=resumenMusicalF15(ds,false),elegidos=elegirPortadasF21(ds);
@@ -1092,7 +1093,17 @@ function cabeceraPremiumF15(box){
   if(escucha&&destino)destino.appendChild(escucha);
   var rail=document.createElement('div');rail.className='f18-home-tools';rail.setAttribute('role','group');rail.setAttribute('aria-label','Explorar y organizar');
   var shortcuts=box.querySelector('.private-shortcuts'),acciones=box.querySelector('.collection-actions');
-  if(shortcuts&&acciones){shortcuts.before(rail);rail.appendChild(shortcuts);rail.appendChild(acciones);var music=box.querySelector('.music-home');if(music)music.remove();}
+  if(shortcuts&&acciones){
+    shortcuts.before(rail);rail.appendChild(shortcuts);rail.appendChild(acciones);var music=box.querySelector('.music-home');if(music)music.remove();
+    // Only mobile hides auxiliary destinations behind an explicit disclosure.
+    rail.id='f26HomeTools';
+    var toggle=document.createElement('button');toggle.type='button';toggle.id='f26MobileTools';
+    toggle.setAttribute('aria-controls',rail.id);
+    toggle.innerHTML=I.layers+'<span>Explorar y organizar</span><span class="f26-chevron" aria-hidden="true">⌄</span>';
+    function reflejar(){rail.dataset.expanded=String(herramientasMovilF26);toggle.setAttribute('aria-expanded',String(herramientasMovilF26));}
+    toggle.onclick=function(){herramientasMovilF26=!herramientasMovilF26;reflejar();};
+    rail.before(toggle);reflejar();
+  }
   actualizarEscaparateF25(box,elegidos);
   var actions={discos:irDiscosF19,audiophile:centroF16,buscar:abrirPaleta,revista:revistaMusicalF15,hifi:seleccionarHifiF15,mapa:universoMusicalF24,colecciones:coleccionesInteligentes,galeria:function(){galeriaStudioF24();},estanteria:function(){estanteriaF24();}};
   box.querySelectorAll('[data-private]').forEach(function(b){b.onclick = actions[b.dataset.private];});

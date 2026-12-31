@@ -3087,3 +3087,26 @@ body.modosel .f18-tile-menu{display:none!important}
   :root[data-visual="premium"] .f18-home-tools .collection-actions{flex:0 1 auto;gap:1px}
   :root[data-visual="premium"] .f18-home-tools .collection-actions button{min-height:31px;padding:4px 5px}
 }
+
+/* F26 mobile: all secondary tools remain one tap away; collection starts first. */
+#f26MobileTools{display:none}
+@media(min-width:351px) and (max-width:760px){
+  :root[data-visual="premium"] .f25-hero .private-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px}
+  :root[data-visual="premium"] .f25-hero .private-intro h2{grid-area:1/1;font-size:26px;margin:0}
+  :root[data-visual="premium"] .f25-hero .f25-hero-top{grid-area:1/2;gap:5px;margin:0;justify-content:flex-end}
+  :root[data-visual="premium"] .f25-hero-top :is(.private-edition,.f19-jump){font-size:9px;min-height:30px}
+  :root[data-visual="premium"] .f25-hero .private-metrics{grid-column:1/-1;margin:0}
+  :root[data-visual="premium"] .f25-hero .f20-hero-actions{grid-column:1/-1}
+}
+@media(max-width:760px){
+  :root[data-visual="premium"] #f26MobileTools{
+    display:flex;align-items:center;gap:7px;min-height:38px;width:100%;margin:0 0 5px;padding:5px 10px;
+    background:var(--elev);border:1px solid var(--sep);border-radius:8px;color:var(--txt);font:600 12px system-ui;cursor:pointer;text-align:left;
+  }
+  :root[data-visual="premium"] #f26MobileTools .ic{width:16px;height:16px;color:var(--blue)}
+  :root[data-visual="premium"] #f26MobileTools .f26-chevron{margin-left:auto;font-size:18px;line-height:1;color:var(--txt2)}
+  :root[data-visual="premium"] #f26MobileTools[aria-expanded="true"] .f26-chevron{transform:rotate(180deg)}
+  :root[data-visual="premium"] #f26MobileTools:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  :root[data-visual="premium"] .f18-home-tools[data-expanded="false"]{display:none}
+}
+@media print{#f26MobileTools{display:none!important}}
