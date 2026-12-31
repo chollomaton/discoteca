@@ -3070,3 +3070,20 @@ body.modosel .f18-tile-menu{display:none!important}
   :root[data-visual="premium"] .f18-results :is(.btn,.f18-density select){min-height:36px;height:36px}
 }
 @media(prefers-reduced-motion:reduce){#f25Shuffle,:root[data-visual="premium"] .f18-home-tools .private-shortcuts button{transition:none}}
+
+/* F26 desktop: compact title, quieter strip, one-line tools where width permits. */
+@media(min-width:1240px){
+  :root[data-visual="premium"] .f25-hero{grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);padding:8px 13px;gap:12px}
+  :root[data-visual="premium"] .f25-hero .private-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px}
+  :root[data-visual="premium"] .f25-hero .private-intro h2{grid-area:1/1;font-size:clamp(25px,2.1vw,32px);margin:0;white-space:nowrap}
+  :root[data-visual="premium"] .f25-hero .f25-hero-top{grid-area:1/2;gap:6px;margin:0;justify-content:flex-end}
+  :root[data-visual="premium"] .f25-hero-top :is(.private-edition,.f19-jump){font-size:9px;min-height:23px}
+  :root[data-visual="premium"] .f25-hero .private-metrics{grid-column:1/-1;margin:0}
+  :root[data-visual="premium"] .f25-hero .f20-hero-actions{grid-column:1/-1}
+  :root[data-visual="premium"] .f25-hero[data-covers] .private-cover{--f26-art:54px;padding:2px;gap:6px}
+  :root[data-visual="premium"] .f18-home-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+  :root[data-visual="premium"] .f18-home-tools .private-shortcuts{flex:1 1 540px;gap:3px}
+  :root[data-visual="premium"] .f18-home-tools .private-shortcuts button{min-height:31px;padding:4px 5px}
+  :root[data-visual="premium"] .f18-home-tools .collection-actions{flex:0 1 auto;gap:1px}
+  :root[data-visual="premium"] .f18-home-tools .collection-actions button{min-height:31px;padding:4px 5px}
+}
