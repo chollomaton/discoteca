@@ -9,7 +9,7 @@ const assert=(c,m)=>c?ok(m):fail(m);
 
 assert(src.includes('id="musicHome"'),'existe el contenedor Apple Music de la colección');
 assert(/function\s+pintarAppleHome\s*\(/.test(src),'existe pintarAppleHome()');
-assert(/var base = coleccion\(\);\s*pintarAppleHome\(\);/.test(src),'paintCol actualiza la portada Apple Music');
+assert(/var base = coleccion\(\);[\s\S]{0,180}pintarAppleHome\(base,resumen\);/.test(src),'paintCol actualiza la portada Apple Music');
 assert(src.includes('data-collection-action="sesion"'),'colección ofrece acceso compacto a Qué escucho ahora');
 assert(src.includes('data-collection-action="explorar"'),'colección ofrece acceso compacto a Explorar');
 assert(src.includes('data-collection-action="recientes"'),'colección ofrece acceso compacto a Recién añadidos');

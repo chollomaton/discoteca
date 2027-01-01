@@ -24,7 +24,7 @@ try{
  const fit=async()=>assert(await page.evaluate(()=>{const s=Array.from(document.querySelectorAll('.scrim .sheet')).pop();return document.documentElement.scrollWidth<=innerWidth+1&&s&&s.scrollWidth<=s.clientWidth+1;}),'overflow');
  const shot=async label=>{await page.locator('.f24-node-art img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode().catch(()=>{}))));await page.screenshot({path:'visual-results/f24-'+label+'-'+engine+'.png',animations:'disabled'});};
  fs.mkdirSync('visual-results',{recursive:true});
- await page.locator('[data-private="mapa"]').click();await page.getByRole('dialog',{name:'Universo musical'}).waitFor();
+ await page.locator('#f26MobileTools').click();await page.locator('[data-private="mapa"]').click();await page.getByRole('dialog',{name:'Universo musical'}).waitFor();
  await page.locator('#f24UniverseSearch').fill('Harbor Quartet');await page.locator('#f24UniverseArtist').selectOption({index:1});
  assert.match(await page.locator('#f24UniverseCount').innerText(),/Harbor Quartet · 8 conexiones/);
  assert.equal(await page.locator('.f24-neighbor').count(),6);assert.equal(await page.locator('.f24-network-lines line').count(),6);await fit();await shot('desktop');

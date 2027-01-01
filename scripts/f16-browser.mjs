@@ -26,7 +26,7 @@ try{
  await page.waitForFunction(()=>typeof cargaColeccion!=='undefined'&&cargaColeccion==='auth_required'&&DB.discos.length===3);
  const before=await page.evaluate(()=>JSON.stringify(DB));
  const escape=()=>page.keyboard.press('Escape');
- await page.locator('[data-private="audiophile"]').click();
+ await page.locator('#f26MobileTools').click();await page.locator('[data-private="audiophile"]').click();
  const dashboard=page.getByRole('dialog',{name:'Audiophile Edition'});assert.equal(await dashboard.locator('[data-f16-tool]').count(),9);
  await dashboard.locator('[data-f16-tool="palette"]').click();await page.locator('[data-palette="nogal"]').click();assert.equal(await page.locator('html').getAttribute('data-f16-palette'),'nogal');
  await escape();await escape();await page.reload();await page.waitForFunction(()=>cargaColeccion==='auth_required'&&DB.discos.length===3);assert.equal(await page.locator('html').getAttribute('data-f16-palette'),'nogal');

@@ -66,7 +66,7 @@ try{
    return keys.some(r=>r.url.endsWith('/index.html'))&&!keys.some(r=>r.url.includes('datos.json'));
   },expectedCache),'PWA shell cached without collection data');
   await context.setOffline(true);await page.reload();await page.waitForSelector('.tile');
-  assert.equal(await page.evaluate(()=>VERSION),'2026.09.26-phase13');
+  assert.equal(await page.evaluate(()=>VERSION),fs.readFileSync('js/core.js','utf8').match(/var VERSION = '([^']+)'/)[1]);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'offline overflow');
   assert.deepEqual(errors,[],'console and runtime errors');
   console.log(`✓ UX/PWA ${width}x844: reversible actions, focus, reduced motion, offline and console`);

@@ -459,9 +459,10 @@ function paintBanner(){
     if(sb) sb.onclick = function(){ cancelBulk = true; toast('Deteniendo…'); };
     return;
   }
+  if(!DB.discos.length&&cargaColeccion!=='empty_confirmed'){slot.replaceChildren();return;}
   if(!configurado()){
     slot.innerHTML = '<div class="banner warn"><div><div class="t">Modo consulta</div>'
-      + '<div class="s">Puedes mirar y buscar. Para editar, conecta este dispositivo con tu token</div></div>'
+      + '<div class="s">'+(aparienciaF15().visual==='premium'?'Copia local disponible. Conecta GitHub para editar.':'Puedes mirar y buscar. Para editar, conecta este dispositivo con tu token')+'</div></div>'
       + '<button type="button" class="btn pri sm" id="cfgBtn">' + I.key + 'Conectar</button></div>';
     var cb = document.getElementById('cfgBtn');
     if(cb) cb.onclick = pantallaSync;
@@ -554,6 +555,7 @@ function claveGrupo(d){
   return '';
 }
 function tileHtml(d, dups){
+  var statusF27=Edition.status(d);
   var vin = d.formato === 'Vinilo';
   var hoy = escuchadoHoy(d);
   var falto = !d.portada || !d.tracklist.length || !d['año'] || !d.sello;
@@ -568,7 +570,7 @@ function tileHtml(d, dups){
     + '</div><div class="meta"><div class="t">' + (esc(d.titulo) || 'Sin título') + '</div>'
     + '<div class="a">' + (esc(d.artista) || 'Artista desconocido') + '</div>'
     + (d.lista === 'deseos' ? '<div class="edition-status">Deseo de ' + (d.wishScope === 'release' ? 'Release' : 'obra') + '</div>' : '')
-    + '<div class="edition-status">' + ({verified:'Verificada',review:'Revisar edición',unidentified:'Sin identificar'})[Edition.status(d).identity] + (Edition.status(d).incomplete ? ' · Incompleta' : '') + '</div>'
+    + '<div class="edition-status">' + ({verified:'Verificada',review:'Revisar edición',unidentified:'Sin identificar'})[statusF27.identity] + (statusF27.incomplete ? ' · Incompleta' : '') + '</div>'
     + '<div class="y"><span class="txt">' + (d['año'] || '—') + (d.genero ? ' · ' + esc(d.genero) : '')
     + (totalEscuchas(d) ? ' · ▶ ' + totalEscuchas(d) : '') + '</span>'
     + (d.valoracion ? estrellasHtml(d.valoracion) : '') + '</div></div></div>';
@@ -788,30 +790,6 @@ function abrirSeleccionColeccion(tipo){
     el.onclick = function(){ sh.remove(); openDetail(el.dataset.quickDisco); };
   });
 }
-function pintarAppleHome(){
-  var box = document.getElementById('musicHome');
-  if(!box) return;
-  var qel = document.getElementById('q');
-  var hayFiltro = fType !== 'all' || fGen || fArt || fTag || fDec || fPais || fSello
-    || grupo !== 'none' || (qel && qel.value.trim());
-  if(hayFiltro || !coleccion().length){ box.innerHTML = ''; if(hayFiltro&&coleccion().length&&aparienciaF15().visual==='premium')box.innerHTML='<h2 class="private-filter-title">Mi biblioteca</h2>'; return; }
-  box.innerHTML = '<div class="music-home"><div class="collection-actions">'
-    + '<button type="button" class="collection-action primary" data-collection-action="sesion">' + I.playF + 'Qué escucho ahora</button>'
-    + '<button type="button" class="collection-action" data-collection-action="explorar">' + I.spark + 'Explorar</button>'
-    + '<button type="button" class="collection-action" data-collection-action="recientes">' + I.plus + 'Recién añadidos</button>'
-    + '<button type="button" class="collection-action" data-collection-action="volver">' + I.reloj2 + 'Vuelve a ponerlos</button>'
-    + '</div></div>';
-  if(aparienciaF15().visual==='premium')cabeceraPremiumF15(box);
-  box.querySelectorAll('[data-collection-action]').forEach(function(el){
-    el.onclick = function(){
-      var a = el.dataset.collectionAction;
-      if(a === 'sesion') sesionEscucha();
-      else if(a === 'explorar') explorarColeccion();
-      else if(a === 'recientes') abrirSeleccionColeccion('recientes');
-      else if(a === 'volver') abrirSeleccionColeccion('volver');
-    };
-  });
-}
 
 var paginaBiblioteca = 0, firmaPaginaBiblioteca = '';
 function ordenVisualBiblioteca(base,dups){
@@ -866,16 +844,19 @@ function pintarBiblioteca(){
   document.querySelectorAll('#segType button').forEach(function(b){ b.classList.toggle('on', b.dataset.f === fType); b.setAttribute('aria-pressed', String(b.dataset.f === fType)); });
   document.querySelectorAll('#segMode button').forEach(function(b){ b.classList.toggle('on', b.dataset.m === modo); b.setAttribute('aria-pressed', String(b.dataset.m === modo)); });
   if(!document.getElementById('board')) return;
+  montarFiltrosF27();
   var base = coleccion();
-  pintarAppleHome();
+  var anio=String(new Date().getFullYear()),resumen=calcularResumenBiblioteca(base,anio);
+  pintarAppleHome(base,resumen);
   if(window.pintarNavF17)pintarNavF17(base);
   if(pintarCargaF15(base))return;
   var dups = Edition.duplicates(base);
 
   var gsel = document.getElementById('fGenre');
   var gs = Array.from(new Set(base.map(function(d){return d.genero;}).filter(Boolean))).sort();
-  gsel.innerHTML = '<option value="">Todos los géneros</option>'
-    + gs.map(function(g){ return '<option value="' + esc(g) + '"' + (g === fGen ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('');
+  var generoHtml='<option value="">Todos los géneros</option>'+gs.map(function(g){return '<option value="'+esc(g)+'">'+esc(g)+'</option>';}).join('');
+  if(gsel._f27Html!==generoHtml){gsel.innerHTML=generoHtml;gsel._f27Html=generoHtml;}
+  if(gsel.value!==fGen)gsel.value=gs.includes(fGen)?fGen:'';
 
   var chips = [];
   if(fArt) chips.push(['artista', fArt]);
@@ -903,8 +884,6 @@ function pintarBiblioteca(){
   paginaBiblioteca = Math.min(paginaBiblioteca, Math.max(0, Math.ceil(totalResultados / 120) - 1));
   if(totalResultados > 160) list = list.slice(paginaBiblioteca * 120, paginaBiblioteca * 120 + 120);
 
-  var anio = String(new Date().getFullYear());
-  var resumen=calcularResumenBiblioteca(base,anio);
   var nv=resumen.nv, nc=resumen.nc, horas=resumen.horas, esteAnio=resumen.esteAnio;
   pintarResumenColeccion(resumen);
   document.getElementById('kpis').innerHTML =
@@ -939,13 +918,11 @@ function pintarBiblioteca(){
   if(grupo === 'none'){
     if((modo === 'grid' || modo === 'list') && list.length > LOTE_TAM){
       var primerLote = list.slice(0, LOTE_TAM);
-      board.innerHTML = (modo === 'list')
-        ? '<div class="lista">' + primerLote.map(function(d){ return filaListaHtml(d, dups); }).join('') + '</div>'
-        : '<div class="grid">' + primerLote.map(function(d){ return tileHtml(d, dups); }).join('') + '</div>';
+      pintarTarjetasF27(board,primerLote,dups);
       configurarCargaIncremental(board, list, dups);
     }else{
       pararCargaIncremental();
-      board.innerHTML = bloque(list, dups);
+      if(modo==='grid'||modo==='list')pintarTarjetasF27(board,list,dups);else board.innerHTML = bloque(list, dups);
     }
     pintarAZ(sortBy === 'artist' || sortBy === 'title' ? listaCompletaBiblioteca.map(function(d){ return (sortBy === 'artist' ? d.artista : d.titulo); }) : []);
   }else{
@@ -1111,6 +1088,7 @@ function enlazarTiles(root, dups){
   root.querySelectorAll('[data-oir]').forEach(function(b){
     b.onclick = function(e){
       e.stopPropagation();
+      var tile=b.closest('.tile,.lrow');if(tile)tile._f27Markup=null;
       var puesto = marcarEscucha(b.dataset.oir);
       b.className = 'oir' + (puesto ? ' hoy' : '');
       microFeedback(b);
@@ -1139,6 +1117,7 @@ function enlazarTiles(root, dups){
 /* Actualiza solo los contadores, sin repintar toda la rejilla */
 /* Único sitio que pinta la tira de resumen de la colección, para que
    nunca vuelva a haber dos versiones que se contradigan entre sí. */
+var duracionesResumenF27=new Map();
 function calcularResumenBiblioteca(base, anio){
   var nv=0,nc=0,segs=0,esteAnio=0;
   base.forEach(function(d){
@@ -1146,8 +1125,9 @@ function calcularResumenBiblioteca(base, anio){
     if(d.formato==='CD')nc++;
     if(anio && (d.escuchasFechas || []).some(function(f){return String(f).slice(0,4)===anio;}))esteAnio++;
     d.tracklist.forEach(function(t){
-      var m=String(t.duracion || '').match(/^(\d+):(\d{2})$/);
-      if(m)segs+=(+m[1])*60+(+m[2]);
+      var raw=String(t.duracion||''),n=duracionesResumenF27.get(raw);
+      if(n===undefined){var m=raw.match(/^(\d+):(\d{2})$/);n=m?(+m[1])*60+(+m[2]):0;if(raw.length<=24){if(duracionesResumenF27.size>=2048)duracionesResumenF27.clear();duracionesResumenF27.set(raw,n);}}
+      segs+=n;
     });
   });
   return {total:base.length,nv:nv,nc:nc,horas:segs/3600,esteAnio:esteAnio};
@@ -1157,7 +1137,7 @@ function pintarResumenColeccion(resumen){
   if(!res) return;
   if(!DB.discos.length && cargaColeccion !== 'empty_confirmed'){ res.textContent = cargaColeccion === 'loading' ? 'Cargando colección…' : 'Colección no disponible'; return; }
   resumen=resumen || calcularResumenBiblioteca(coleccion());
-  var nv=resumen.nv, nc=resumen.total-nv, horas=resumen.horas;
+  var nv=resumen.nv, nc=resumen.nc, horas=resumen.horas;
   var cel = function(icono, valor, etiqueta, clase){
     return '<div class="rcol"><span class="ri">' + icono + '</span>'
       + '<span class="v ' + (clase || '') + '">' + valor + '</span>'
@@ -1168,7 +1148,7 @@ function pintarResumenColeccion(resumen){
     + cel(I.cdBadge, nc, 'CDs', 'rcd')
     + cel(I.reloj2, (horas >= 10 ? Math.round(horas) : horas.toFixed(1)), 'de música');
 }
-function refrescarContadores(){ pintarResumenColeccion(); }
+function refrescarContadores(){var ds=coleccion(),r=calcularResumenBiblioteca(ds,String(new Date().getFullYear()));pintarResumenColeccion(r);pintarAppleHome(ds,r);if(window.pintarNavF17)pintarNavF17(ds);}
 function pintarAZ(claves, esGrupo){
   var bar = document.getElementById('azbar');
   if(!claves || !claves.length || modo === 'shelf'){ bar.innerHTML = ''; return; }

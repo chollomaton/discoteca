@@ -111,6 +111,12 @@ function universoMusicalF24(){
   var s=sheet('Universo musical','<section class="f24-universe-head"><div><h3>Tu universo musical</h3><p id="f24Coverage"></p></div><button class="btn sm" type="button" id="f24Geo">Mapa geográfico</button></section><div class="f24-universe-tools"><label>Buscar artista<input type="search" id="f24UniverseSearch" placeholder="Nombre del artista…"></label><label>Artista<select id="f24UniverseArtist"></select><small id="f24SearchCount" role="status"></small></label><label>Conexiones<select id="f24UniverseType"><option value="todo">Todas</option><option value="credito">Créditos</option><option value="sello">Sellos</option></select></label></div><div class="f24-universe-nav"><button type="button" id="f24UniverseBack" class="btn sm">‹ Volver</button><button type="button" id="f24UniverseAlbums" class="btn sm">Discos del artista</button><span id="f24UniverseCount" role="status"></span></div><div id="f24UniverseGraph" class="f24-universe-graph" aria-label="Red de artistas"></div><div class="f24-legend"><span><i class="f24-credit-dot"></i>Créditos de edición</span><span><i class="f24-pending-dot"></i>Créditos por confirmar</span><span><i class="f24-label-dot"></i>Sello común</span></div><p class="f24-universe-note">Relaciones a partir de tus datos registrados, sin consultas en directo. Los créditos por nombre pueden tener homónimos; los anteriores sin Release son pistas por confirmar. No demuestran colaboraciones ni influencias.</p><div id="f24UniverseRows"></div><div class="f24-pager"><button type="button" class="btn" id="f24UniversePrev">Anterior</button><span id="f24UniversePage" role="status"></span><button type="button" class="btn" id="f24UniverseNext">Siguiente</button></div>',null,true);
   var $=function(q){return s.querySelector(q);};
   $('.sheet').classList.add('f24-universe-sheet');
+  s.classList.add('f27-immersive');
+  var graph=$('#f24UniverseGraph'),frame=document.createElement('div'),zoom=document.createElement('label');
+  frame.className='f27-graph-frame';graph.before(frame);frame.append(graph);
+  zoom.className='f27-zoom';zoom.innerHTML='Zoom de la red <input type="range" min="100" max="170" value="100" step="10" aria-label="Zoom de la red">';
+  frame.before(zoom);zoom.lastChild.oninput=function(){graph.style.width=this.value+'%';};
+
   function opciones(){
     var q=plain($('#f24UniverseSearch').value),encontrados=grupos.filter(function(g){return !q||plain(g.nombre+' '+g.artistId).includes(q);}),vis=encontrados.slice(0,70);
     $('#f24UniverseArtist').innerHTML='<option value="">'+(vis.length?'Seleccionar artista':'Sin coincidencias')+'</option>'+vis.map(function(g,i){return '<option value="'+i+'">'+esc(labelUniversoF24(g))+'</option>';}).join('');
@@ -171,14 +177,29 @@ function galeriaStudioF24(id){
   function cerrar(){disposed=true;parar();document.removeEventListener('keydown',keys);document.removeEventListener('visibilitychange',visibility);if(document.fullscreenElement===s&&document.exitFullscreen)document.exitFullscreen().catch(function(){});}
   s=sheet('Galería Studio','<div class="f24-gallery-toolbar"><div class="f24-controls"><button type="button" class="btn" id="f24GalleryPlay" aria-pressed="false">Iniciar rotación</button><label>Intervalo <select id="f24GalleryInterval"><option value="10">10 s</option><option value="20" selected>20 s</option><option value="45">45 s</option></select></label><label>Composición <select id="f24GalleryLayout"><option value="solo">Individual</option><option value="trio">Tríptico</option></select></label></div><div class="f24-controls"><button type="button" class="btn" id="f24GalleryFull">Pantalla completa</button><button type="button" class="btn" id="f24GalleryQuiet" aria-pressed="false">Ocultar controles</button></div></div><div class="f24-gallery-stage" id="f24GalleryStage"></div><div class="f24-gallery-caption" id="f24GalleryCaption" aria-live="polite"></div><div class="f24-gallery-nav"><button type="button" class="btn" id="f24GalleryPrev" aria-label="Disco anterior">‹</button><span id="f24GalleryPos"></span><button type="button" class="btn" id="f24GalleryNext" aria-label="Disco siguiente">›</button><button type="button" class="btn" id="f24GalleryDetail">Ver ficha</button><button type="button" class="btn" id="f24GalleryOriginal">Carátula original</button></div><div class="f24-gallery-status" id="f24GalleryStatus" role="status"></div>',null,true,cerrar);
   s.classList.add('f24-gallery');var stage=s.querySelector('#f24GalleryStage'),status=s.querySelector('#f24GalleryStatus');
+  var galleryNodes=new Map(),ambientNode=null,ambientArt='';
   function paint(){
     if(!ds.length){stage.innerHTML='<div class="tl-empty">No hay ejemplares disponibles para la galería.</div>';s.querySelectorAll('#f24GalleryPlay,#f24GalleryPrev,#f24GalleryNext,#f24GalleryDetail,#f24GalleryOriginal').forEach(function(b){b.disabled=true;});return;}
     var d=ds[pos],trio=s.querySelector('#f24GalleryLayout').value==='trio'&&ds.length>2,art=arteSeguroF15(d,true);
     stage.classList.toggle('trio',trio);
-    stage.innerHTML=(art?'<div class="f24-gallery-ambient" aria-hidden="true">'+portadaLocalF15(d,true)+'</div>':'')+(trio?'<div class="f24-gallery-side">'+portadaLocalF15(ds[(pos+ds.length-1)%ds.length],true)+'</div>':'')+'<div class="f24-gallery-main">'+portadaLocalF15(d,true)+'</div>'+(trio?'<div class="f24-gallery-side">'+portadaLocalF15(ds[(pos+1)%ds.length],true)+'</div>':'');
+    var desired=[];
+    if(art){if(!ambientNode){ambientNode=document.createElement('div');ambientNode.className='f24-gallery-ambient';ambientNode.setAttribute('aria-hidden','true');}
+      if(ambientArt!==art){ambientNode.innerHTML=portadaLocalF15(d,true);ambientArt=art;}desired.push(ambientNode);
+    }else if(ambientNode){ambientNode.remove();ambientNode=null;ambientArt='';}
+    var visible=trio?[ds[(pos+ds.length-1)%ds.length],d,ds[(pos+1)%ds.length]]:[d],ids=new Set();
+    visible.forEach(function(album){
+      ids.add(album.id);var node=galleryNodes.get(album.id),src=arteSeguroF15(album,true);
+      if(!node){node=document.createElement('div');node._artF27=null;galleryNodes.set(album.id,node);}
+      if(node._artF27!==src){node.innerHTML=portadaLocalF15(album,true);node._artF27=src;}
+      node.className=album===d?'f24-gallery-main':'f24-gallery-side';desired.push(node);
+    });
+    galleryNodes.forEach(function(node,id){if(!ids.has(id)){node.remove();galleryNodes.delete(id);}});
+    desired.forEach(function(node,i){if(stage.children[i]!==node)stage.insertBefore(node,stage.children[i]||null);});
+    // Keep only current and adjacent artwork; no hidden album cache or new network calls.
+    while(stage.children.length>desired.length)stage.lastElementChild.remove();
     s.querySelector('#f24GalleryCaption').innerHTML='<strong>'+esc(d.titulo)+'</strong><span>'+esc(d.artista)+'</span><small>'+esc(edicionStudioF24(d))+'</small><small id="f24GalleryRes">Resolución de la imagen disponible</small>';
     var img=stage.querySelector('.f24-gallery-main img'),res=s.querySelector('#f24GalleryRes');
-    if(img){var size=function(){if(res.isConnected)res.textContent=img.naturalWidth?img.naturalWidth+' × '+img.naturalHeight+' px · archivo disponible':'Carátula no disponible';};img.addEventListener('load',size,{once:true});img.addEventListener('error',size,{once:true});if(img.complete)size();}else res.textContent='Sin carátula disponible';
+    if(img){var size=function(){if(res.isConnected)res.textContent=img.naturalWidth?img.naturalWidth+' × '+img.naturalHeight+' px · archivo disponible':'Carátula no disponible';};if(img.complete)size();else{img.addEventListener('load',size,{once:true});img.addEventListener('error',size,{once:true});}}else res.textContent='Sin carátula disponible';
     s.querySelector('#f24GalleryPos').textContent=(pos+1)+' / '+ds.length;
     s.querySelector('#f24GalleryPrev').disabled=s.querySelector('#f24GalleryNext').disabled=s.querySelector('#f24GalleryPlay').disabled=ds.length<2;
   }
@@ -288,19 +309,36 @@ function estanteriaF24(id){
   var all=discosStudioF24(),ds=all.slice(),pos=Math.max(0,all.findIndex(function(d){return d.id===id;})),s;
   function cerrar(){document.removeEventListener('keydown',keys);}
   s=sheet('Estantería 3D','<label class="f24-field">Buscar en mi colección<input id="f24ShelfSearch" type="search" placeholder="Artista, disco, sello…"></label><div class="f24-shelf" id="f24ShelfStage"></div><div class="f24-shelf-caption" id="f24ShelfCaption" aria-live="polite"></div><div class="f24-shelf-nav"><button type="button" class="btn" id="f24ShelfPrev" aria-label="Disco anterior">‹</button><span id="f24ShelfPosition"></span><button type="button" class="btn" id="f24ShelfNext" aria-label="Disco siguiente">›</button></div><div class="f24-controls f24-shelf-actions"><button type="button" class="btn pri" id="f24ShelfDetail">Abrir ficha</button><button type="button" class="btn" id="f24ShelfPassport">Pasaporte</button><button type="button" class="btn" id="f24ShelfGallery">Galería</button></div>',null,true,cerrar);
-  s.classList.add('f24-shelf-dialog');var $=function(id){return s.querySelector('#'+id);};
+  s.classList.add('f24-shelf-dialog','f27-immersive');var $=function(id){return s.querySelector('#'+id);};
+  var stage=$('f24ShelfStage'),nodes=new Map(),gesture=null,ignoreClickUntil=0,lastWheel=0;
   function render(){
-    var d=ds[pos],slots=[];for(var off=-2;off<=2;off++){var i=pos+off;if(ds[i])slots.push({d:ds[i],i:i,off:off});}
-    $('f24ShelfStage').innerHTML=slots.map(function(v){return '<button type="button" class="f24-sleeve" data-slot="'+v.off+'" data-sleeve="'+v.i+'" aria-label="'+esc((v.off===0?'Abrir ficha: ':'Seleccionar: ')+tituloStudioF24(v.d))+'" '+(v.off===0?'aria-current="true"':'')+'>'+portadaLocalF15(v.d,true)+'</button>';}).join('')||'<div class="tl-empty">No hay ejemplares con esta búsqueda.</div>';
+    var d=ds[pos],wanted=new Set();
+    if(d){var color=colorSeguro(colorAmbienteLocal(d));stage.style.setProperty('--f27-light',color||'116,87,66');}
+    for(var off=-2;off<=2;off++){
+      var i=pos+off,v=ds[i];if(!v)continue;wanted.add(v.id);
+      var node=nodes.get(v.id);
+      if(!node){node=document.createElement('button');node.type='button';node.className='f24-sleeve';node.innerHTML=portadaLocalF15(v,true);node.dataset.medium=v.formato==='CD'?'cd':v.formato==='Vinilo'?'vinilo':'otro';nodes.set(v.id,node);node.dataset.slot=String(off<0?-3:off>0?3:0);stage.append(node);}
+      node.dataset.sleeve=String(i);node.setAttribute('aria-label',(off===0?'Abrir ficha: ':'Seleccionar: ')+tituloStudioF24(v));node.tabIndex=off===0?0:-1;
+      if(off===0)node.setAttribute('aria-current','true');else node.removeAttribute('aria-current');
+      // Keep shared covers in the DOM. Only slot changes are animated.
+      node.dataset.slot=String(off);
+    }
+    nodes.forEach(function(node,id){if(!wanted.has(id)){node.remove();nodes.delete(id);}});
+    var empty=stage.querySelector('.tl-empty');if(!d&&!empty){empty=document.createElement('div');empty.className='tl-empty';empty.textContent='No hay ejemplares con esta búsqueda.';stage.append(empty);}else if(d&&empty)empty.remove();
     $('f24ShelfCaption').innerHTML=d?'<strong>'+esc(d.titulo)+'</strong><span>'+esc(d.artista)+'</span><small>'+esc(edicionStudioF24(d))+'</small>':'';
     $('f24ShelfPosition').textContent=d?(pos+1)+' / '+ds.length:'0 discos';
     $('f24ShelfPrev').disabled=pos<=0;$('f24ShelfNext').disabled=pos>=ds.length-1;
     ['f24ShelfDetail','f24ShelfPassport','f24ShelfGallery'].forEach(function(k){$(k).disabled=!d;});
-    s.querySelectorAll('[data-sleeve]').forEach(function(b){b.onclick = function(){var next=Number(b.dataset.sleeve);if(next===pos){openDetail(ds[pos].id);return;}pos=next;render();s.querySelector('[data-slot="0"]')?.focus({preventScroll:true});};});
   }
-  function step(n){var next=pos+n;if(next>=0&&next<ds.length){pos=next;render();}}
-  function keys(e){if(!teclaStudioF24(s,e))return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();var wasSleeve=e.target.matches('[data-sleeve]');step(e.key==='ArrowRight'?1:-1);if(wasSleeve)s.querySelector('[data-slot="0"]')?.focus({preventScroll:true});}}
-  $('f24ShelfSearch').oninput = function(){var words=plain(this.value).split(/\s+/).filter(Boolean);ds=all.filter(function(d){var t=plain([d.artista,d.titulo,d.sello,d.formato,d.numeroCatalogo].join(' '));return words.every(function(w){return t.includes(w);});});pos=0;render();};
+  function step(n){var next=Math.max(0,Math.min(ds.length-1,pos+n));if(ds.length&&next!==pos){pos=next;render();}}
+  stage.onclick = function(e){var b=e.target.closest('[data-sleeve]');if(!b||performance.now()<ignoreClickUntil)return;var next=+b.dataset.sleeve;if(next===pos){if(ds[pos])openDetail(ds[pos].id);return;}pos=next;render();stage.querySelector('[data-slot="0"]')?.focus({preventScroll:true});};
+  stage.addEventListener('pointerdown',function(e){if(!e.isPrimary||e.button!==0)return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY};});
+  stage.addEventListener('pointerup',function(e){if(!gesture||gesture.id!==e.pointerId)return;var dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;gesture=null;if(Math.abs(dx)>=45&&Math.abs(dx)>Math.abs(dy)*1.3){ignoreClickUntil=performance.now()+400;step(dx<0?1:-1);}});
+  stage.addEventListener('pointercancel',function(){gesture=null;});
+  stage.addEventListener('pointerleave',function(e){if(e.pointerType==='mouse'&&e.buttons===0)gesture=null;});
+  stage.addEventListener('wheel',function(e){if(Math.abs(e.deltaX)<Math.abs(e.deltaY)||Math.abs(e.deltaX)<12)return;e.preventDefault();var now=performance.now();if(now-lastWheel>320){step(e.deltaX>0?1:-1);lastWheel=now;}},{passive:false});
+  function keys(e){if(!teclaStudioF24(s,e))return;if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();var wasSleeve=e.target.matches('[data-sleeve]');if(e.key==='Home')step(-ds.length);else if(e.key==='End')step(ds.length);else step(e.key==='ArrowRight'?1:-1);if(wasSleeve)stage.querySelector('[data-slot="0"]')?.focus({preventScroll:true});}}
+  $('f24ShelfSearch').oninput=function(){var current=ds[pos]?.id,words=plain(this.value).split(/\s+/).filter(Boolean);ds=all.filter(function(d){var t=plain([d.artista,d.titulo,d.sello,d.formato,d.numeroCatalogo].join(' '));return words.every(function(w){return t.includes(w);});});pos=Math.max(0,ds.findIndex(function(d){return d.id===current;}));render();};
   $('f24ShelfPrev').onclick = function(){step(-1);};$('f24ShelfNext').onclick = function(){step(1);};
   $('f24ShelfDetail').onclick = function(){if(ds[pos])openDetail(ds[pos].id);};
   $('f24ShelfPassport').onclick = function(){if(ds[pos])pasaporteF24(ds[pos].id);};
@@ -346,4 +384,35 @@ function pasaporteF24(id){
   $('f24EventSave').onclick = function(){try{var type=$('f24EventType').value,e={id:uid(),date:$('f24EventDate').value,type:type,text:$('f24EventText').value.trim(),rating:type==='valoración'?Number($('f24EventRating').value):0};if(!eventoValidoF24(e)||!e.text&&!e.rating)throw Error('Indica una fecha válida y un recuerdo o valoración.');update(function(v){v.events.push(e);});$('f24EventText').value='';report('Recuerdo guardado.');}catch(e){report(e.message);}};
   $('f24PhotoInput').onchange = async function(){var file=this.files[0];this.value='';if(!file)return;this.disabled=true;report('Preparando foto…');try{var data=await comprimirFotoStudioF24(file);if(!s.isConnected)return;update(function(v){if(v.photos.length>=2)throw Error('El pasaporte admite dos fotos.');v.photos.push({id:uid(),data:data});});report('Foto guardada localmente.');}catch(e){if(s.isConnected)report(e.message);}finally{if(s.isConnected)this.disabled=actual(p.data).photos.length>=2;}};
   $('f24PassportMore').onclick = function(){limit+=15;render();};render();
+}
+
+/* A route only uses records present in the local collection. Every relationship
+   is traceable to the same evidence used by Universo musical. */
+function rutaMusicalF27(id){
+  var ds=coleccion();if(!ds.length){toast('No hay discos disponibles');return;}
+  var index=indiceUniversoF24(ds),seed=ds.find(function(d){return d.id===id;})||ds.find(function(d){return !totalEscuchas(d);})||ds[0];
+  var grupos=index.lista,base=grupos.find(function(g){return g.discos.some(function(d){return d.id===seed.id;});}),s;
+  s=sheet('Ruta musical','<p class="note">Recorre tu colección física siguiendo créditos y sellos documentados. No reproduce audio ni registra escuchas automáticamente.</p><label class="f24-field">Disco de partida<select id="f27RouteSeed"></select></label><div id="f27RouteCards"></div>',null,true);
+  s.classList.add('f27-immersive');
+  var select=s.querySelector('#f27RouteSeed');
+  ds.slice().sort(function(a,b){return (a.artista+' '+a.titulo).localeCompare(b.artista+' '+b.titulo,'es');}).forEach(function(d){var op=document.createElement('option');op.value=d.id;op.textContent=d.artista+' · '+d.titulo;select.append(op);});
+  select.value=seed.id;
+  function paint(){
+    seed=ds.find(function(d){return d.id===select.value;});if(!seed)return;
+    base=grupos.find(function(g){return g.discos.some(function(d){return d.id===seed.id;});});
+    var route=[{d:seed,why:'Punto de partida'}],used=new Set([seed.id]);
+    function choose(list){return list.slice().sort(function(a,b){return totalEscuchas(a)-totalEscuchas(b)||a.titulo.localeCompare(b.titulo,'es');}).find(function(d){return !used.has(d.id);});}
+    if(base){var next=choose(base.discos);if(next){used.add(next.id);route.push({d:next,why:'Mismo artista'});}
+      conexionesUniversoF24(index,base.clave,'todo').filter(function(x){return x.creditosIdentificados||x.sellos;}).slice(0,8).forEach(function(x){
+        if(route.length>=6)return;var reasons=x.razones.filter(function(r){var a=r.porGrupo.get(base.clave).get(seed.id);return !!a&&(r.tipo==='sello'||!!a.referencia&&creditoIdentificadoUniversoF24(r,base.clave,x.grupo.clave));}),candidates=new Map();
+        reasons.forEach(function(r){r.porGrupo.get(x.grupo.clave).forEach(function(f){if(r.tipo==='sello'||f.referencia)candidates.set(f.d.id,f.d);});});
+        var d=choose(Array.from(candidates.values()));if(!d)return;var r=reasons.find(function(r){var f=r.porGrupo.get(x.grupo.clave).get(d.id);return !!f&&(r.tipo==='sello'||!!f.referencia);});
+        if(!r)return;used.add(d.id);route.push({d:d,why:(r.tipo==='sello'?'Sello registrado: ':'Crédito de edición: ')+r.nombre+(r.tipo==='credito'?' · '+r.fuente:'')});
+      });
+    }
+    s.querySelector('#f27RouteCards').innerHTML='<div class="f27-route-grid">'+route.map(function(x,i){return '<article><button type="button" class="f27-route-art" data-route-i="'+i+'">'+portadaLocalF15(x.d,true)+'</button><small>'+esc(x.why)+'</small><strong>'+esc(x.d.titulo)+'</strong><span>'+esc(x.d.artista)+'</span><button type="button" class="btn sm" data-route-play="'+i+'">Escucha Hi-Fi</button></article>';}).join('')+'</div>'+(route.length===1?'<p class="note">No hay relaciones suficientemente documentadas desde este disco.</p>':'');
+    s.querySelectorAll('[data-route-i]').forEach(function(b){b.onclick = function(){openDetail(route[+b.dataset.routeI].d.id);};});
+    s.querySelectorAll('[data-route-play]').forEach(function(b){b.onclick = function(){pantallaHifiF15(route[+b.dataset.routePlay].d.id);};});
+  }
+  select.onchange=paint;paint();
 }
