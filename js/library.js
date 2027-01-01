@@ -462,7 +462,7 @@ function paintBanner(){
   if(!DB.discos.length&&cargaColeccion!=='empty_confirmed'){slot.replaceChildren();return;}
   if(!configurado()){
     slot.innerHTML = '<div class="banner warn"><div><div class="t">Modo consulta</div>'
-      + '<div class="s">Copia local disponible. Conecta GitHub para editar.</div></div>'
+      + '<div class="s">'+(aparienciaF15().visual==='premium'?'Copia local disponible. Conecta GitHub para editar.':'Puedes mirar y buscar. Para editar, conecta este dispositivo con tu token')+'</div></div>'
       + '<button type="button" class="btn pri sm" id="cfgBtn">' + I.key + 'Conectar</button></div>';
     var cb = document.getElementById('cfgBtn');
     if(cb) cb.onclick = pantallaSync;

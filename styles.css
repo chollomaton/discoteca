@@ -3253,10 +3253,6 @@ body.modosel .f18-tile-menu{display:none!important}
  .f24-gallery-main img{animation:f27-gallery-enter .24s ease-out}
  @keyframes f27-gallery-enter{from{opacity:.7}to{opacity:1}}
 }
-@media(min-width:1100px) and (pointer:fine){
- :root[data-visual="premium"][data-f17-nav="amplia"] #nav :is(#tabs,.f17-nav-group) button,
- :root[data-visual="premium"][data-f17-nav="amplia"] #nav .f17-utility .btn.icon{height:30px;min-height:30px;padding:4px 9px}
-}
 @media(max-width:760px){
  :root[data-visual="premium"] #v-col .banner.warn{display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:8px 10px;gap:8px}
  :root[data-visual="premium"] #v-col .banner.warn>div{min-width:0;flex:1}

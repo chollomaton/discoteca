@@ -199,7 +199,7 @@ function galeriaStudioF24(id){
     while(stage.children.length>desired.length)stage.lastElementChild.remove();
     s.querySelector('#f24GalleryCaption').innerHTML='<strong>'+esc(d.titulo)+'</strong><span>'+esc(d.artista)+'</span><small>'+esc(edicionStudioF24(d))+'</small><small id="f24GalleryRes">Resolución de la imagen disponible</small>';
     var img=stage.querySelector('.f24-gallery-main img'),res=s.querySelector('#f24GalleryRes');
-    if(img){var size=function(){if(res.isConnected)res.textContent=img.naturalWidth?img.naturalWidth+' × '+img.naturalHeight+' px · archivo disponible':'Carátula no disponible';};img.addEventListener('load',size,{once:true});img.addEventListener('error',size,{once:true});if(img.complete)size();}else res.textContent='Sin carátula disponible';
+    if(img){var size=function(){if(res.isConnected)res.textContent=img.naturalWidth?img.naturalWidth+' × '+img.naturalHeight+' px · archivo disponible':'Carátula no disponible';};if(img.complete)size();else{img.addEventListener('load',size,{once:true});img.addEventListener('error',size,{once:true});}}else res.textContent='Sin carátula disponible';
     s.querySelector('#f24GalleryPos').textContent=(pos+1)+' / '+ds.length;
     s.querySelector('#f24GalleryPrev').disabled=s.querySelector('#f24GalleryNext').disabled=s.querySelector('#f24GalleryPlay').disabled=ds.length<2;
   }
