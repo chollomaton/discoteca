@@ -78,7 +78,14 @@ var Edition = (function(){
     return Object.keys(a.editado||{}).every(function(k){return !a.editado[k] || JSON.stringify(a[k])===JSON.stringify(b[k]);});
   }
   function duplicates(discs){
-    var ix=indexes(discs),out={};
+    // The duplicate badges need only work, master and exact release maps.
+    // Avoid normalizing unrelated country/catalog/format/barcode fields on each repaint.
+    var ix={work:new Map(),master:new Map(),release:new Map()},out={};
+    function add(map,k,d){if(!k||k==='\u0000')return;var group=map.get(k);if(group)group.push(d);else map.set(k,[d]);}
+    (discs||[]).forEach(function(d){
+      add(ix.work,text(d.artista)+'\u0000'+text(d.titulo),d);add(ix.master,master(d),d);
+      if(!contradiccionRelease(d))add(ix.release,release(d),d);
+    });
     ix.work.forEach(function(group){if(group.length>1)group.forEach(function(d){out[d.id]='Misma obra';});});
     ix.master.forEach(function(group){if(group.length>1)group.forEach(function(d){out[d.id]='Otra edición';});});
     ix.release.forEach(function(group){if(group.length>1)group.forEach(function(d){out[d.id]='Mismo Release · varios ejemplares';});});

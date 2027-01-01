@@ -462,7 +462,7 @@ function paintBanner(){
   if(!DB.discos.length&&cargaColeccion!=='empty_confirmed'){slot.replaceChildren();return;}
   if(!configurado()){
     slot.innerHTML = '<div class="banner warn"><div><div class="t">Modo consulta</div>'
-      + '<div class="s">Puedes mirar y buscar. Para editar, conecta este dispositivo con tu token</div></div>'
+      + '<div class="s">Copia local disponible. Conecta GitHub para editar.</div></div>'
       + '<button type="button" class="btn pri sm" id="cfgBtn">' + I.key + 'Conectar</button></div>';
     var cb = document.getElementById('cfgBtn');
     if(cb) cb.onclick = pantallaSync;
@@ -1117,6 +1117,7 @@ function enlazarTiles(root, dups){
 /* Actualiza solo los contadores, sin repintar toda la rejilla */
 /* Único sitio que pinta la tira de resumen de la colección, para que
    nunca vuelva a haber dos versiones que se contradigan entre sí. */
+var duracionesResumenF27=new Map();
 function calcularResumenBiblioteca(base, anio){
   var nv=0,nc=0,segs=0,esteAnio=0;
   base.forEach(function(d){
@@ -1124,8 +1125,9 @@ function calcularResumenBiblioteca(base, anio){
     if(d.formato==='CD')nc++;
     if(anio && (d.escuchasFechas || []).some(function(f){return String(f).slice(0,4)===anio;}))esteAnio++;
     d.tracklist.forEach(function(t){
-      var m=String(t.duracion || '').match(/^(\d+):(\d{2})$/);
-      if(m)segs+=(+m[1])*60+(+m[2]);
+      var raw=String(t.duracion||''),n=duracionesResumenF27.get(raw);
+      if(n===undefined){var m=raw.match(/^(\d+):(\d{2})$/);n=m?(+m[1])*60+(+m[2]):0;if(raw.length<=24){if(duracionesResumenF27.size>=2048)duracionesResumenF27.clear();duracionesResumenF27.set(raw,n);}}
+      segs+=n;
     });
   });
   return {total:base.length,nv:nv,nc:nc,horas:segs/3600,esteAnio:esteAnio};
