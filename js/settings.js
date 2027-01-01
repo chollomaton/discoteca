@@ -55,7 +55,8 @@ function paintDb(){
     err:['Error', 'var(--red)'], off:['Sin conexión', 'var(--txt3)']
   };
   var est = estados[syncState] || estados.local;
-  var pesoDatos = new Blob([JSON.stringify(DB.discos)]).size;
+  var conocida=DB.discos.length>0||cargaColeccion==='empty_confirmed';
+  var pesoDatos = conocida?new Blob([JSON.stringify(DB.discos)]).size:null;
   var instalada = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
   var ultCopia = '';
   try{ ultCopia = localStorage.getItem('discoteca.ultimaCopia') || ''; }catch(e){}
@@ -74,7 +75,7 @@ function paintDb(){
       + '<div class="et">' + est[0] + '</div>'
       + '<div class="es">' + (configurado()
           ? esc(CFG.owner + '/' + CFG.repo) + ' › ' + esc(CFG.path)
-          : 'La colección solo está en este dispositivo, en modo consulta') + '</div>'
+          : (conocida?'Última copia disponible · modo consulta':'Conecta GitHub para cargar tu colección')) + '</div>'
       + '</div>' + (configurado()
           ? '<button type="button" class="btn sm" data-a="sync">' + I.refresh + 'Sincronizar</button>'
           : '<button type="button" class="btn pri sm" data-a="cfg">Conectar</button>') + '</div>'
@@ -82,7 +83,7 @@ function paintDb(){
         + '<div><span>Discos</span><b>' + (!DB.discos.length&&cargaColeccion!=='empty_confirmed'?'Sin confirmar':DB.discos.length) + '</b></div>'
         + '<div><span>Última sincronía</span><b>' + (lastSync ? fdate(lastSync) : '—') + '</b></div>'
         + '<div><span>Último cambio</span><b>' + fdate(DB.actualizado) + '</b></div>'
-        + '<div><span>Tamaño</span><b>' + bytes(pesoDatos) + '</b></div>'
+        + '<div><span>Tamaño</span><b>' +(conocida?bytes(pesoDatos):'Sin confirmar')+ '</b></div>'
       + '</div>'
       + (syncMsg ? '<div class="emsg">' + esc(syncMsg) + '</div>' : '')
       + (configurado() ? '<div class="epie">'
@@ -140,11 +141,13 @@ function paintDb(){
     + '</div>'
 
     /* ---- salud de la colección ---- */
+    + seccion(I.save, 'Centro de recuperación', 'Copias separadas, sin credenciales en las preferencias ni en el estudio')
+    + '<div class="dbact">'+accion(I.save,'Copias de seguridad','Colección, estudio privado y preferencias. No modifica la sincronización.','f27backups','','Abrir')+'</div>'
     + seccion(I.aguja, 'Salud de la colección', 'Diagnóstico y mantenimiento')
+    + '<div class="dbact">'+accion(I.layers,'Revisión de ediciones','Distingue faltantes, contradicciones, campos no publicados y Release confirmado.','f27review','','Ver')+'</div>'
     + '<div class="dbact">'
       + accion(I.aguja, 'Radar de la colección', 'Fichas incompletas, contradicciones, duplicados y otras señales que conviene revisar.', 'radar', 'pri', 'Ver')
-      + accion(I.refresh, 'Revisar y actualizar todo', 'Recorre los ' + DB.discos.length
-          + ' discos y rellena lo que falte: caras del tracklist, créditos, foto del disco, Apple Music. No pisa nada tuyo.', 'revisar', 'pri', 'Revisar')
+      + accion(I.refresh, 'Revisar y actualizar todo', (conocida?'Recorre '+DB.discos.length+' discos y rellena lo que falte, sin sustituir campos manuales.':'Carga la colección antes de revisar sus fichas.'), 'revisar', 'pri', 'Revisar')
       + accion(I.warn, 'Reparar la base de datos', 'Busca variantes del mismo artista, sellos sucios y años imposibles.', 'reparar', '', 'Analizar')
       + accion(I.copy, 'Buscar repetidos', 'Revisa si hay fichas duplicadas del mismo disco y te deja fusionarlas.', 'dups', '', 'Revisar')
     + '</div>'
@@ -263,6 +266,8 @@ function paintDb(){
   on('reparar', pantallaReparar);
   on('dgcol', pantallaDiscogs);
   on('radar', radarColeccion);
+  on('f27review',revisionColeccionF27);
+  on('f27backups',centroRecuperacionF27);
   on('sesion', sesionEscucha);
   on('maquina', maquinaDelTiempo);
   on('anorepaso', tuAnoEnUnVistazo);
@@ -410,6 +415,7 @@ function pintarNavF17(){
     var t=c?String(c[el.dataset.f17Count]):'';
     if(el.textContent!==t)el.textContent=t;
   });
+  document.querySelectorAll('[data-f17-filter]').forEach(function(b){b.disabled=!disponible;});
   pintarFiltroF17();
 }
 function montarNavF17(){
@@ -506,4 +512,51 @@ function pintarVistaNoDisponibleF18(box){
   box.innerHTML='<div class="blank"><h3>'+msg+'</h3><p>Tu colección no se ha reemplazado.</p>'+(!configurado()?'<button type="button" class="btn pri" data-f18-connect>Conectar GitHub</button>':'')+'</div>';
   var b=box.querySelector('[data-f18-connect]');if(b)b.onclick = pantallaSync;
   return true;
+}
+
+/* Only explicitly allowlisted preferences leave the browser. No CFG, tokens,
+   raw localStorage, remote paths, or collection records are ever exported here. */
+function preferenciasF27(){
+  return {version:1,destination:destinoConfig(CFG),appearance:aparienciaF15(),palette:paletaF16(),theme:temaActual(),
+    showcase:escaparateF27,lists:listasGuardadas().map(function(x){
+      var f=x.f||{},out={};['q','tipo','genero','artista','etiqueta','decada','pais','sello','orden','grupo','modo'].forEach(function(k){if(typeof f[k]==='string')out[k]=f[k].slice(0,500);});
+      return {id:String(x.id).slice(0,100),nombre:String(x.nombre).slice(0,200),f:out};
+    })};
+}
+function centroRecuperacionF27(){
+  var known=DB.discos.length>0||cargaColeccion==='empty_confirmed';
+  var s=sheet('Centro de recuperación','<p class="note">Guarda las copias fuera del navegador. Se exportan por separado para no mezclar datos, preferencias ni credenciales. No se envía nada a GitHub.</p><div class="f27-backup-cards"><article><h3>Colección</h3><p>Discos, deseos y datos personales de cada ficha.</p><button type="button" class="btn pri" id="f27BackupCollection" '+(known?'':'disabled')+'>Exportar colección</button><button type="button" class="btn" id="f27BackupRecovery">Ver puntos de recuperación</button></article><article><h3>Estudio privado</h3><p>Comparaciones Hi-Fi, pasaportes, recuerdos y fotografías.</p><button type="button" class="btn" id="f27BackupStudio">Copias del estudio</button></article><article><h3>Preferencias</h3><p>Tema, densidad y listas guardadas. No incluye tokens ni rutas de sincronización, salvo el identificador de destino.</p><button type="button" class="btn" id="f27BackupPrefs">Exportar preferencias</button><label class="f24-field">Restaurar preferencias<input type="file" id="f27RestorePrefs" accept="application/json,.json"></label><p id="f27BackupStatus" role="status"></p></article></div>',null,true);
+  s.querySelector('#f27BackupCollection').onclick = exportBackup;
+  s.querySelector('#f27BackupRecovery').onclick = abrirHistorialRecuperacion;
+  s.querySelector('#f27BackupStudio').onclick = backupStudioF24;
+  s.querySelector('#f27BackupPrefs').onclick = function(){download('discoteca-preferencias-f27.json',JSON.stringify(preferenciasF27(),null,2),'application/json');};
+  s.querySelector('#f27RestorePrefs').onchange=async function(){
+    var file=this.files[0],status=s.querySelector('#f27BackupStatus');this.value='';if(!file)return;
+    try{
+      if(file.size>250000)throw Error('Archivo demasiado grande.');
+      var p=validarPreferenciasF27(JSON.parse(await file.text()),destinoConfig(CFG));if(!s.isConnected)return;
+      if(!confirm('Sustituir las preferencias y listas guardadas de este navegador? No se modifican discos ni credenciales.'))return;
+      // Download checkpoint before local writes; rollback all allowlisted keys on quota/error.
+      var before=preferenciasF27();download('discoteca-preferencias-previas-f27.json',JSON.stringify(before,null,2),'application/json');
+      var writes=[[K_APARIENCIA_F15,JSON.stringify(p.appearance)],[K_PALETA_F16,p.palette],[K_TEMA,p.theme],[K_LISTAS,JSON.stringify(p.lists)],['discoteca.escaparate.f27',p.showcase?'1':'0']];
+      var prev=writes.map(function(x){return [x[0],localStorage.getItem(x[0])];});
+      try{writes.forEach(function(x){localStorage.setItem(x[0],x[1]);});}
+      catch(e){prev.forEach(function(x){try{if(x[1]===null)localStorage.removeItem(x[0]);else localStorage.setItem(x[0],x[1]);}catch(ignored){}});throw Error('No se pudo guardar. Conserva la copia previa descargada.');}
+      escaparateF27=p.showcase;aplicarTema(p.theme);aplicarAparienciaF15();paintCol();status.textContent='Preferencias restauradas.';
+    }catch(e){if(s.isConnected)status.textContent=e.message;}
+  };
+}
+function validarPreferenciasF27(p,destination){
+  var bad=function(){throw Error('Copia de preferencias no válida o de otro destino.');};
+  if(!p||p.version!==1||p.destination!==destination||!p.appearance||typeof p.showcase!=='boolean'||!Array.isArray(p.lists)||p.lists.length>150)bad();
+  var a=p.appearance;
+  if(!['clasica','premium'].includes(a.visual)||!['compacta','equilibrada','grande'].includes(a.densidad)||typeof a.estudio!=='boolean'||typeof a.concentracion!=='boolean'||!['original','nogal','oceano','grafito','arte'].includes(p.palette)||!['auto','claro','oscuro'].includes(p.theme))bad();
+  var keys=['q','tipo','genero','artista','etiqueta','decada','pais','sello','orden','grupo','modo'],ids=new Set();
+  var lists=p.lists.map(function(x){
+    if(!x||typeof x.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(x.id)||ids.has(x.id)||typeof x.nombre!=='string'||!x.nombre.trim()||x.nombre.length>200||!x.f||typeof x.f!=='object')bad();ids.add(x.id);
+    var f={};keys.forEach(function(k){if(x.f[k]!==undefined){if(typeof x.f[k]!=='string'||x.f[k].length>500)bad();f[k]=x.f[k];}});
+    if(f.tipo&&!['all','Vinilo','CD','fav','noesc','dup','inc','rev','unidentified','verified','esc'].includes(f.tipo)||f.orden&&!['artist','added','title','year-desc','year-asc','rating','plays','last','random'].includes(f.orden)||f.grupo&&!['none','artista','genero','decada','sello','pais','formato','ubicacion'].includes(f.grupo)||f.modo&&!['grid','list','shelf'].includes(f.modo))bad();
+    return {id:x.id,nombre:x.nombre,f:f};
+  });
+  return {appearance:{visual:a.visual,densidad:a.densidad,estudio:a.estudio,concentracion:a.concentracion},palette:p.palette,theme:p.theme,showcase:p.showcase,lists:lists};
 }

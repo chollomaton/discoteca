@@ -1,0 +1,17 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';import {APP_JS_FILES} from './app-source.mjs';
+const store=new Map();
+const ctx=vm.createContext({console,URL,URLSearchParams,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},navigator:{},document:{addEventListener(){}},window:{addEventListener(){}},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0});
+for(const f of APP_JS_FILES.slice(0,-1))vm.runInContext(fs.readFileSync(f,'utf8'),ctx,{filename:f});
+const fixture=ctx.normDisc({id:'f27a',artista:'Test',titulo:'Disco',formato:'CD',lista:'coleccion',discogsReleaseId:'123',editionStatus:'verified',ausenciasDiscogs:{release:'123',campos:['portada','tracklist','sello']},editado:{notas:true},notas:'Personal'});
+const before=JSON.stringify(fixture),status=ctx.estadoFichaF27(fixture);
+assert.equal(status.identidad,'verified');assert(status.noPublicados.includes('portada'));assert(!status.faltantes.includes('portada'));assert(status.manuales.includes('notas'));assert.equal(JSON.stringify(fixture),before);
+const conflicting=ctx.normDisc({...fixture,discogs:'https://www.discogs.com/release/456'});
+assert.equal(ctx.estadoFichaF27(conflicting).identidad,'review');assert.equal(ctx.estadoFichaF27(conflicting).noPublicados.length,0);
+const p={version:1,destination:'u/r/main/datos.json',appearance:{visual:'premium',densidad:'grande',estudio:true,concentracion:false},palette:'nogal',theme:'oscuro',showcase:false,lists:[{id:'one',nombre:'Mi jazz',f:{genero:'Jazz',tipo:'CD',orden:'artist',grupo:'none',modo:'grid'}}],token:'must-not-survive'};
+const valid=ctx.validarPreferenciasF27(p,p.destination);
+assert.equal(valid.appearance.densidad,'grande');assert.equal(valid.lists[0].f.genero,'Jazz');assert(!JSON.stringify(valid).includes('must-not-survive'));assert(!('destination' in valid));
+for(const bad of [{...p,destination:'other'},{...p,theme:'bad'},{...p,lists:[...p.lists,...p.lists]},{...p,lists:[{...p.lists[0],id:'"><script>'}]},{...p,lists:[{...p.lists[0],f:{tipo:'bad'}}]}])assert.throws(()=>ctx.validarPreferenciasF27(bad,p.destination));
+assert.throws(()=>ctx.validarPreferenciasF27(null,p.destination));
+const src=APP_JS_FILES.map(f=>fs.readFileSync(f,'utf8')).join('\n');
+assert(!/\bon(?:click|load|error)=/i.test(src));assert(src.includes("pintarTarjetasF27(board,primerLote,dups)"));assert(src.includes("stage.addEventListener('pointerup'"));assert(src.includes('f27ShowcasePanel'));
+console.log('F27 PASS · status by exact Release, missing/unpublished/manual fields, malicious preference backup rejection, allowlist, no mutation and presentation contracts');

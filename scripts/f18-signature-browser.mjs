@@ -43,30 +43,35 @@ try{
  assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#c5ab83');
  assert.equal(await page.locator('#nav').evaluate(x=>getComputedStyle(x).backgroundColor),'rgb(25, 25, 28)');
  assert.equal(await page.locator('.f18-hero-listen [data-collection-action="sesion"]').count(),1);
- assert.equal(await page.locator('.f18-home-tools button').count(),9);
+ assert.equal(await page.locator('.f18-home-tools .private-shortcuts button,.f18-home-tools .collection-actions button').count(),9);
+ assert(!(await page.locator('.f18-home-tools').isVisible()));assert(!(await page.locator('#f27ShowcasePanel').isVisible()));
  assert.match(await page.locator('.f18-results').innerText(),/1–120 de 180/);
  await page.evaluate(()=>{readOnly=false;document.body.classList.remove('ro');syncState='ok';syncMsg='';pintarSync();paintCol();});
  await shot('desktop-dark');await fit('desktop dark');
  // F26: compact equal-sized cover strip, direct tool launch, manual rotation
  // and intact collection/credentials with no additional network or data writes.
- assert.equal(await page.locator('.f25-hero').count(),1);assert((await page.locator('.f25-hero').boundingBox()).height<=155,'compact hero leaves room for collection');
+ assert.equal(await page.locator('.f25-hero').count(),1);assert((await page.locator('.f25-hero').boundingBox()).height<=110,'compact hero leaves room for collection');await page.locator('#f27Showcase').click();
  assert(await page.evaluate(()=>{const a=[...document.querySelectorAll('.private-cover>span')].map(e=>e.getBoundingClientRect());return a.length===3&&a.every(r=>r.width>=40&&r.width<=70)&&Math.max(...a.map(r=>r.width))-Math.min(...a.map(r=>r.width))<2;}),'three uniformly compact covers');
  const beforeRenew=await portadas();await page.locator('#f25Shuffle').click();const afterRenew=await portadas();assert.equal(afterRenew.length,3);assert(afterRenew.every(d=>beforeRenew.every(a=>a.id!==d.id&&a.src!==d.src)),'renew changes three covers');
  await page.evaluate(()=>paintCol());assert.deepEqual(await portadas(),afterRenew,'renew stays stable on repaint');await fit('renewed showcase');
- await page.locator('[data-private="galeria"]').click();await page.locator('#f24GalleryStage').waitFor();await page.keyboard.press('Escape');
+ await page.locator('#f27Showcase').click();await page.locator('#f26MobileTools').click();await page.locator('[data-private="galeria"]').click();await page.locator('#f24GalleryStage').waitFor();await page.keyboard.press('Escape');
  await page.locator('[data-private="estanteria"]').click();await page.locator('#f24ShelfStage').waitFor();await page.keyboard.press('Escape');
- await page.setViewportSize({width:1366,height:800});await page.waitForFunction(()=>innerWidth===1366);
+ await page.locator('#f26MobileTools').click();await page.setViewportSize({width:1366,height:800});await page.waitForFunction(()=>innerWidth===1366);
  await page.evaluate(()=>window.scrollTo(0,0));await fit('F26 1366x800');
  const readOnlyLayout=await page.locator('#board .tile .art').first().boundingBox();assert(readOnlyLayout.y<=530,'F26 consultation banner leaves room for collection');
  // Model only the absence of the conditional banner in the connected, complete-library state.
  // No real credentials, remote fetches, fixture record mutations or storage edits.
  await page.evaluate(()=>{const old=configurado,oldPendientes=pendientes;try{configurado=()=>true;pendientes=()=>[];paintBanner();}finally{configurado=old;pendientes=oldPendientes;}});
  const compactLayout=await page.evaluate(()=>{const a=document.querySelector('#board .tile .art').getBoundingClientRect();return {top:a.top,bottom:a.bottom,hero:document.querySelector('.private-hero').getBoundingClientRect().height,toolbar:document.querySelector('.f18-home-tools').getBoundingClientRect().height};});
- console.log('F26 '+engine+' 1366x800 '+JSON.stringify(compactLayout));assert(compactLayout.hero<=155&&compactLayout.top<=440&&compactLayout.bottom<=760,'F26 at least one full collection artwork row visible');
- await shot('f26-collection-1366');await page.evaluate(()=>paintBanner());await page.setViewportSize({width:1440,height:1000});await escritorioListo();
+ console.log('F26 '+engine+' 1366x800 '+JSON.stringify(compactLayout));assert(compactLayout.hero<=110&&compactLayout.top<=280&&compactLayout.bottom<=650,'F26 at least one full collection artwork row visible');
+ await shot('f27-collection-1366');
+ const reuse=await page.evaluate(()=>{const a=[...document.querySelectorAll('#board .tile')].find(x=>x._f27Markup);if(!a)return false;const id=a.dataset.id;paintCol();return document.querySelector('#board .tile[data-id="'+id+'"]')===a;});assert(reuse,'unchanged card keeps DOM identity');
+ await page.locator('#f27FilterMore summary').click();assert(await page.locator('#segType [data-f="verified"]').isVisible());await page.locator('#f27FilterMore summary').click();
+ await page.locator('#f26MobileTools').click();await page.locator('[data-private="revision"]').click();await page.locator('.f27-review-tabs').waitFor();assert.equal(await page.locator('.f27-review-tabs button').count(),5);await page.keyboard.press('Escape');
+ await page.locator('[data-private="ruta"]').click();await page.locator('.f27-route-grid').waitFor();assert(await page.locator('.f27-route-grid article').count()>0);await page.keyboard.press('Escape');await page.locator('#f26MobileTools').click();await page.evaluate(()=>paintBanner());await page.setViewportSize({width:1440,height:1000});await escritorioListo();
  await shot('f25-showcase-dark');
  await page.locator('.private-search').click();await page.locator('#pq').waitFor();await page.keyboard.press('Escape');
- await page.getByRole('button',{name:'Ver discos',exact:true}).click();await page.waitForFunction(()=>document.activeElement?.classList.contains('f18-results'));
+ await page.locator('#f26MobileTools').click();await page.getByRole('button',{name:'Ver discos',exact:true}).click();await page.waitForFunction(()=>document.activeElement?.classList.contains('f18-results'));
  await page.locator('#f19Focus').click();assert.equal(await page.locator('html').getAttribute('data-concentracion'),'si');assert(!(await page.locator('.private-hero').count()));await shot('focus-dark');
  await page.locator('#f19Focus').click();assert.equal(await page.locator('html').getAttribute('data-concentracion'),'no');await page.locator('.private-hero').waitFor();
  await page.locator('#q').fill('qzqxnoexiste');await page.waitForFunction(()=>document.querySelector('.f18-results')?.textContent.includes('0 discos'));await page.getByRole('button',{name:'Quitar filtros',exact:true}).click();await page.locator('.private-hero').waitFor();
@@ -77,8 +82,8 @@ try{
  await page.locator('[data-premium-album]').first().click();await page.locator('.album-sheet .private-personal').waitFor();await shot('detail-dark');await page.keyboard.press('Escape');
  await page.evaluate(()=>pantallaHifiF15('s0'));await page.getByRole('dialog',{name:/Escucha Hi-Fi ·/}).waitFor();await page.locator('#f16Exposicion').click();await shot('hifi-dark');await page.keyboard.press('Escape');
  await page.evaluate(()=>aplicarTema('claro'));assert.equal(await page.locator('html').evaluate(x=>getComputedStyle(x).getPropertyValue('--blue').trim()),'#785b33');await shot('desktop-light');assert.equal(await page.locator('.private-hero').evaluate(e=>getComputedStyle(e).color),'rgb(247, 243, 235)'); // F25 intentional cinematic dark surface in light theme
- await page.locator('#tabs [data-v="db"]').click();await page.locator('#f18Retomar').waitFor();await shot('settings-light');
- await page.locator('#tabs [data-v="stats"]').click();await shot('statistics-light');
+ await page.locator('#tabs [data-v="db"]').click();await page.locator('#f18Retomar').waitFor();await shot('settings-light');await page.locator('[data-a="f27backups"]').click();await page.locator('#f27BackupPrefs').waitFor();assert(await page.locator('#f27BackupStudio').isVisible());await page.keyboard.press('Escape');
+ await page.locator('#tabs [data-v="stats"]').click();await shot('statistics-light');assert.equal(await page.locator('.f27-format-legend button').count(),3);assert.equal(await page.locator('.f27-activity-chart button').count(),24);
  assert.equal(await page.locator('.f19-stats-hero progress').getAttribute('max'),'180');assert.equal(await page.locator('.f19-stats-hero progress').getAttribute('value'),'120');
  await page.locator('[data-f19-chapter="escuchas"]').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'f19Stats-escuchas');
  assert.equal(await page.locator('.f19-stats-extras').getAttribute('open'),null);await page.locator('.f19-stats-extras summary').click();assert(await page.locator('#quiz').isVisible());
@@ -88,12 +93,12 @@ try{
  await page.locator('#f19WishQ').fill('qzqxnoexiste');assert.equal(await page.locator('#f19WishGrid .tile').count(),0);
  await page.locator('#f19WishReset').click();assert.equal(await page.locator('#f19WishGrid .tile').count(),2);await page.locator('#f19WishSort').selectOption('titulo');assert.equal(await page.locator('#f19WishGrid .tile').count(),2);
  await page.setViewportSize({width:320,height:680});await fit('wish mobile');await shot('wishes-mobile');await page.setViewportSize({width:1440,height:1000});
- await page.locator('#tabs [data-v="col"]').click();await page.evaluate(()=>aplicarTema('oscuro'));
+ await page.locator('#tabs [data-v="col"]').click();await page.evaluate(()=>aplicarTema('oscuro'));if(await page.locator('#f26MobileTools').getAttribute('aria-expanded')==='true')await page.locator('#f26MobileTools').click();
  // Adaptive small screens and accessible density/menu actions.
  for(const w of [1100,768,390,320]){await page.setViewportSize({width:w,height:844});await page.waitForFunction(w=>innerWidth===w,w);await fit('viewport '+w);}
  await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>innerWidth===390);await page.locator('#f26MobileTools').waitFor();assert.equal(await page.locator('#f26MobileTools').getAttribute('aria-expanded'),'false');assert(!(await page.locator('.f18-home-tools').isVisible()));
- await page.locator('#f26MobileTools').click();assert.equal(await page.locator('#f26MobileTools').getAttribute('aria-expanded'),'true');assert.equal(await page.locator('.f18-home-tools button:visible').count(),9);
- await page.locator('#f26MobileTools').click();assert(!(await page.locator('.f18-home-tools').isVisible()));await page.evaluate(()=>window.scrollTo(0,0));const mobileLayout=await page.evaluate(()=>({hero:document.querySelector('.private-hero').getBoundingClientRect().height,top:document.querySelector('#board .tile .art').getBoundingClientRect().top}));console.log('F26 '+engine+' mobile '+JSON.stringify(mobileLayout));assert(mobileLayout.hero<=225&&mobileLayout.top<=710,'F26 mobile actual collection visible without scrolling');await shot('mobile-dark');
+ await page.locator('#f26MobileTools').click();assert.equal(await page.locator('#f26MobileTools').getAttribute('aria-expanded'),'true');assert.equal(await page.locator('.f18-home-tools .private-shortcuts button:visible,.f18-home-tools .collection-actions button:visible').count(),9);
+ await page.locator('#f26MobileTools').click();assert(!(await page.locator('.f18-home-tools').isVisible()));await page.evaluate(()=>window.scrollTo(0,0));const mobileLayout=await page.evaluate(()=>({hero:document.querySelector('.private-hero').getBoundingClientRect().height,top:document.querySelector('#board .tile .art').getBoundingClientRect().top}));console.log('F26 '+engine+' mobile '+JSON.stringify(mobileLayout));assert(mobileLayout.hero<=165&&mobileLayout.top<=570,'F26 mobile actual collection visible without scrolling');await shot('mobile-dark');
  // Retain page, position and filters on reload; search text is intentionally not persisted.
  await page.setViewportSize({width:1440,height:1000});await page.waitForFunction(()=>innerWidth===1440);await page.locator('[data-pagina="1"]').click();await page.waitForFunction(()=>paginaBiblioteca===1);
  await page.evaluate(()=>window.scrollTo(0,800));await page.waitForFunction(()=>scrollY>700);await page.reload();

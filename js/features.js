@@ -2295,7 +2295,12 @@ function modoTienda(){
     if(closed || turn!==request)return;
     t.dataset.state=response.result.state;
     caja.innerHTML='<div class="tcard"><h3>'+labels[response.result.state]+'</h3><p>'+esc(response.error||'')+'</p>'
-      +response.result.discs.map(function(d){return '<p>'+esc(d.artista+' — '+d.titulo)+'</p>';}).join('')+'</div>';
+      +response.result.discs.map(function(d){
+        var rel=Edition.contradiccionRelease(d)?'':Edition.release(d),p=precioF15(d);
+        return '<article class="f27-shop-match"><strong>'+esc(d.artista+' — '+d.titulo)+'</strong><small>'+esc([d.lista==='deseos'?'Lista de deseos':'Mi ejemplar',d.formato,d.anioEdicion,d.pais,d.numeroCatalogo,rel?'Release '+rel:'Edición no confirmada'].filter(Boolean).join(' · '))+'</small>'
+          +(d.lista!=='deseos'?'<small>'+esc([d.estado?'Disco: '+d.estado:'',d.estadoFunda?'Funda: '+d.estadoFunda:'',d.ubicacion?'Ubicación: '+d.ubicacion:''].filter(Boolean).join(' · '))+'</small>':'')
+          +(p?'<small>'+esc('Referencia Discogs: '+p.valor.toFixed(2)+' '+p.moneda+' · '+String(p.fecha).slice(0,10)+(p.caducado?' · antigua':'')+(p.tipo==='simple'?' · precio mínimo':' · referencia de mercado'))+'</small>':'')+'</article>';
+      }).join('')+'</div>';
     (response.candidates||[]).forEach(function(candidate){
       var b=document.createElement('button');b.type='button';b.className='btn';b.textContent=[candidate.artista,candidate.titulo,candidate.pais,candidate.formato,candidate.numeroCatalogo,'Release '+Edition.release(candidate)].filter(Boolean).join(' · ');
       b.onclick = function(){search('https://www.discogs.com/release/'+Edition.release(candidate));};caja.appendChild(b);

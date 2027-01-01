@@ -49,7 +49,7 @@ try{
  const hovered=await artState(page);assert.notEqual(hovered.transform,normal.transform);assert.notEqual(hovered.shadow,normal.shadow);assert.equal(hovered.src,normal.src);assert.equal(hovered.filter,'none');
  assert.equal(await page.locator(artSelector).nth(1).evaluate(e=>getComputedStyle(e).transform),'none','only one cover lifted');
  await shot('hover');await page.mouse.move(1,1);await page.waitForFunction(()=>getComputedStyle(document.querySelector('#board .tile .art')).transform==='none');
- const hero=page.locator('.private-cover>span').first();await hero.hover();await page.waitForFunction(()=>getComputedStyle(document.querySelector('.private-cover>span')).transform!=='none');await page.mouse.move(1,1);
+ await page.locator('#f27Showcase').click();const hero=page.locator('.private-cover>span').first();await hero.hover();await page.waitForFunction(()=>getComputedStyle(document.querySelector('.private-cover>span')).transform!=='none');await page.mouse.move(1,1);
  }else{const staticArt=await artState(page);assert.equal(staticArt.transform,'none');assert.equal(staticArt.reflectTransition,'0s');assert.equal(staticArt.src,normal.src);await shot('static-pointer');await page.mouse.move(1,1);}
  // Individual record clicks and focus stay intact. No overlay intercepts a hit.
  await first.click();await page.locator('.album-sheet .cov').waitFor();await shot('detail');await page.keyboard.press('Escape');

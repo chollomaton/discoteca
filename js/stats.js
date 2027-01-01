@@ -501,6 +501,7 @@ function paintStats(){
     el.onclick = function(){ openDetail(el.dataset.disco); };
   });
   organizarEstadisticasF19(box);
+  if(aparienciaF15().visual==='premium')panelEstadisticasF27(box,ds);
   pintaEfemeride(box.querySelector('#efemeride'));
   pintaCuriosidad(box.querySelector('#curiosidad'));
   pintaQuiz(box.querySelector('#quiz'));
@@ -571,4 +572,32 @@ function organizarEstadisticasF19(box){
   var extras=document.createElement('details');extras.className='f19-stats-extras';extras.innerHTML='<summary>Curiosidades, aniversarios y juego musical</summary>';
   ['efemeride','curiosidad','quiz'].forEach(function(id){var el=box.querySelector('#'+id);if(el)extras.appendChild(el);});
   box.appendChild(extras);
+}
+
+/* F27 overview: truthful time-series and accessible drill-down into records.
+   The rest of the original statistics and reports remain below. */
+function panelEstadisticasF27(box,ds){
+  var h=box.querySelector('.f19-stats-hero');if(!h)return;
+  var panel=document.createElement('section');panel.className='f27-stat-panel';
+  var vin=ds.filter(function(d){return d.formato==='Vinilo';}),cd=ds.filter(function(d){return d.formato==='CD';}),other=ds.filter(function(d){return !['Vinilo','CD'].includes(d.formato);});
+  var pct=function(n){return ds.length?100*n/ds.length:0;};
+  var years=Array.from(new Set(ds.map(fechaAdquisicionF15).filter(Boolean).map(function(d){return d.slice(0,4);}).concat(ds.flatMap(function(d){return (d.escuchasFechas||[]).filter(function(f){return /^\d{4}-\d{2}-\d{2}$/.test(f);}).map(function(f){return f.slice(0,4);});}),[String(new Date().getFullYear())]))).sort().reverse();
+  if(years.length>100)years=years.slice(0,100);
+  panel.innerHTML='<div class="f27-stat-format"><h3>Formatos de mi colección</h3><div class="f27-format-ring" style="--f27-v:'+pct(vin.length)+'%;--f27-c:'+pct(vin.length+cd.length)+'%"><div><strong>'+ds.length+'</strong><small>discos</small></div></div><div class="f27-format-legend"></div></div><div class="f27-stat-activity"><header><h3>Actividad real</h3><label>Año <select id="f27StatsYear">'+years.map(function(y){return '<option>'+esc(y)+'</option>';}).join('')+'</select></label></header><div class="f27-activity-legend"><span>Adquisiciones</span><span>Escuchas</span></div><div class="f27-activity-chart"></div><p class="note">Solo fechas de compra y escucha registradas. Una incorporación no equivale a una compra.</p></div>';
+  h.after(panel);
+  var kinds=[['Vinilos',vin,'Vinilo'],['CD',cd,'CD'],['Otros',other,'']];
+  panel.querySelector('.f27-format-legend').innerHTML=kinds.map(function(k,i){return '<button type="button" class="btn" data-f27-format="'+i+'"><i></i><span>'+k[0]+'</span><strong>'+k[1].length+'</strong><small>'+Math.round(pct(k[1].length))+' %</small></button>';}).join('');
+  panel.querySelectorAll('[data-f27-format]').forEach(function(b){b.onclick = function(){var k=kinds[+b.dataset.f27Format];if(k[2])aplicarFiltros({tipo:k[2]});else listaLocalF15('Otros formatos',k[1],'Discos de mi colección');};});
+  function render(){
+    var year=panel.querySelector('#f27StatsYear').value,months=Array.from({length:12},function(){return {p:[],l:[],n:0};});
+    ds.forEach(function(d){
+      var date=fechaAdquisicionF15(d);if(date.slice(0,4)===year)months[+date.slice(5,7)-1].p.push(d);
+      (d.escuchasFechas||[]).forEach(function(f){if(!/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(f)||f.slice(0,4)!==year||f>hoyISO())return;var date=new Date(f+'T00:00:00Z');if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==f)return;var m=months[+f.slice(5,7)-1];m.n++;if(!m.l.includes(d))m.l.push(d);});
+    });
+    var max=Math.max(1,...months.map(function(m){return Math.max(m.p.length,m.n);}));
+    var labels=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+    panel.querySelector('.f27-activity-chart').innerHTML=months.map(function(m,i){return '<div><b>'+labels[i]+'</b><button type="button" data-f27-period="'+i+'-p" aria-label="'+labels[i]+': '+m.p.length+' adquisiciones"><i style="width:'+100*m.p.length/max+'%"></i><span>'+m.p.length+'</span></button><button type="button" data-f27-period="'+i+'-l" aria-label="'+labels[i]+': '+m.n+' escuchas"><i style="width:'+100*m.n/max+'%"></i><span>'+m.n+'</span></button></div>';}).join('');
+    panel.querySelectorAll('[data-f27-period]').forEach(function(b){b.onclick = function(){var k=b.dataset.f27Period.split('-'),m=months[+k[0]];listaLocalF15((k[1]==='p'?'Adquisiciones':'Discos escuchados')+' · '+labels[+k[0]]+' '+year,m[k[1]],k[1]==='p'?'Fecha de compra registrada':m.n+' escuchas registradas');};});
+  }
+  panel.querySelector('#f27StatsYear').onchange=render;render();
 }

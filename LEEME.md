@@ -4,7 +4,7 @@ Catálogo de vinilos y CDs que funciona igual en el Mac y en el iPhone, con los 
 guardados en tu propio repositorio de GitHub. Sin servidor propio: la aplicación es
 una PWA estática modular, y tu colección se sincroniza como un `datos.json` en GitHub.
 
-**Versión de esta entrega:** 2026.09.26-phase13 — se comprueba en Ajustes, al final de todo.
+**Versión de esta entrega:** F27 · Collector’s Final Edition — se comprueba en Ajustes, al final de todo.
 
 ## Archivos de la aplicación
 
